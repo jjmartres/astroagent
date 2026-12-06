@@ -2,12 +2,12 @@
 name: astro-project
 description: >-
   Describe and document one astrophotography campaign processed with astroagent: build a schema-validated
-  rig.json (target, site, optics, camera, filters, per-night sequences) from the Nebulis export's manifest,
-  the FITS headers and Nebulis profiles; write the PixInsight project description (project.json), a
+  rig.json (target, site, optics, camera, filters, per-night sequences) from the manifest of the Nebulis
+  download, the FITS headers and Nebulis profiles; write the PixInsight project description (project.json), a
   documentation page (doc/index.html), a session report of what was measured, proposed and decided
   (doc/session-report.html), process icons with the parameters actually applied (.xpsm) and, on request,
-  AstroBin form fields (astrobin.json) and an r/astrophotography post (reddit.json). Called by astro-processing
-  after Fetch and at the end; also on its own for "document Sh2-105", "bootstrap the project", "make the project
+  AstroBin form fields (astrobin.json) and an r/astrophotography post (reddit.json), and the project archive with a
+  report Nebulis shows (bundle). Called by astro-processing after the download and at the end; also on its own for "document Sh2-105", "bootstrap the project", "make the project
   description", "process icons", "xpsm", "astrobin post", "reddit post", "r/astrophotography", "session report".
 license: MIT
 metadata:
@@ -21,8 +21,8 @@ Everything here is about one processing workspace, `$ASTROAGENT_ROOT/<OBJECT>` (
 
 | Path | What |
 |---|---|
-| `data/<export>/` | The Nebulis WBPP export: `manifest.json`, `Lights/NIGHT_*/FILTER_*`, `Darks/`, `Flats/`, `Bias/`, `FlatDarks/`. **Read-only.** |
-| `agentic/work/` | Scratch: Nebulis JSON, `icons.json`, `icons.js` |
+| `data/<OBJECT>/` | What the Nebulis connector downloaded (`NebulisAPI.download`): `manifest.json`, `lights/<night>/<filter>/`, `calibrations/<darks\|flats\|flat-darks\|bias>/<set>/`, or one `RIG_<rig>/` folder of each with several rigs. A Nebulis WBPP export (`Lights/NIGHT_*/FILTER_*`, `Darks/`…) reads the same. **Read-only.** |
+| `agentic/work/` | Scratch: Nebulis JSON (`nebulis/`), `icons.json`, `icons.js` |
 | `output/rig.json` | The campaign description, validated against `reference/rig.schema.json` |
 | `output/research.json` | Object research you write (`reference/research.md`) |
 | `output/report.json` | Session report you write at the end (`reference/report.md`) |
@@ -31,6 +31,7 @@ Everything here is about one processing workspace, `$ASTROAGENT_ROOT/<OBJECT>` (
 | `output/<NAME>.xpsm` | Process icons |
 | `output/pixinsight/<NAME>.pxiproject` | The PixInsight project, saved by the user |
 | `output/push/` | The project archive's content, built by `bundle` |
+| `output/<NAME>_processing.zip` | The project archive for Nebulis, built by `bundle` |
 | `output/astrobin.json` | Only when the user wants it |
 | `output/reddit.json` | Only when the user wants it: the r/astrophotography post |
 
@@ -38,22 +39,16 @@ The pixinsight-connector writes only under `agentic/` and `output/`; keep every 
 
 **Names.** One run has one name, `<NAME>` = `<OBJECT>_<PALETTE>_<YYYY-MM-DD>`: the Nebulis object id (`rig.json` `target.name`, e.g. `SH2-112`, `NGC891`), the palette (`report.json`, e.g. `HOO`, `RGB`) and the processing day. `astro_project.py names <WS>` prints it with every name derived from it; use those names, never your own: the PixInsight project, the final files, the icons and the Nebulis archive all follow it.
 
-When the data is not laid out as one export under `data/` (several per-night exports merged, frames excluded at Stage 4b), give `scan` an export that matches what was stacked: a folder in `agentic/work/` with a `manifest.json` (the per-night groups, `kept` set to the frames actually stacked, nights with nothing kept left out) and `Lights/NIGHT_<date>/FILTER_<filter>/` holding symbolic links to those lights; then `scan <WS> --export <that folder>`. Correct the telescope model and site name with `--set` when Nebulis gives a profile name (`ASIAIR`, `Backyard`).
+`scan` takes the newest `data/*/manifest.json`. With several rigs, pass the rig processed: `--export data/<OBJECT>/RIG_<rig>`. When what was stacked differs from the download (frames excluded at Stage 4b), give `scan` a folder that matches it: a folder in `agentic/work/` with a `manifest.json` (the groups, `kept` set to the frames actually stacked, nights with nothing kept left out) and `lights/<night>/<filter>/` holding symbolic links to those lights; then `scan <WS> --export <that folder>`. When the connector's lights folder has another name (its Settings), add `--lights <lightsFolder>`. Correct the telescope model and site name with `--set` when Nebulis gives a profile name (`ASIAIR`, `Backyard`).
 
-The script is `scripts/astro_project.py` next to this file (standard library only). Run it with `python3`; every command prints what it did and what is missing. `NB` below is `python3 <skills>/nebulis/scripts/nebulis.py`.
+The script is `scripts/astro_project.py` next to this file (standard library only). Run it with `python3`; every command prints what it did and what is missing.
 
 ## 1. Bootstrap: rig.json
 
-Run once the export is in `data/` (Stage 4 of astro-processing, or on its own on an existing workspace).
+Run once the lights are in `data/` (Stage 4 of astro-processing, or on its own on an existing workspace).
 
-1. Collect what Nebulis knows, into scratch files:
-   ```
-   NB --json object <OBJECT>  > agentic/work/object.json
-   NB --json telescopes       > agentic/work/telescopes.json
-   NB --json site             > agentic/work/site.json
-   ```
-   A failure here is not fatal: continue without that file.
-2. `astro_project.py scan <WS> --object agentic/work/object.json --telescope agentic/work/telescopes.json --site agentic/work/site.json`.
+1. Collect what Nebulis knows into scratch files, with one `run_pjsr` call through the `nebulis` skill (it loads `NebulisCore.js` and `nebulis-io.js`): code `JSON.stringify(nebulisSaveContext("<OBJECT>", "<WS>/agentic/work/nebulis"))`. It writes `object.json`, `telescopes.json` (no connection details), `site.json` and `snr.json`, and returns what it could not read: not fatal, continue without that file.
+2. `astro_project.py scan <WS> --object agentic/work/nebulis/object.json --telescope agentic/work/nebulis/telescopes.json --site agentic/work/nebulis/site.json`.
    It reads `manifest.json` (nights, filters, exposures, gains, kept subs, the calibration sets Nebulis matched) and the FITS headers of every light (`TELESCOP`, `INSTRUME`, `FOCALLEN`, `XPIXSZ`, `NAXIS1/2`, `BAYERPAT`, `RA/DEC` or `OBJCTRA/OBJCTDEC`, `SITELAT/SITELONG/SITEELEV`, `SET-TEMP`, `XBINNING`), never the pixels. Headers win for optics and where the data was shot; Nebulis gives the telescope model, the site name and its Bortle class, the object's catalogue position and names. `provenance` in rig.json says where each value came from.
 3. Show the user the summary it prints (one line per filter: subs, exposure, gain, nights, hours) and, **in one message**, ask only for what it lists as missing: required fields first, then the recommended ones (aperture, sensor name, elevation, a description per filter: vendor, model, passbands, bandwidth). Do not ask for anything already filled.
 4. Write the answers with `scan <WS> --set KEY=VALUE ...` (dotted paths: `telescope.aperture_mm=91`, `camera.sensor="Sony IMX585"`, `filters.D1="Askar Colour Magic D1, Ha + OIII, 6 nm"`, `mount="ZWO AM3N"`). A value set this way is never overwritten by a later scan. Exit 0 means rig.json is valid; exit 2 lists what is still missing.
@@ -62,7 +57,7 @@ From now on rig.json is the source for rig facts in this workspace: image scale 
 
 ## 2. Research: research.json
 
-Start from `agentic/work/object.json` (Nebulis already has type, constellation, magnitude, distance, size, description), then search the web: at least three searches (physical data and distance; nature and structure; discovery and notable observations; imaging advice for the filters in rig.json). Prefer SIMBAD, NASA/ESA, peer-reviewed papers and catalogues; note conflicting values rather than picking silently. Write `output/research.json` following `reference/research.md`, in your own words (no copied paragraphs), each claim traceable to a reference in the file. Show the user the summary line and the key facts before going on.
+Start from `agentic/work/nebulis/object.json` (Nebulis already has type, constellation, magnitude, distance, size, description), then search the web: at least three searches (physical data and distance; nature and structure; discovery and notable observations; imaging advice for the filters in rig.json). Prefer SIMBAD, NASA/ESA, peer-reviewed papers and catalogues; note conflicting values rather than picking silently. Write `output/research.json` following `reference/research.md`, in your own words (no copied paragraphs), each claim traceable to a reference in the file. Show the user the summary line and the key facts before going on.
 
 ## 3. Project description: project.json
 
@@ -82,7 +77,7 @@ Called from Stage 12 of astro-processing, after `PROCESSING.md` is written.
 5. **astrobin.json**, only if the user asked for it or says they post on AstroBin: `astro_project.py astrobin <WS>`. One acquisition row per night and filter, with the calibration frame counts; `image_file` stays empty (the user uploads). Fields: `reference/outputs.md`.
    **reddit.json**, only if the user wants to post on r/astrophotography: `astro_project.py reddit <WS>`. It follows the subreddit's rules: the title names the object only (rule 4: no equipment, palette or integration), the image is the one to upload in the post itself (rule 1: no link elsewhere, except AstroBin), and the body lists the acquisition (telescope, mount, camera, filters, subs × exposure per filter, calibration frames) and the processing (software, then each stage done with its processes or applied values, from report.json) (rule 5). It holds facts only: the first line is a placeholder that the user replaces with their own words. Never write that part for them, never add emojis: posts written by the agent were removed from r/PixInsight. Exit 2 lists what rule 5 needs and is missing (mount: `scan --set mount=…`; report.json stages). Show the user the printed checks, especially rule 3 when the lights came pre-calibrated (remote or professional data may not be allowed). On macOS, offer to copy the body: `python3 -c "import json;print(json.load(open('<WS>/output/reddit.json'))['body'])" | pbcopy`.
 6. **PixInsight project.** Ask the user to fill the project's Description (step 3) and Documentation fields, then save it with *File → Save Project As* as `output/pixinsight/<NAME>.pxiproject` (the path `names` prints). Optional: without it the archive has no `pixinsight/` folder.
-7. **Archive.** `astro_project.py bundle <WS>` rebuilds `output/push/` in the standard layout below, lists what it placed, notes files that do not follow `<NAME>`, and prints the `nebulis.py push` command. Exit 2 lists what is missing (PROCESSING.md, rig.json, report.json, project.json, `doc/`, `final/<NAME>.xisf`). `--add FILE` puts another session record in `session/`. The session report's previews must be inside `output/doc/` (copy them to `output/doc/previews/` and use `previews/<file>` in report.json), or the links break in the archive.
+7. **Archive.** `astro_project.py bundle <WS>` rebuilds `output/push/` in the standard layout below, lists what it placed, notes files that do not follow `<NAME>`, writes `nebulis/report.json` (the run in Nebulis' processing-report format: each stage with its measurements, proposal, decision and preview, the finals and `PROCESSING.md` as the log; Nebulis shows it on the object page), zips it all into `output/<NAME>_processing.zip` and prints the `NebulisAPI.uploadProject` call (the `nebulis` skill sends it). `--zip-dir DIR` puts the zip on a disk with more room; `--no-zip` only rebuilds `output/push/`. Exit 2 lists what is missing (PROCESSING.md, rig.json, report.json, project.json, `doc/`, `final/<NAME>.xisf`). `--add FILE` puts another session record in `session/`. The session report's previews must be inside `output/doc/` (copy them to `output/doc/previews/` and use `previews/<file>` in report.json), or the links break in the archive.
 
 ```text
 <NAME>_processing.zip
@@ -92,7 +87,8 @@ Called from Stage 12 of astro-processing, after `PROCESSING.md` is written.
 ├── doc/            index.html, session-report.html, previews/
 ├── final/          <NAME>.xisf, <NAME>.tif, <NAME>.jpg, <NAME>_web.jpg
 ├── pixinsight/     <NAME>.pxiproject/   (when saved)
-└── session/        astro-session.md, call-log.md, ss_flagged.txt, subframeselector*.csv
+├── session/        astro-session.md, call-log.md, ss_flagged.txt, subframeselector*.csv
+└── nebulis/        report.json   (what Nebulis shows; the root report.json is astroagent's own)
 ```
 
 ## Rules
@@ -100,4 +96,4 @@ Called from Stage 12 of astro-processing, after `PROCESSING.md` is written.
 - **Never invent** a fact about the object, the equipment or the session. Unknown stays empty and is listed as missing.
 - **Ask once**, grouped, and only for what the script reports missing.
 - The pages are generated: change the JSON and re-run the command rather than editing the HTML.
-- Keep the Nebulis key out of every file: the JSON files hold no credentials (`nebulis.py telescopes` already strips connection details).
+- The Nebulis key never reaches this skill: it stays in the connector's Settings, and `NebulisAPI.telescopes` returns no connection details.

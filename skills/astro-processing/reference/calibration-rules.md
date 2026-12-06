@@ -1,6 +1,6 @@
 # Calibration rules
 
-Nebulis builds the calibration plan (`nebulis.py plan`): for each night × filter × exposure group of lights it picks a dark, a flat, a flat-dark and a bias, flats **attached** to the object first, the rest **matched** from the Calibration Library. Your job in Stage 3 is to check that plan against the rules below and to explain every issue.
+Nebulis builds the calibration plan (`NebulisAPI.plan`, the `nebulis` skill): for each night × filter × exposure group of lights it picks a dark, a flat, a flat-dark and a bias, flats **attached** to the object first, the rest **matched** from the Calibration Library. Your job in Stage 3 is to check that plan against the rules below and to explain every issue.
 
 ## Rules of the setup
 
@@ -22,7 +22,7 @@ For each group (night · filter · exposure · gain · binning · temperature ·
 - `dark`: same gain, exposure and binning as the group; `deltaTempC` within ±2. Otherwise R4 is broken.
 - `flat`: `filter` equal to the group's filter (R2). `source: attached` is what this workflow expects: flats are attached to the object in Nebulis. `matched` is acceptable only if the filter matches and the user confirms the CAA angle did not change (R1, R3).
 - `flatDark` or `bias`: at least one (R6). When both exist, the flat-dark is used for the flats.
-- `issues`: explain each one with the table below.
+- `issues`: explain each one with the table below. For a missing dark or flat, `nearest` names the closest set in the library and each setting that keeps it out (`gain 200 instead of 100`, a reducer's focal length): say it, it is usually the fix.
 
 | Issue code | Severity | Meaning | Usual fix |
 |---|---|---|---|
@@ -30,6 +30,7 @@ For each group (night · filter · exposure · gain · binning · temperature ·
 | `dark_temp_far` | error | Nearest dark more than the tolerance away in temperature | Shoot darks at this setpoint |
 | `dark_expired` | warning | Dark older than the validity setting | Accept (R8) or reshoot |
 | `no_flat` | error | No flat for this filter | Attach the campaign's flat set for this filter to the object in Nebulis |
+| `flat_other_angle` | warning | Flats at another camera angle than the lights (after a meridian flip Nebulis already pairs both sides of the night without this warning) | R3: the camera was turned between lights and flats; shoot flats at this angle, or accept if the user confirms it was not turned |
 | `flat_other_night` | warning | Flat from another night (`days` away) | Expected under R1 when flats were shot at the end of the campaign and the angle did not change; attach them to the object to make it explicit |
 | `no_flat_calibration` | error | A flat but neither flat-dark nor bias | Import bias at the flats' gain |
 | `bias_expired` | warning | Bias older than the validity setting | Accept (R8) or reshoot |
@@ -44,8 +45,8 @@ List errors first, each with its fix, and stop: errors are fixed in Nebulis, the
 Remote observatories such as Telescope.live deliver lights that are already calibrated: names end in `_cal.fits`, and the archive holds at most masters, no raw darks, flats or bias. Nebulis then finds no calibration frame for them, and every group shows `no_dark` and `no_flat` (sometimes `no_flat_calibration`).
 
 - Confirm with the user that the lights are calibrated: the `_cal` suffix, or the provider's notes. Do not assume it from missing darks alone; an uncalibrated night with no darks is still an error.
-- Run `nebulis.py plan` and `fetch` with `--precalibrated`. The server is told (`"precalibrated": true`) and attaches no calibration frame; lights whose header carries `PROC = 'True'` are detected by the server even without the flag, and their groups show `already calibrated`. On an older server the calibration issues are shown as ignored instead. Any other issue still has to be fixed or accepted.
-- Check that the plan lists no dark, flat or bias for these groups. A calibration frame attached to calibrated lights, from another camera especially, must not go into the export.
-- The export holds lights only. In WBPP, add no darks, flats or bias, and leave the lights uncalibrated: WBPP goes straight to measurement, registration, local normalization and integration. Calibrating a second time with the provider's masters would apply the flats twice.
+- Call `NebulisAPI.plan` and `download` with `precalibrated: true`. Nebulis then attaches no calibration frame; lights whose header carries `PROC = 'True'` are detected even without it. Any other issue still has to be fixed or accepted.
+- Check that the plan lists no dark, flat or bias for these groups. A calibration frame attached to calibrated lights, from another camera especially, must not be downloaded.
+- The download holds lights only (`calibration.needed` is false). In WBPP, add no darks, flats or bias, and leave the lights uncalibrated: WBPP goes straight to measurement, registration, local normalization and integration. Calibrating a second time with the provider's masters would apply the flats twice.
 - Masters shipped in the provider's archive (`_BIAS`, `_DARK`, `_FLAT`) are not needed for these lights. Record that in `PROCESSING.md`.
 - Gate G4 still applies: a flat residual comes from the provider's calibration and shows the same way.

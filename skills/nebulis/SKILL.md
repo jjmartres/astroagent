@@ -1,12 +1,13 @@
 ---
 name: nebulis
 description: >-
-  Read and update the user's Nebulis astrophotography library from the terminal: list objects and
-  nights, read Frame Analysis grades of the subs and record keep/reject decisions, build the
-  stacking plan (lights kept plus matched darks, flats, flat-darks, bias), download a WBPP-ready
-  export, and store processing results with the object. Use for "what's in Nebulis for Sh2-105",
-  "which subs were bad last night", "fetch NGC 6888 for stacking", "add the final image to
-  Nebulis", "push the project archive", and as the data source of the astro-processing skill.
+  Read and update the user's Nebulis astrophotography library through the Nebulis connector inside PixInsight
+  (NebulisAPI, called with run_pjsr of the `pixinsight` MCP server): list objects and nights, read Frame Analysis
+  grades of the subs and record keep/reject decisions, signal-to-noise and hours left per filter, the stacking plan
+  (lights kept plus matched darks, flats, flat-darks, bias), download lights and calibration ready for WBPP, publish
+  the finished image and store the project archive with the object. Use for "what's in Nebulis for Sh2-105",
+  "which subs were bad last night", "how many more hours on SII", "download NGC 6888 for stacking", "publish the
+  final image to Nebulis", "push the project archive", and as the data source of the astro-processing skill.
 license: MIT
 metadata:
   author: jjmartres
@@ -15,63 +16,69 @@ metadata:
 
 # Nebulis
 
-Nebulis is the user's self-hosted library of imaging sessions and calibration frames. Talk to it only through `scripts/nebulis.py` next to this file (Python 3.9+, standard library only). Run it as `python3 <this skill's folder>/scripts/nebulis.py <command>`; add `--json` before the command for the raw payload.
+Nebulis is the user's self-hosted library of imaging sessions and calibration frames. Talk to it **only through the Nebulis connector**, the PixInsight script Nebulis ships, through its script API `NebulisAPI`. Call it with `run_pjsr` of the `pixinsight` MCP server (tool names are bare here; the host may prefix them, `mcp__pixinsight__run_pjsr`). The server address and the API key live in the connector's Settings in PixInsight: you never see, ask for or handle the key.
 
-## Configuration
+## Loading the API
 
-The script reads `ASTROAGENT_NEBULIS_URL` and `ASTROAGENT_NEBULIS_API_KEY` from the environment, or from `~/.config/astroagent/env` (`KEY=value` lines, `chmod 600`); environment variables win. Never print, echo or paste the key, never put it on a command line, never write it into a file other than that one. If the configuration is missing, tell the user how to set it (see the repository README) and stop.
+Every call includes two files, in this order: the connector's core, then `scripts/nebulis-io.js` next to this file (helpers to save JSON, to wire progress and stop, to sum up Frame Analysis).
 
-Some commands need an **admin** key: `review`, `push` and `image`. A 403 means the key is not admin.
+1. The core is `<PXI_SRCDIR>/scripts/Nebulis/NebulisCore.js`. On macOS it is `/Applications/PixInsight/src/scripts/Nebulis/NebulisCore.js`. Elsewhere, or if that file is missing, ask PixInsight once: `run_pjsr` with code `getEnvironmentVariable("PXI_SRCDIR")`.
+2. First call of a session:
+   ```json
+   { "include": ["<core>", "<this skill>/scripts/nebulis-io.js"],
+     "code": "JSON.stringify({ version: NebulisAPI.version, status: NebulisAPI.status() })" }
+   ```
+   `version` must be **2 or more** (frame analysis and review came with 2). `status.user.role` is `admin` or `viewer`; `status.server.version` is the Nebulis version.
+3. When it fails:
+   - no `NebulisCore.js`: the connector is not installed, or is older than the script API. Tell the user to install or update it from the Nebulis repository in PixInsight (*Resources → Updates → Manage Repositories*, the URL is in Nebulis *Settings → Features → PixInsight integration*), restart PixInsight, and stop.
+   - `UNAUTHORIZED`, `NETWORK_ERROR` or an empty server: the connector is not set up. Tell the user to open *Script → Nebulis → Nebulis Connector → Settings* in PixInsight, use **Find** or type the server address, paste an API key (Nebulis *Settings → API keys → New key*) and test the connection; then stop.
+   - a version under 2: the connector is older than this skill; ask the user to update it.
 
-## Commands
+`run_pjsr` returns the value of the last expression: end the code with `JSON.stringify(...)`, and keep the returned JSON small (sum it up in the code, save the full result to a file with `nebulisWriteJSON(path, value)`). An error the code does not catch comes back as its message only: wrap calls in `try { … } catch (e) { JSON.stringify(nebulisError(e)) }` to get `{ code, status, message }`.
 
-| Command | Use |
+**Long calls** (`download`, `analysis` of many nights, `uploadProject`, `publish`) run as a job: `run_pjsr` with `"async": true`, and pass `nebulisHooks({...options})` as the options so the progress shows in `job_status` (`mcpProgress`) and `cancel_job` stops the call (`mcpCancelRequested`). Poll `job_status` every minute or so; it does not use PixInsight. While a job runs, PixInsight takes no other call. A stopped download or upload resumes when the same call is run again.
+
+## NebulisAPI (version 2)
+
+An object `ref` is its id, or its name, catalog number, alias or nickname in any spacing (`"NGC 6888"`, `"ngc6888"`, `"Crescent"`). A name that fits several objects is refused with `AMBIGUOUS` and their ids.
+
+| Call | Returns, use |
 |---|---|
-| `status` | Server version and an authenticated test. Run it first in a session. |
-| `objects [--search TEXT]` | Find an object id. The server's search knows designations and aliases: `NGC 2264`, `ngc2264` and `Christmas Tree` all find `NGC2264`. Every other command takes the object the same way (id, designation or alias) and calls the API with its id. |
-| `object OBJECT` | One object: type, constellation, catalogue position, magnitude, distance, size, names. |
-| `sessions OBJECT` | Nights with filters, exposures and sub counts. |
-| `analysis OBJECT DATE [--bad-only]` | Frame Analysis of one night: grade (good / fair / bad), flags (`clouds`, `faint`, `trails`, `soft`, `streak`, `spots`, `noStars`, `noisy`), FWHM, star count, kept or dropped, and the frame's library path. Unmeasured frames count as kept. |
-| `review --keep\|--reject\|--reset PATH...` | Record the user's call on frames (paths from `analysis`). `--reset` returns a frame to its grade. Only after the user approved the list. |
-| `plan OBJECT --dates D... \| --all [--precalibrated]` | The stacking plan: per night × filter × exposure, the lights kept and the dark, flat, flat-dark and bias Nebulis picked (`attached` or `matched`), with issues. Exit code 2 when the plan has errors. `--precalibrated` is for lights that are already calibrated (Telescope.live `*_cal.fits`, for example). It sends `"precalibrated": true` to the server, which then attaches no calibration frame and raises no calibration issue; lights whose FITS header says they are calibrated (`PROC = 'True'`) are detected by the server without it, and their groups show `already calibrated`. The plan also names each group's camera and telescope: lights of another rig form their own group. On a server without that option, the missing or imperfect calibration issues (`no_dark`, `dark_temp_far`, `dark_expired`, `no_flat`, `flat_other_night`, `no_flat_calibration`, `bias_expired`) are then shown as ignored and do not count; `unknown_settings` still does. |
-| `fetch OBJECT --dates D... --dest DIR [--precalibrated] [--allow-warnings] [--force]` | Builds the export on the server (WBPP layout by default), downloads it and unpacks it under `DIR/<export folder>/`. Refuses a plan with errors; refuses warnings unless `--allow-warnings` (pass it only after the user accepted each warning). `--precalibrated` as for `plan`: pass it only when the lights really are calibrated, never to get round a missing dark or flat. The export then holds lights only. The server builds the ZIP in one go: above a few GB, fetch **one night per call** (`--dates 2026-10-14`, then the next); a 7 GB multi-night export once stopped the server mid-build. Each night's export repeats the shared darks, bias and flats: compare them by checksum and keep one copy. |
-| `archives OBJECT` | Project archives already stored with the object. |
-| `telescopes` | Telescope profiles: model, optical configurations (focal length, pixel size, sensor size), sensor type, filters. Connection details are never printed. |
-| `site` | The active observing site: name, coordinates, Bortle class. |
-| `push OBJECT --bundle DIR [--tmp DIR] \| --file FILE \| --resume UPLOAD_ID [--chunked]` | Stores a **project archive** (`.zip`, `.xpsm` or `.pxiproject`) with the object, under Projects (`--bundle` zips a folder, in `--tmp DIR` when given: put it on a disk with room; it checks the free space first). Refuses to overwrite a same-named archive unless `--force`, before zipping. Images, `.xisf`, `.fits` and everything under `*.pxiproject/` are stored in the zip as they are (no compression), text is deflated. Large archives are fine: above 1 GiB (or with `--chunked`) the file goes through the chunked upload API, and on a Nebulis without it, as one streamed request (archives up to 20 GB). If a chunked upload stops (exit 4: a chunk failed after 3 retries, or Ctrl-C), it stays on the server: run the printed `push OBJECT --resume UPLOAD_ID`, which sends only the missing chunks of the same zip. Never zip again for a resume. **One archive per processing run**, named `<OBJECT>_<PALETTE>_<YYYY-MM-DD>_processing.zip` and built by `astro_project.py bundle` (astro-project skill) so every archive has the same layout; not the raw data or scratch. Never zip a JPEG to push it: it would show as a second project, not as an image. |
-| `images OBJECT` | Finished images stored with the object (processed images), object-level or per session. |
-| `image OBJECT --file FILE \| --resume UPLOAD_ID [--title T] [--notes N] [--force] [--chunked]` | Adds a finished image (JPG, PNG, TIFF, XISF, FITS) to the **object** (not to a session): it shows in the object's Processed images and in the gallery, dated by its upload day. Use it for the final JPEG at Stage 12. Refuses a same-named image unless `--force`. Uploads as `push` does (chunked above 1 GiB, `--resume`); without the chunked API, an image over 2 GB is refused before any byte is sent. |
+| `status()` | `{ apiVersion, connectorVersion, server: { url, version }, user: { username, role } }`. Never repeat the server URL to the user beyond what they need. |
+| `objects(search?)` | Objects, found as the connector's search finds them. |
+| `object(ref)` | One object: id, catalog id, name, type, constellation, RA/Dec, size, magnitude, aliases, nicknames, primary telescope, processing status. |
+| `sessions(ref, { dest? })` | `{ object, folder, sessions }`: each night with its filters, exposures and integration; `downloaded` when all its subs are already in the lights folder. |
+| `snr(ref)` | `{ goal, filters: [{ filter, snr, goal, hoursLeft, frames, measuredFrames, exposureSec, perHour }] }`: the signal-to-noise each filter's stack reaches (Frame Analysis units, not PixInsight's) and the hours left to the goal set in Nebulis. |
+| `analysis(ref, { dates?, dest? })` | Per night `{ date, measured, total, graded, reference, frames }`; per frame `{ path, name, night, filter, timestamp, metrics, verdict: { score, grade, flags, reasons }, review, kept, localPath }`. Read-only: it never measures. Prefer `nebulisAnalysisSummary(ref, options, file)`, which saves the whole result and returns per night the grades, flags, kept count per filter and the frames to look at. |
+| `review(ref, decisions, { dest? })` | Admin key. Records `[{ frame, keep: true \| false \| null }]` (`null` gives the frame back to its grade); `frame` is the library `path` or the `localPath` of a downloaded file. Returns `{ updated, unmatched }`. It is the same decision as in the web app: `plan`, `subframes` and `download` then follow it. |
+| `plan(ref, { dates?, filters?, includeNotKept?, precalibrated? })` | The stacking plan: per night × filter × exposure (and camera angle) group, the lights kept and the dark, flat, flat-dark and bias Nebulis matched (`attached` or `matched`), each group's `issues` (`code`, `severity` error or warning; for a missing dark or flat, `nearest`: the closest set in the library and what keeps it out), `totals`, and `calibration`: the sets to fetch and what is missing or doubtful. |
+| `subframes(ref, { dates?, filters?, keptOnly?, dest? })` | The files a download would bring: `localPath`, `onDisk`, and `missing`. |
+| `download(ref, options)` | Async. Lights into `lights/<night>/<filter>/`, matched calibration into `calibrations/<darks\|flats\|flat-darks\|bias>/<set>/`, one `RIG_<rig>/` folder each when the object was shot through several rigs, and `manifest.json` (the stacking plan) in the object folder and in each rig folder. Options: `dest`, `dates`, `filters`, `keptOnly` (default true), `calibrations` (default true), `parallel` (1–4), `precalibrated`. Files already there are skipped, cut files resume. Returns `{ folder, lightsFolder, calibrationsFolder, rigs, lights: { downloaded, skipped, total, failed, notFetched }, calibration, issues, manifests, stopped }`. |
+| `images(ref)`, `projects(ref)` | Processed images and project archives already stored with the object: check before sending one twice. |
+| `publish(viewId, ref, { title, nights, format, markProcessed })` | Admin key. Async. Sends a PixInsight **view** as a processed image of the object: `format` `"jpeg"` (default) or `"tiff"` (16-bit); one night files it under that night, several under the last with a processing run tying them, none under the object. A linear view is refused (`LINEAR_IMAGE`). `markProcessed: true` sets the object's status. |
+| `uploadProject(path, ref, { title, notes, software })` | Admin key. Async. Stores a `.zip`, `.xpsm` or `.pxiproject` under the object's *Project archives*; from 64 MB up in parts, sha256 checked. Returns the stored record, or `{ stopped: true }` after a stop: running the same call again with the same file sends only the missing parts. |
 
-Exit codes:
+`filters` takes a filter's canonical name (`Ha`, the plan's and the manifest's) or the name its files carry (`Halpha`, the lights folder's). Nebulis limits how often a client calls it; the connector waits and retries on `RATE_LIMITED` by itself.
 
-| Code | Meaning |
-|---|---|
-| 0 | ok |
-| 1 | usage or configuration; a file the server cannot take (already stored, too large for a server without chunked upload, not enough space to zip) |
-| 2 | plan errors, or unaccepted warnings (`plan`, `fetch`) |
-| 3 | API or network error. `cannot reach` means no connection was made (DNS, refused, timeout); `upload failed after X of Y` means the connection broke during a single-request upload: run the same command again |
-| 4 | a chunked upload stopped (a chunk failed after 3 retries, or Ctrl-C); it stays on the server and the resume file is in the temp folder: run the printed `--resume UPLOAD_ID` command |
+## The download layout
 
-## The WBPP export layout
-
-`fetch` unpacks one folder, `<OBJECT>_<nights>_wbpp/`:
+`download` with `dest: "<workspace>/data/<OBJECT>"` gives:
 
 ```
-Lights/NIGHT_<date>/FILTER_<filter>/*.fits     lights kept, per night and filter
-Darks/<bundle>/*.fits                          shared darks, once
-Bias/<bundle>/*.fits                           shared bias, once
-Flats/NIGHT_<date>/FILTER_<filter>/*.fits      flats per night and filter
-FlatDarks/NIGHT_<date>/FILTER_<filter>/*.fits
-manifest.json                                  the plan, exactly as Nebulis built it
-not-kept.txt                                   lights left out (when any)
-README.txt
+manifest.json                                  the stacking plan of what was downloaded (same JSON as Export for stacking)
+lights/<night>/<filter>/*.fits                 lights kept, per night and filter (the files' own filter name)
+calibrations/darks/<set>/*.fits                each matched set once
+calibrations/flats/<set>/*.fits
+calibrations/flat-darks/<set>/*.fits
+calibrations/bias/<set>/*.fits
+RIG_<rig>/lights/…, RIG_<rig>/calibrations/…, RIG_<rig>/manifest.json   instead, with several rigs
 ```
 
-WBPP reads IMAGETYP, FILTER and EXPTIME from the headers. With several nights, add `NIGHT` as a pre-processing grouping keyword so each night is calibrated with its own flats folder.
+WBPP reads IMAGETYP, FILTER and EXPTIME from the headers. In WBPP add the `lights` folder and the `calibrations` folder (one rig's pair at a time), never the object folder. With several nights and several flat sets, add `NIGHT` as a pre-processing grouping keyword. The folder names of `lightsFolder` and `calibrationsFolder` follow the connector's Settings: use the paths `download` returns.
 
 ## Rules
 
-- Read-only by default: only `review`, `push` and `image` change anything on the server, and only after the user approved the exact list or file.
-- The script cannot delete an archive or an image (no delete command, on purpose). If one went to the wrong place, tell the user to delete it in the Nebulis UI, then upload again.
-- Never delete anything in Nebulis; the script has no delete command on purpose.
-- `reference/api.md` documents the endpoints, for questions the script does not answer. Use `curl` only for read-only `GET` calls, and only when the key is in the environment (`-H "X-API-Key: $ASTROAGENT_NEBULIS_API_KEY"`), never typed; otherwise use the script.
+- Read-only by default: only `review`, `publish` and `uploadProject` change anything in Nebulis, and only after the user approved the exact list, view or file.
+- The API cannot delete an archive, an image or a frame, on purpose. If something went to the wrong place, tell the user to delete it in the Nebulis web app, then send it again.
+- Never ask for, print or write the API key, and never call the Nebulis HTTP API directly (curl, Python): everything goes through the connector.
+- One PixInsight call at a time, as for every other `pixinsight` tool.

@@ -13,27 +13,27 @@ Agent skills to process astrophotography campaigns shot with my setup (Askar 91F
 
 > **AI-assisted, not AI-processed.** The language model never touches your image: it measures, proposes and waits for your go. Every operation runs in PixInsight, as a PixInsight process or a plug-in installed in it (BlurXTerminator, NoiseXTerminator, StarXTerminator), and is saved as process icons you can reload and run again yourself.
 
-Nothing here modifies PixInsight or the connector: PixInsight is operated through [pixinsight-connector](https://github.com/mxcoppell/pixinsight-connector), used as published on npm. This repository holds only knowledge (skills), two scripts (a Nebulis client, a project documentation tool) and a PJSR helper.
+Nothing here modifies PixInsight or the connector: PixInsight is operated through [pixinsight-connector](https://github.com/mxcoppell/pixinsight-connector), used as published on npm. Nebulis is reached the same way, through the script API of its own PixInsight connector (the Nebulis Connector, shipped by Nebulis): astroagent carries no Nebulis client and never sees your API key. This repository holds only knowledge (skills), a project documentation script and two PJSR helpers.
 
 | Skill | What it does |
 |---|---|
-| `skills/astro-processing` | The workflow: sub review, calibration plan, WBPP stacking, D1/D2 channel extraction and HOO/SHO palettes (or the broadband path), starless stretch with three candidates, finishing, export, `PROCESSING.md`, push back to Nebulis. Rig facts, calibration rules and quality gates are in its `reference/` folder. |
-| `skills/astro-project` | Describes and documents each processed campaign: `rig.json` (target, site, optics, camera, filters, per-night sequences) read from the Nebulis export and the FITS headers, the PixInsight project description, a documentation page, a session report of every stage, process icons with the parameters actually applied, and AstroBin form fields or an r/astrophotography post on request. Script: `scripts/astro_project.py`. |
-| `skills/nebulis` | A command-line client (`scripts/nebulis.py`) for the Nebulis API: objects, nights, Frame Analysis and keep/reject review, stacking plan, WBPP-ready export download, upload of results. Usable on its own. |
+| `skills/astro-processing` | The workflow: sub review, calibration plan, WBPP stacking, D1/D2 channel extraction and HOO/SHO palettes (or the broadband path), starless stretch with three candidates, finishing, export, `PROCESSING.md`, publish back to Nebulis. Rig facts, calibration rules and quality gates are in its `reference/` folder. |
+| `skills/astro-project` | Describes and documents each processed campaign: `rig.json` (target, site, optics, camera, filters, per-night sequences) read from the Nebulis download and the FITS headers, the PixInsight project description, a documentation page, a session report of every stage, process icons with the parameters actually applied, the project archive with a report Nebulis shows on the object page, and AstroBin form fields or an r/astrophotography post on request. Script: `scripts/astro_project.py`. |
+| `skills/nebulis` | How to drive Nebulis through the Nebulis Connector's script API (`NebulisAPI`, called with `run_pjsr` inside PixInsight): objects, nights, signal-to-noise per filter, Frame Analysis and keep/reject review, stacking plan, resumable download of lights and matched calibration, publish of the final image, upload of the project archive. PJSR helpers: `scripts/nebulis-io.js`. Usable on its own. |
 
 ## How a session runs
 
 ```mermaid
 flowchart TD
     start(["You: process Sh2-105"]) --> s1
-    subgraph neb["Nebulis (nebulis.py)"]
-        s1["1 · Object and nights"] --> s2["2 · Sub review<br/>Frame Analysis grades"] --> s3["3 · Calibration plan<br/>attached flats, matched darks/bias"] --> s4["4 · Fetch WBPP export"]
+    subgraph neb["Nebulis (Nebulis Connector, inside PixInsight)"]
+        s1["1 · Object, nights, SNR per filter"] --> s2["2 · Sub review<br/>Frame Analysis grades"] --> s3["3 · Calibration plan<br/>attached flats, matched darks/bias"] --> s4["4 · Download lights and calibration"]
     end
     subgraph pi["PixInsight (pixinsight-connector)"]
         s5["5 · WBPP stacking"] --> s6["6 · Crop, BXT correct, plate solve"] --> s7["7 · Gradient"] --> s8["8 · Linear: channels, BXT, NXT"] --> s9["9 · Stars out, 3 stretch candidates"] --> s10["10 · Palette, finishing, stars back"] --> s11["11 · Export"]
     end
     s4 --> s5
-    s11 --> s12["12 · PROCESSING.md, push to Nebulis"]
+    s11 --> s12["12 · PROCESSING.md, publish to Nebulis"]
     gate{{"Every stage: numbers, proposal, preview → your approval"}}
 ```
 
@@ -58,28 +58,28 @@ Four campaigns processed with astroagent: two from my own backyard in the French
 # Requirements
 
 - macOS (tested; Windows and Linux untested), PixInsight 1.9.5 or later, with BlurXTerminator, NoiseXTerminator and StarXTerminator; GHS optional.
-- Node.js 22 or later (for the connector), Python 3.9 or later (for `nebulis.py`, standard library only).
-- A Nebulis server and an API key from **Settings → Account → API keys → New key**. An **admin** key is needed to record keep/reject decisions and to upload results; a viewer key is read-only.
+- Node.js 22 or later (for pixinsight-connector), Python 3.9 or later (for `astro_project.py`, standard library only).
+- A Nebulis server whose PixInsight connector has the script API, version 2 or later, installed in PixInsight and set up with an API key from **Settings → API keys → New key**. An **admin** key is needed to record keep/reject decisions and to publish results; a viewer key is read-only.
 - Claude Code or OpenCode.
 
 ## Install
 
 ### One prompt
 
-Paste this into Claude Code, or any coding agent, on the computer that runs PixInsight. It runs the steps below and asks you only for your Nebulis address:
+Paste this into Claude Code, or any coding agent, on the computer that runs PixInsight. It runs the steps below and leaves you only the clicks in PixInsight:
 
 ```text
 Install astroagent (https://github.com/jjmartres/astroagent) on this computer, the one that runs PixInsight.
 
 1. PixInsight connector: `npm install -g pixinsight-connector@2.5.2`, then `claude mcp add -s user pixinsight -- pixinsight-connector`, and check it with `pixinsight-connector doctor`.
 2. Skills: `claude plugin marketplace add https://github.com/jjmartres/astroagent.git#latest`, then `claude plugin install astroagent@astroagent`. If you are not Claude Code, clone the repository at the `latest` tag and run its `install.sh` instead.
-3. Nebulis: ask me for my server address, as I open it in a browser. Write `~/.config/astroagent/env` with `ASTROAGENT_NEBULIS_URL=<that address>` and `ASTROAGENT_NEBULIS_API_KEY=paste-your-key-here`, readable by me only (`chmod 600` on macOS and Linux). Do not ask for the key in this chat: tell me to paste it into that file myself, from Nebulis, Settings → Account → API keys → New key (admin, to record reviews and upload results).
-4. Once I have pasted the key, run the `status` command of the nebulis skill's `nebulis.py`, tell me what failed if anything, and remind me to restart the agent.
+3. Nebulis: astroagent talks to Nebulis through the Nebulis Connector inside PixInsight. Walk me through step 3 of the README's install section (turn on the PixInsight integration in Nebulis, add its repository in PixInsight, set the server and an API key in the connector's Settings). Never ask for the key in this chat: I paste it into the connector myself.
+4. Remind me to restart the agent. Then, with the pixinsight MCP server, load `NebulisCore.js` from PixInsight's `src/scripts/Nebulis/` folder and call `NebulisAPI.status()`, as the nebulis skill says; tell me what failed if anything.
 ```
 
-Your API key never goes through the chat: you paste it into `~/.config/astroagent/env` yourself.
+Your API key never goes through the chat: you paste it into the Nebulis Connector's Settings in PixInsight yourself.
 
-To install by hand instead, follow steps 1 to 3; steps 4 to 6 apply either way.
+To install by hand instead, follow steps 1 to 3; steps 4 and 5 apply either way.
 
 ### 1. The PixInsight connector
 
@@ -132,60 +132,28 @@ git -C ~/Repositories/astroagent fetch --tags --force && git -C ~/Repositories/a
 
 Any Agent Skills harness: `npx skills add jjmartres/astroagent` (follows `main`).
 
-### 3. Nebulis credentials
+### 3. Nebulis, inside PixInsight
 
-`nebulis.py` reads two settings, from the environment first, then from `~/.config/astroagent/env`:
+astroagent reaches Nebulis only through the Nebulis Connector, the PixInsight script that Nebulis ships: the agent calls its script API (`NebulisAPI`) with the pixinsight connector's `run_pjsr`. The server address and the API key stay in the connector's Settings, inside PixInsight.
 
-| Variable | Value |
-|---|---|
-| `ASTROAGENT_NEBULIS_URL` | Your Nebulis server, as you open it in a browser (for example `http://nas.local:3001`) |
-| `ASTROAGENT_NEBULIS_API_KEY` | A key from Nebulis, Settings → Account → API keys → New key (`neb-…`, shown once); an admin key to record reviews and upload results |
-
-Environment variables, in zsh (`~/.zshrc`) or bash (`~/.bashrc`):
-
-```sh
-export ASTROAGENT_NEBULIS_URL=http://nas.local:3001
-export ASTROAGENT_NEBULIS_API_KEY=neb-...
-```
-
-In fish (`~/.config/fish/config.fish`):
-
-```fish
-set -gx ASTROAGENT_NEBULIS_URL http://nas.local:3001
-set -gx ASTROAGENT_NEBULIS_API_KEY neb-...
-```
-
-Open a new terminal, or `source` the file, before starting Claude Code or OpenCode, so the agent inherits the variables.
-
-Or the file, which keeps the key out of your shell configuration (works in fish, bash and zsh):
-
-```sh
-mkdir -p ~/.config/astroagent
-printf '%s\n' 'ASTROAGENT_NEBULIS_URL=http://nas.local:3001' 'ASTROAGENT_NEBULIS_API_KEY=neb-...' > ~/.config/astroagent/env
-chmod 600 ~/.config/astroagent/env
-```
-
-Check with `python3 ~/.claude/skills/nebulis/scripts/nebulis.py status` (with the plugin, the script is in the plugin's folder under `~/.claude/plugins/`).
-
-### 4. Optional: Nebulis inside PixInsight
-
-astroagent talks to Nebulis through its HTTP API and does not need this. The Nebulis Connector script adds Nebulis to PixInsight itself: browse your objects, download a night or matching calibration frames, store process icons and projects with the object.
-
-1. In Nebulis, **Settings → Integrations**: turn on **PixInsight integration** and copy the **PixInsight repository URL** shown under it, `http://<your-server>:<port>/plugins/pixinsight/` (keep the trailing slash).
+1. In Nebulis, **Settings → Features**: turn on **PixInsight integration**, save, and copy the repository URL shown under it, `http://<your-server>:<port>/plugins/pixinsight/` (keep the trailing slash).
 2. In PixInsight, **Edit → Global Preferences → Security**: tick **Allow unsigned update repositories** and **Allow execution of unsigned scripts**. If the URL starts with `http://`, also tick **Allow insecure update repositories**; PixInsight warns that downloads over HTTP cannot be authenticated, so keep it to a server on your own network.
-3. **Resources → Updates → Manage Repositories → Add**, paste the URL, **OK**. Then **Resources → Updates → Check for Updates**, apply the update and restart PixInsight.
-4. **Script → Nebulis → Nebulis Connector → Settings**: enter the server address and an API key (step 3), then test the connection.
+3. **Resources → Updates → Manage Repositories → Add**, paste the URL, **OK**. Then **Resources → Updates → Check for Updates**, apply the update and restart PixInsight. The connector is versioned with Nebulis: a Nebulis upgrade offers a matching connector the same way.
+4. In Nebulis, **Settings → API keys → New key**, and copy the key (shown once). An admin key records keep/reject decisions and publishes results.
+5. In PixInsight, **Script → Nebulis → Nebulis Connector → Settings**: **Find** looks for your server on the network (or type `http://<your-server>:<port>`), paste the key, and test the connection.
 
-### 5. WBPP, once
+The connector also works by hand, in its own window: browse your objects, download nights with their matching calibration, publish a finished image. What it downloads is laid out exactly as when the agent downloads it, so the two can be mixed.
+
+### 4. WBPP, once
 
 Open WeightedBatchPreprocessing in PixInsight and check that colour (CFA) images are debayered for your ASI585MC data; save. The connector runs WBPP headless with the parameters the skill passes, and WBPP's saved settings for the rest.
 
-### 6. Where files go
+### 5. Where files go
 
 Each object is processed in `$ASTROAGENT_ROOT/<OBJECT>/` (default `~/Astro/Processing/<OBJECT>/`):
 
 ```
-data/<OBJECT>_<nights>_wbpp/   the Nebulis export (read-only for the agent)
+data/<OBJECT>/                 lights and calibration from Nebulis, with manifest.json (read-only for the agent)
 agentic/                       connector scratch, previews, session file, call log
 output/wbpp/                   WBPP output and masters
 output/final/                  XISF, TIFF, JPEG
@@ -196,14 +164,15 @@ output/doc/index.html          documentation page (Documentation field)
 output/doc/session-report.html every stage: measured, proposed, decided, gates
 output/<NAME>.xpsm             process icons
 output/pixinsight/<NAME>.pxiproject  the PixInsight project, saved by you
-output/push/                   the archive for Nebulis, same layout every run
+output/push/                   the archive's content, same layout every run
+output/<NAME>_processing.zip   the archive for Nebulis, with a report Nebulis shows on the object page
 output/astrobin.json           AstroBin form fields, when you ask for them
 output/reddit.json             r/astrophotography post (title, image, details), when you ask for it
 ```
 
-`<NAME>` is `<OBJECT>_<PALETTE>_<YYYY-MM-DD>` (Nebulis object id, palette, processing day), for example `SH2-112_HOO_2026-11-16`: the final files, the process icons, the PixInsight project and the archive pushed to Nebulis (`<NAME>_processing.zip`) all carry it, and every archive has the same folders (`final/`, `doc/`, `pixinsight/`, `session/`).
+`<NAME>` is `<OBJECT>_<PALETTE>_<YYYY-MM-DD>` (Nebulis object id, palette, processing day), for example `SH2-112_HOO_2026-11-16`: the final files, the process icons, the PixInsight project and the archive pushed to Nebulis (`<NAME>_processing.zip`) all carry it, and every archive has the same folders (`final/`, `doc/`, `pixinsight/`, `session/`, `nebulis/`).
 
-`rig.json` is built from the export's `manifest.json`, the FITS headers of the lights and your Nebulis telescope profile and observing site; the agent asks you only for what none of them holds (aperture, a description per filter...). The pages use the astroagent colours with a light/dark switch and work offline, in a browser or in PixInsight. The process icons come from the connector's call log, serialized by PixInsight itself.
+`rig.json` is built from the download's `manifest.json`, the FITS headers of the lights and your Nebulis telescope profile and observing site; the agent asks you only for what none of them holds (aperture, a description per filter...). The pages use the astroagent colours with a light/dark switch and work offline, in a browser or in PixInsight. The process icons come from the connector's call log, serialized by PixInsight itself.
 
 ## Use
 
@@ -215,35 +184,35 @@ Open Claude Code or OpenCode in a terminal and ask in plain words. The agent loa
 ⏺ Skill(astro-processing)
   ⎿  Successfully loaded skill
 ✻ Thinking…
-  The user wants a full processing run. Stage 0: check Nebulis, then list the nights and pick
-  the path from the filters.
-⏺ Bash(python3 ~/.claude/skills/nebulis/scripts/nebulis.py sessions Sh2-105)
-  ⎿  2026-09-05  filters D1   exposures 180   subs 120
-     2026-09-06  filters D1   exposures 180   subs 120
-     … +7 lines (ctrl+o to expand)
-⏺ Nebulis 2.2.0 connected. Sh2-105 has 9 nights: 7 with D1, 2 with D2, 180 s, gain 200. That is
-  the narrowband path. Process all 9 nights?
+  The user wants a full processing run. Stage 0: check Nebulis through its connector, then
+  list the nights and pick the path from the filters.
+⏺ pixinsight - run_pjsr (MCP)(include: ["…/Nebulis/NebulisCore.js", "…/nebulis-io.js"],
+  code: "JSON.stringify({ s: NebulisAPI.sessions('Sh2-105'), snr: NebulisAPI.snr('Sh2-105') })")
+  ⎿  2026-09-05  D1 (180s)  120 subs
+     2026-09-06  D1 (180s)  120 subs
+     … +9 lines (ctrl+o to expand)
+⏺ Nebulis connected through its PixInsight connector. Sh2-105 has 9 nights: 7 with D1, 2 with
+  D2, 180 s, gain 200. That is the narrowband path. Signal-to-noise: D1 212, clean (goal 100);
+  D2 81, about 4 h short. Process all 9 nights now?
 
 > yes
 
-⏺ Bash(python3 ~/.claude/skills/nebulis/scripts/nebulis.py analysis Sh2-105 2026-09-08
-  --bad-only)
-  ⎿  Sh2-105 2026-09-08 · measured 120/120 · kept 120/120
-     grades: fair 4, good 116 · flags: soft 4
+⏺ pixinsight - run_pjsr (MCP)(code: "JSON.stringify(nebulisAnalysisSummary('Sh2-105', …))",
+  async: true)
+  ⎿  2026-09-08 · measured 120/120 · kept 120 · grades: good 116, fair 4 · flags: soft 4
      typical frame: stars 812 · FWHM 2.6 px · elongation 1.08
-     … +4 lines (ctrl+o to expand)
+     … +8 lines (ctrl+o to expand)
 ⏺ Sub review: 962 of 1,000 subs kept; the night of 09-12 lost 31 subs to clouds. On 09-08, 4
   subs are graded fair: soft stars, FWHM 3.4 px against 2.6. Keep or reject them?
 
 > reject the 4 soft ones
 
-⏺ Bash(python3 ~/.claude/skills/nebulis/scripts/nebulis.py review --reject
-  Sh2-105/2026-09-08/Light_Sh2-105_180.0s_D1_0041.fit …)
-  ⎿  4 frame(s) set to reject
-⏺ Bash(python3 ~/.claude/skills/nebulis/scripts/nebulis.py plan Sh2-105 --all)
-  ⎿  Sh2-105 · nights 2026-09-05 … 2026-09-27
-     lights 958 kept, 42 not kept · errors 0 · warnings 1
-       ! warning: flat_other_night {"bundle": "Flat_D2_0.42s", "days": 3}
+⏺ pixinsight - run_pjsr (MCP)(code: "JSON.stringify(NebulisAPI.review('Sh2-105', [{ frame:
+  '…/Light_Sh2-105_180.0s_D1_0041.fit', keep: false }, …]))")
+  ⎿  {"updated": 4, "unmatched": 0}
+⏺ pixinsight - run_pjsr (MCP)(code: "… NebulisAPI.plan('Sh2-105') …")
+  ⎿  lights 958 kept, 42 not kept · errors 0 · warnings 1
+     warning: flat_other_night {"bundle": "Flat_D2_0.42s", "days": 3}
      … +38 lines (ctrl+o to expand)
 ✻ Thinking…
   One warning: D2 flats 3 days from the D2 nights. Allowed by rule R1 only if the rotator angle
@@ -253,17 +222,18 @@ Open Claude Code or OpenCode in a terminal and ask in plain words. The agent loa
 
 > unchanged, accept
 
-⏺ Bash(python3 ~/.claude/skills/nebulis/scripts/nebulis.py fetch Sh2-105 --all --dest
-  ~/Astro/Processing/Sh2-105/data --allow-warnings)
-  ⎿  unpacked to ~/Astro/Processing/Sh2-105/data/Sh2-105_9-nights_wbpp
-     lights 958 (plan 958) · layout wbpp
+⏺ pixinsight - run_pjsr (MCP)(code: "… NebulisAPI.download('Sh2-105', nebulisHooks({ dest:
+  '~/Astro/Processing/Sh2-105/data/Sh2-105' })) …", async: true)
+  ⎿  job started
+⏺ pixinsight - job_status (MCP)
+  ⎿  done · lights 958 downloaded, 0 failed · calibration 4 sets · manifest.json written
 ⏺ Bash(python3 ~/.claude/skills/astro-project/scripts/astro_project.py scan ~/Astro/Processing/Sh2-105
   --object … --telescope … --site …)
-  ⎿  export Sh2-105_9-nights_wbpp · 958 light headers read · 9 night/filter groups · 958 subs kept · 47.9 h
+  ⎿  data Sh2-105 · 958 light headers read · 9 night/filter groups · 958 subs kept · 47.9 h
        D1   768 × 180 s  gain 200  bin 1  7 night(s)  38.4 h
        D2   190 × 180 s  gain 200  bin 1  2 night(s)  9.5 h
      rig.json OK
-⏺ pixinsight - run_wbpp (MCP)(input_dirs: ["…/data/Sh2-105_9-nights_wbpp"], output_dir: "wbpp",
+⏺ pixinsight - run_wbpp (MCP)(input_dirs: ["…/data/Sh2-105/lights", "…/data/Sh2-105/calibrations"], output_dir: "wbpp",
   keywords: [{name: "NIGHT", mode: "pre"}], rejection: "Auto", local_normalization: true)
   ⎿  WBPP started headless · run id 20261106-153204
 ⏺ pixinsight - wbpp_status (MCP)(run_id: "20261106-153204")
@@ -300,11 +270,14 @@ Open Claude Code or OpenCode in a terminal and ask in plain words. The agent loa
 
 > yes
 
-⏺ Bash(python3 ~/.claude/skills/nebulis/scripts/nebulis.py push Sh2-105 --bundle output/push
-  --name Sh2-105_Foraxx_2026-11-06_processing.zip)
-  ⎿  stored Sh2-105_Foraxx_2026-11-06_processing.zip (41.3 MB) with Sh2-105
-⏺ Stored in Nebulis under Project archives. The final image is open in PixInsight; every other
-  view of this session is closed.
+⏺ Bash(python3 ~/.claude/skills/astro-project/scripts/astro_project.py bundle ~/Astro/Processing/Sh2-105)
+  ⎿  archive: output/Sh2-105_Foraxx_2026-11-06_processing.zip (41.3 MB)
+⏺ pixinsight - run_pjsr (MCP)(code: "… NebulisAPI.uploadProject(…) … NebulisAPI.publish(
+  'Sh2_105_Foraxx', 'Sh2-105', { nights: [9 nights], markProcessed: true }) …", async: true)
+  ⎿  done · archive stored · image published under 9 nights · object marked Processed
+⏺ Stored in Nebulis: the archive under Project archives, with the stage report Nebulis shows on
+  the object page, and the final image under its 9 nights. The final image is open in
+  PixInsight; every other view of this session is closed.
 
 ╭────────────────────────────────────────────────────────────╮
 │ >                                                          │
@@ -316,7 +289,7 @@ Good to know:
 - **Pick up later.** Say *"continue Sh2-105"*: the agent reads its session file and resumes at the first stage not done.
 - **Let a stage run alone.** Say *"run stacking without asking"*: that stage no longer waits, for this session only.
 - **Document a target.** *"Document Sh2-105"* or *"make the process icons for this session"* uses the `astro-project` skill on an existing workspace.
-- **Nebulis on its own.** *"Which subs were bad last night on NGC 6888?"* or *"fetch Sh2-112 for stacking"* use only the `nebulis` skill.
+- **Nebulis on its own.** *"Which subs were bad last night on NGC 6888?"*, *"how many more hours on SII?"* or *"download Sh2-112 for stacking"* use only the `nebulis` skill.
 - **Change a value.** Answer a proposal with another value (*"denoise 0.4"*); the agent keeps it for the rest of the session and logs it.
 
 ## Brand and website
@@ -329,7 +302,7 @@ The logo, its variants and icons are in `brand/` (usage in `brand/BRAND.md`). Th
 python3 -m unittest discover -s tests
 ```
 
-The tests run `nebulis.py` against a local mock of the Nebulis API, and `astro_project.py` on a synthetic workspace (a Nebulis export with FITS headers, a connector call log). The PixInsight side cannot run in CI; `skills/astro-processing/scripts/pjsr/astro-helpers.js` is checked by hand on real data.
+The tests run `astro_project.py` on a synthetic workspace (a Nebulis download with FITS headers, a connector call log), in the connector's layout and in the older export layout, and check the archive and its Nebulis report. The PixInsight side cannot run in CI: `astro-helpers.js` and `nebulis-io.js` are checked by hand on real data, and the Nebulis Connector's script API is tested in the Nebulis repository.
 
 ## Status
 
@@ -338,7 +311,7 @@ Version 0.6.0 ([releases](https://github.com/jjmartres/astroagent/releases)), ru
 ## Credits
 
 - [pixinsight-connector](https://github.com/mxcoppell/pixinsight-connector) and [pixinsight-connector-skills](https://github.com/mxcoppell/pixinsight-connector-skills) by Min Xie (MIT): the PixInsight tools; `scanBorders` and the astrometry gate thresholds are adapted from the companion skills.
-- [Nebulis](https://github.com/nebulis-app/nebulis): the library, Frame Analysis and stacking export the workflow relies on.
+- [Nebulis](https://github.com/nebulis-app/nebulis): the library, Frame Analysis, calibration matching and the PixInsight connector the workflow relies on.
 - Foraxx palette idea by Paulo Tavares.
 
 MIT License, see `LICENSE`.

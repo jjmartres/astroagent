@@ -1,8 +1,8 @@
 """Tests of skills/astro-project/scripts/astro_project.py on a synthetic workspace.
 
-The workspace holds a Nebulis WBPP export (manifest.json from the mock server, FITS lights with real headers, no
-pixel data), the JSON files nebulis.py --json prints, the agent's research.json and report.json, and a
-pixinsight-connector call log.
+The workspace holds what the Nebulis connector downloads (manifest.json, the stacking plan; FITS lights with real
+headers, no pixel data, in lights/<night>/<filter>/), the JSON files nebulis-io.js saves from NebulisAPI (object,
+telescopes, site), the agent's research.json and report.json, and a pixinsight-connector call log.
 
 Run: python3 -m unittest discover -s tests
 """
@@ -12,10 +12,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).parent))
-import mock_nebulis  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "skills" / "astro-project" / "scripts" / "astro_project.py"
@@ -44,22 +42,28 @@ def header(night: str, filt: str, i: int) -> dict:
             "SITELAT": "+45 30 00", "SITELONG": "+06 18 00", "DATE-OBS": f"{night}T22:{i:02d}:00"}
 
 
-def make_workspace() -> Path:
-    ws = Path(tempfile.mkdtemp()) / "Sh2-105"
-    exp = ws / "data" / "Sh2-105_2-nights_wbpp"
-    plan = json.loads(json.dumps(mock_nebulis.PLAN))
+def write_lights(lights: Path, layout: str = "connector", folders=None) -> None:
+    """Two lights per night: lights/<night>/<filter>/ as the Nebulis connector downloads them, or
+    Lights/NIGHT_<night>/FILTER_<filter>/ as a Nebulis WBPP export holds them. `folders` renames filter folders."""
     for night, filt, n in (("2026-09-05", "D1", 2), ("2026-09-06", "D2", 2)):
-        d = exp / "Lights" / f"NIGHT_{night}" / f"FILTER_{filt}"
+        folder = (folders or {}).get(filt, filt)
+        d = lights / night / folder if layout == "connector" else lights / f"NIGHT_{night}" / f"FILTER_{folder}"
         d.mkdir(parents=True)
         for i in range(n):
             (d / f"Light_Sh2-105_180.0s_{filt}_{i:04d}.fit").write_bytes(fits_bytes(header(night, filt, i)))
-    (exp / "manifest.json").write_text(json.dumps(plan))
+
+
+def make_workspace() -> Path:
+    ws = Path(tempfile.mkdtemp()) / "Sh2-105"
+    exp = ws / "data" / "Sh2-105"
+    write_lights(exp / "lights")
+    shutil.copy(FIX / "manifest.json", exp / "manifest.json")
     (ws / "output").mkdir()
     (ws / "agentic" / "logs").mkdir(parents=True)
     shutil.copy(FIX / "connector.jsonl", ws / "agentic" / "logs" / "20261106-100000-1.jsonl")
-    neb = ws / "agentic" / "work"
+    neb = ws / "agentic" / "work" / "nebulis"
     neb.mkdir(parents=True)
-    # what nebulis.py --json object / telescopes / site would print (shapes from the mock server)
+    # what nebulisSaveContext writes from NebulisAPI.object / telescopes / site
     (neb / "object.json").write_text(json.dumps({"id": "Sh2-105", "name": "Sh2-105", "type": "Emission nebula", "constellation": "Cygnus",
                                                  "ra": "20h 12m 06s", "dec": "+38° 21′ 00″", "aliases": ["NGC 6888"],
                                                  "nicknames": ["Crescent Nebula"], "primaryTelescopeId": "t1"}))
@@ -74,6 +78,7 @@ class AstroProjectTest(unittest.TestCase):
     def setUp(self):
         self.ws = make_workspace()
         self.work = self.ws / "agentic" / "work"
+        self.neb = self.work / "nebulis"
 
     def tearDown(self):
         shutil.rmtree(self.ws.parent, ignore_errors=True)
@@ -82,8 +87,8 @@ class AstroProjectTest(unittest.TestCase):
         return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True, timeout=60)
 
     def scan(self, *extra):
-        return self.run_cli("scan", self.ws, "--object", self.work / "object.json", "--telescope", self.work / "telescopes.json",
-                            "--site", self.work / "site.json", *extra)
+        return self.run_cli("scan", self.ws, "--object", self.neb / "object.json", "--telescope", self.neb / "telescopes.json",
+                            "--site", self.neb / "site.json", *extra)
 
     def test_scan_then_fill(self):
         r = self.scan()
@@ -115,6 +120,45 @@ class AstroProjectTest(unittest.TestCase):
         self.assertIn("capture_location.bortle: required", r.stdout)
         r = self.run_cli("scan", self.ws, "--set", "capture_location.site=Home", "capture_location.bortle=4")
         self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_scan_layouts(self):
+        data = self.ws / "data"
+        # a Nebulis WBPP export reads the same
+        shutil.rmtree(data / "Sh2-105")
+        exp = data / "Sh2-105_2-nights_wbpp"
+        write_lights(exp / "Lights", layout="export")
+        shutil.copy(FIX / "manifest.json", exp / "manifest.json")
+        r = self.scan()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("4 light headers read", r.stdout)
+        self.assertNotIn("warning", r.stdout)
+        # the connector names a filter folder after the files' own filter (Halpha) while the plan says Ha:
+        # the count is then checked over the night
+        shutil.rmtree(exp)
+        exp = data / "Sh2-105"
+        write_lights(exp / "lights", folders={"D1": "Duo Band 1"})
+        manifest = json.loads((FIX / "manifest.json").read_text())
+        manifest["groups"][0]["kept"] = 3
+        (exp / "manifest.json").write_text(json.dumps(manifest))
+        r = self.scan()
+        self.assertIn("warning: 2026-09-05: manifest says 3 kept, 2 files on disk", r.stdout)
+        # several rigs: one RIG_ folder each, scanned with --export
+        shutil.rmtree(exp)
+        rig = exp / "RIG_Askar-91F"
+        write_lights(rig / "lights")
+        shutil.copy(FIX / "manifest.json", rig / "manifest.json")
+        shutil.copy(FIX / "manifest.json", exp / "manifest.json")
+        r = self.scan("--export", rig)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("data RIG_Askar-91F · 4 light headers read", r.stdout)
+        r = self.scan()                                                   # the object folder finds the RIG_ lights
+        self.assertIn("4 light headers read", r.stdout)
+        # a lights folder renamed in the connector's Settings
+        (rig / "lights").rename(rig / "subs")
+        r = self.scan("--export", rig)
+        self.assertIn("no light found", r.stdout)
+        r = self.scan("--export", rig, "--lights", rig / "subs")
+        self.assertIn("4 light headers read", r.stdout)
 
     def test_outputs(self):
         self.scan("--set", "telescope.aperture_mm=91")
@@ -264,8 +308,50 @@ class AstroProjectTest(unittest.TestCase):
             self.assertIn(rel, files)
         self.assertNotIn("stale.txt", files)                              # rebuilt from scratch
         self.assertNotIn("session/icons.js", files)                       # no scratch
-        self.assertIn(f"--name {stem}_processing.zip", r.stdout)
-        self.assertIn('--title "Foraxx final"', r.stdout)
+        # the zip, and the call that sends it
+        archive = (out / f"{stem}_processing.zip").resolve()
+        with zipfile.ZipFile(archive) as zf:
+            names = zf.namelist()
+            self.assertIn("PROCESSING.md", names)                         # no top folder
+            self.assertIn("nebulis/report.json", names)
+            self.assertEqual(zf.getinfo(f"final/{stem}.xisf").compress_type, zipfile.ZIP_STORED)
+            self.assertEqual(zf.getinfo(f"pixinsight/{stem}.pxiproject/project.xosm").compress_type, zipfile.ZIP_STORED)
+            self.assertEqual(zf.getinfo("rig.json").compress_type, zipfile.ZIP_DEFLATED)
+        self.assertFalse(archive.with_name(archive.name + ".part").exists())
+        self.assertIn(f'upload: NebulisAPI.uploadProject("{archive}", "Sh2-105", {{"title": "Foraxx final"', r.stdout)
+        # the Nebulis processing report: its paths resolve inside the archive, from its own folder
+        rep = json.loads((push / "nebulis" / "report.json").read_text())
+        self.assertEqual((rep["format"], rep["version"], rep["tool"]["name"]), ("nebulis-processing-report", 1, "astroagent"))
+        self.assertEqual(rep["target"]["name"], "Sh2-105")
+        src = json.loads((FIX / "report.json").read_text())
+        self.assertEqual(len(rep["stages"]), len(src["stages"]))
+        for st in rep["stages"]:
+            self.assertIn(st.get("decision"), ("accepted", "adjusted", "rejected", "skipped"))
+            for m in st["measurements"]:
+                self.assertLessEqual(len(m["label"]), 200)
+                self.assertLessEqual(len(str(m["value"])), 200)
+        gated = next(st for st in rep["stages"] if st["name"].startswith("9."))
+        self.assertTrue(any(m["label"].startswith("G7") and "(fail)" in m["value"] for m in gated["measurements"]))
+        self.assertEqual(rep["log"], "../PROCESSING.md")
+        self.assertEqual([f["path"] for f in rep["finals"]],
+                         [f"../final/{stem}{x}" for x in (".jpg", ".tif", ".xisf", "_web.jpg")])
+        for rel in [rep["log"]] + [f["path"] for f in rep["finals"]]:
+            self.assertTrue((push / "nebulis" / rel).resolve().is_file(), rel)
+        # a preview inside output/doc/ goes in; one outside it is left out
+        report = json.loads((out / "report.json").read_text())
+        report["stages"][2]["preview"] = "previews/s05.jpg"
+        report["stages"][3]["preview"] = "../../agentic/previews/s06.jpg"
+        report["stages"][3]["outcome"] = "adjusted"
+        (out / "report.json").write_text(json.dumps(report))
+        (out / "doc" / "previews").mkdir()
+        (out / "doc" / "previews" / "s05.jpg").write_bytes(b"\xff\xd8\xff")
+        r = self.run_cli("bundle", self.ws, "--no-zip")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        rep = json.loads((push / "nebulis" / "report.json").read_text())
+        self.assertEqual(rep["stages"][2]["preview"], "../doc/previews/s05.jpg")
+        self.assertNotIn("preview", rep["stages"][3])
+        self.assertEqual(rep["stages"][3]["decision"], "adjusted")
+        self.assertNotIn("upload:", r.stdout)
 
 
 if __name__ == "__main__":
