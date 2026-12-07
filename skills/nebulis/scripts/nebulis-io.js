@@ -17,6 +17,23 @@ function nebulisWriteJSON(path, value) {
    return path;
 }
 
+/**
+ * The NebulisAPI functions that came after version 2 without a version change, present or not in the installed
+ * connector: { estimate, newNights, fetchNewNights, publishObjectCheck, publishHistory }. Check these, not
+ * NebulisAPI.version, before using one.
+ */
+function nebulisFeatures() {
+   var api = (typeof NebulisAPI !== "undefined") ? NebulisAPI : {};
+   var fn = function (name) { return typeof api[name] === "function"; };
+   return {
+      estimate: fn("estimate"),
+      newNights: fn("newNights"),
+      fetchNewNights: fn("fetchNewNights"),
+      publishObjectCheck: typeof publishTargetCheck === "function",
+      publishHistory: typeof processHistoryText === "function"
+   };
+}
+
 /** An error thrown by NebulisAPI (or anything else) as { code, status, message }. */
 function nebulisError(e) {
    if (e === null || e === undefined) return { code: "UNKNOWN", status: 0, message: "unknown error" };

@@ -59,7 +59,7 @@ Keep `<workspace>/agentic/work/astro-session.md` up to date: object, nights, fil
 1. Workspace: `$ASTROAGENT_ROOT/<OBJECT>` (default `ASTROAGENT_ROOT=~/Astro/Processing`). Create it if needed, then `set_workspace` to it. Raw data will live in `<workspace>/data/`.
 2. `list_open_images`: record ids already open; never touch them.
 3. Preflight: if the `pixinsight-preflight` skill is installed, run it (it writes `agentic/preflight.json`); otherwise `pixinsight_info` and `inspect_environment`. Note the PixInsight build, BXT/NXT/SXT versions, Gaia DR3/SP, MARS. `list_processes` and check for `GeneralizedHyperbolicStretch`.
-4. Nebulis: load the API as the `nebulis` skill says ("Loading the API") and call `NebulisAPI.status()`. Version under 2, connector missing or not set up: stop with the skill's message. Note the role: `review`, `publish` and `uploadProject` need `admin`.
+4. Nebulis: load the API as the `nebulis` skill says ("Loading the API") and call `NebulisAPI.status()`. Version under 2, connector missing or not set up: stop with the skill's message. Note the role (`review`, `publish` and `uploadProject` need `admin`) and the connector's `features` in the session file.
 
 ## Stage 1 — Target and nights
 
@@ -77,7 +77,7 @@ Lights that are already calibrated (Telescope.live and other remote observatorie
 
 ## Stage 4 — Download
 
-Check the free disk space first: the lights, plus about 4 × their size for WBPP's intermediate files (`subframes` gives the files and sizes). Then, as an async `run_pjsr` job (the `nebulis` skill):
+Check the free disk space first: the download, plus about 4 × the lights' size for WBPP's intermediate files. With feature `estimate` (Stage 0), `NebulisAPI.estimate("<OBJECT>", { dest, dates, ... })` with the options of the download gives the files and bytes still to fetch and each disk's room (`enough`); otherwise sum the sizes from `subframes`. Show the user the size, and stop if the disk is short. Then, as an async `run_pjsr` job (the `nebulis` skill):
 
 ```js
 JSON.stringify(NebulisAPI.download("<OBJECT>", nebulisHooks({ dest: "<workspace>/data/<OBJECT>", dates: [...] })))
@@ -138,6 +138,6 @@ After the user approves, with the `nebulis` skill (admin key), one async call at
 
 1. `NebulisAPI.projects(<OBJECT>)`: if an archive of the same name is already stored, ask before sending another.
 2. The archive: the `NebulisAPI.uploadProject(...)` call that `bundle` prints, with `nebulisHooks({...})` as its options. Large archives are fine: from 64 MB up it goes in parts with its sha256 checked. If it stops (`{ stopped: true }`, a failed part, a cut network), run the same call again: it sends only the missing parts. Never run `bundle` again for it.
-3. The image: `NebulisAPI.publish("<final sRGB view>", <OBJECT>, nebulisHooks({ title: "<palette> final", nights: [<the nights stacked>], format: "jpeg", markProcessed: true }))`. Several nights create a processing run that ties the image to them. Check `NebulisAPI.images(<OBJECT>)` first, and ask before publishing a second image of the same run. Never zip a JPEG into a project archive: it would show as a second project.
+3. The image: `NebulisAPI.publish("<final sRGB view>", <OBJECT>, nebulisHooks({ title: "<palette> final", nights: [<the nights stacked>], format: "jpeg", markProcessed: true }))`. Several nights create a processing run that ties the image to them. With feature `publishHistory` the image's notes list the processes applied to the view; with `publishObjectCheck` a solved view that does not show the object is refused with `OTHER_OBJECT`: check the object picked and the view, tell the user, and publish with `allowOtherObject: true` only if they confirm (a mosaic panel or a wide field around the object). Check `NebulisAPI.images(<OBJECT>)` first, and ask before publishing a second image of the same run. Never zip a JPEG into a project archive: it would show as a second project.
 
 Close every view this session created (never save views opened from files), leave only the final image open.

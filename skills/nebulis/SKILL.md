@@ -6,7 +6,7 @@ description: >-
   grades of the subs and record keep/reject decisions, signal-to-noise and hours left per filter, the stacking plan
   (lights kept plus matched darks, flats, flat-darks, bias), download lights and calibration ready for WBPP, publish
   the finished image and store the project archive with the object. Use for "what's in Nebulis for Sh2-105",
-  "which subs were bad last night", "how many more hours on SII", "download NGC 6888 for stacking", "publish the
+  "which subs were bad last night", "how many more hours on SII", "download NGC 6888 for stacking", "fetch the new nights", "publish the
   final image to Nebulis", "push the project archive", and as the data source of the astro-processing skill.
 license: MIT
 metadata:
@@ -26,9 +26,9 @@ Every call includes two files, in this order: the connector's core, then `script
 2. First call of a session:
    ```json
    { "include": ["<core>", "<this skill>/scripts/nebulis-io.js"],
-     "code": "JSON.stringify({ version: NebulisAPI.version, status: NebulisAPI.status() })" }
+     "code": "JSON.stringify({ version: NebulisAPI.version, features: nebulisFeatures(), status: NebulisAPI.status() })" }
    ```
-   `version` must be **2 or more** (frame analysis and review came with 2). `status.user.role` is `admin` or `viewer`; `status.server.version` is the Nebulis version.
+   `version` must be **2 or more** (frame analysis and review came with 2). `status.user.role` is `admin` or `viewer`; `status.server.version` is the Nebulis version. `features` says which later additions the installed connector has (`estimate`, `newNights`, `fetchNewNights`, `publishObjectCheck`, `publishHistory`): they came without a version change, so check `features`, never the version, and skip what is missing.
 3. When it fails:
    - no `NebulisCore.js`: the connector is not installed, or is older than the script API. Tell the user to install or update it from the Nebulis repository in PixInsight (*Resources → Updates → Manage Repositories*, the URL is in Nebulis *Settings → Features → PixInsight integration*), restart PixInsight, and stop.
    - `UNAUTHORIZED`, `NETWORK_ERROR` or an empty server: the connector is not set up. Tell the user to open *Script → Nebulis → Nebulis Connector → Settings* in PixInsight, use **Find** or type the server address, paste an API key (Nebulis *Settings → API keys → New key*) and test the connection; then stop.
@@ -36,7 +36,7 @@ Every call includes two files, in this order: the connector's core, then `script
 
 `run_pjsr` returns the value of the last expression: end the code with `JSON.stringify(...)`, and keep the returned JSON small (sum it up in the code, save the full result to a file with `nebulisWriteJSON(path, value)`). An error the code does not catch comes back as its message only: wrap calls in `try { … } catch (e) { JSON.stringify(nebulisError(e)) }` to get `{ code, status, message }`.
 
-**Long calls** (`download`, `analysis` of many nights, `uploadProject`, `publish`) run as a job: `run_pjsr` with `"async": true`, and pass `nebulisHooks({...options})` as the options so the progress shows in `job_status` (`mcpProgress`) and `cancel_job` stops the call (`mcpCancelRequested`). Poll `job_status` every minute or so; it does not use PixInsight. While a job runs, PixInsight takes no other call. A stopped download or upload resumes when the same call is run again.
+**Long calls** (`download`, `fetchNewNights`, `analysis` of many nights, `uploadProject`, `publish`) run as a job: `run_pjsr` with `"async": true`, and pass `nebulisHooks({...options})` as the options so the progress shows in `job_status` (`mcpProgress`) and `cancel_job` stops the call (`mcpCancelRequested`). Poll `job_status` every minute or so; it does not use PixInsight. While a job runs, PixInsight takes no other call. A stopped download or upload resumes when the same call is run again.
 
 ## NebulisAPI (version 2)
 
@@ -54,8 +54,10 @@ An object `ref` is its id, or its name, catalog number, alias or nickname in any
 | `plan(ref, { dates?, filters?, includeNotKept?, precalibrated? })` | The stacking plan: per night × filter × exposure (and camera angle) group, the lights kept and the dark, flat, flat-dark and bias Nebulis matched (`attached` or `matched`), each group's `issues` (`code`, `severity` error or warning; for a missing dark or flat, `nearest`: the closest set in the library and what keeps it out), `totals`, and `calibration`: the sets to fetch and what is missing or doubtful. |
 | `subframes(ref, { dates?, filters?, keptOnly?, dest? })` | The files a download would bring: `localPath`, `onDisk`, and `missing`. |
 | `download(ref, options)` | Async. Lights into `lights/<night>/<filter>/`, matched calibration into `calibrations/<darks\|flats\|flat-darks\|bias>/<set>/`, one `RIG_<rig>/` folder each when the object was shot through several rigs, and `manifest.json` (the stacking plan) in the object folder and in each rig folder. Options: `dest`, `dates`, `filters`, `keptOnly` (default true), `calibrations` (default true), `parallel` (1–4), `precalibrated`. Files already there are skipped, cut files resume. Returns `{ folder, lightsFolder, calibrationsFolder, rigs, lights: { downloaded, skipped, total, failed, notFetched }, calibration, issues, manifests, stopped }`. |
+| `estimate(ref, options)` | *Feature `estimate`.* What `download` with the same options would bring, without downloading: `{ lights: { files, bytes, here }, calibration: { sets, files, bytes, here } \| null, files, bytes, disks: [{ volume, folder, bytes, free }], enough }`. `enough` is false when a disk is short (calibration zips and zip mode count twice, as they are unpacked next to themselves), null when the system does not say. |
+| `newNights({ keptOnly? })`, `fetchNewNights({ keptOnly?, calibrations? })` | *Features `newNights`, `fetchNewNights`.* The nights shot since the last one on disk, for every object already downloaded here (`{ objects: [{ object, nights, files, bytes }], files, bytes }`), and their download, object after object (async, as `download`). Objects never downloaded, and older nights left out on purpose, are left alone. |
 | `images(ref)`, `projects(ref)` | Processed images and project archives already stored with the object: check before sending one twice. |
-| `publish(viewId, ref, { title, nights, format, markProcessed })` | Admin key. Async. Sends a PixInsight **view** as a processed image of the object: `format` `"jpeg"` (default) or `"tiff"` (16-bit); one night files it under that night, several under the last with a processing run tying them, none under the object. A linear view is refused (`LINEAR_IMAGE`). `markProcessed: true` sets the object's status. |
+| `publish(viewId, ref, { title, nights, format, markProcessed, history })` | Admin key. Async. Sends a PixInsight **view** as a processed image of the object: `format` `"jpeg"` (default) or `"tiff"` (16-bit); one night files it under that night, several under the last with a processing run tying them, none under the object. A linear view is refused (`LINEAR_IMAGE`). *Feature `publishObjectCheck`:* a plate-solved view that does not show the object is refused (`OTHER_OBJECT`, with how far the object is). *Feature `publishHistory`:* the processes applied to the view go as the image's notes (`history`, default true) and come back as `history`. `markProcessed: true` sets the object's status. Never pass `allowLinear` or `allowOtherObject` on your own: tell the user what the error says and pass one only if they say so. |
 | `uploadProject(path, ref, { title, notes, software })` | Admin key. Async. Stores a `.zip`, `.xpsm` or `.pxiproject` under the object's *Project archives*; from 64 MB up in parts, sha256 checked. Returns the stored record, or `{ stopped: true }` after a stop: running the same call again with the same file sends only the missing parts. |
 
 `filters` takes a filter's canonical name (`Ha`, the plan's and the manifest's) or the name its files carry (`Halpha`, the lights folder's). Nebulis limits how often a client calls it; the connector waits and retries on `RATE_LIMITED` by itself.
