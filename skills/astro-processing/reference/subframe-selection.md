@@ -4,12 +4,12 @@ A second check of the lights after the Nebulis Frame Analysis grades and before 
 
 ## 1. Measure
 
-SubframeSelector in measure-only mode on the raw lights (nothing is written next to them). The values are relative: the lights are not calibrated, so compare them with each other, not with other projects.
+SubframeSelector in measure-only mode on the raw lights, in the `lightsFolder` that `NebulisAPI.download` returned (one per `RIG_` folder with several rigs; nothing is written next to them). The values are relative: the lights are not calibrated, so compare them with each other, not with other projects.
 
 `run_pjsr` (async: about 1 minute per 300 frames on an Apple-silicon Mac), with the enumerations as **numbers**: the `SubframeSelector.prototype.*` constants are undefined in PJSR and the call fails at once with "signed integer value expected".
 
 ```js
-var files = searchDirectory("<lights folder>/*.fit", true).sort();
+var files = searchDirectory("<lightsFolder>/*.fit", true).concat(searchDirectory("<lightsFolder>/*.fits", true)).sort();
 var P = new SubframeSelector;
 P.routine = 0;                 // MeasureSubframes
 P.nonInteractive = true;
@@ -37,7 +37,7 @@ Per metric, a robust z-score over all frames: `z = (x − median) / (1.4826 × M
 | PSF signal weight, PSF SNR | low | clouds, haze, bright sky |
 | Median (sky level) | high | moon, light dome, dawn, haze |
 
-Cross the list with the Nebulis grades: frames flagged `clouds` (even `fair`) and frames flagged here. Report per night: medians of each metric, flagged frames with their z-scores, and runs of consecutive flagged frames (a rising sky at the end of a night shows as a run). Propose the exclusion list; the user approves.
+Cross the list with the Nebulis grades: `nebulisAnalysisSummary` (the `nebulis` skill) with the same `dest` as the download saves the whole Frame Analysis to `agentic/work/nebulis-analysis.json`, and each frame there carries its `localPath`, the file SubframeSelector measured. Look at frames flagged `clouds` (even `fair`) and frames flagged here. Report per night: medians of each metric, flagged frames with their z-scores, and runs of consecutive flagged frames (a rising sky at the end of a night shows as a run). Propose the exclusion list; the user approves.
 
 ## 3. Exclude without touching the data
 
@@ -50,4 +50,4 @@ agentic/work/wbpp_input/dark/<set>/…, flat/…               -> links to the c
 
 Check with a `searchDirectory` in PJSR that PixInsight follows the links (count the files, read one header), then pass `agentic/work/wbpp_input` to `run_wbpp`. Write the excluded file names to `agentic/work/ss_flagged.txt` and the counts to the session file; `PROCESSING.md` lists them with their reason.
 
-Record the review in Nebulis too (`nebulis.py review --reject`) only if the user asks: it changes the library for every later export.
+Record the review in Nebulis too only if the user asks, since it changes the library for every later plan and download: `NebulisAPI.review(<OBJECT>, [{ frame: <localPath>, keep: false }, …], { dest })` (admin key), then check `unmatched` is empty.

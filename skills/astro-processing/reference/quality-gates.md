@@ -4,7 +4,7 @@ Each gate is measured in PixInsight (or read from Nebulis) and reported with its
 
 | Gate | Stage | Measure | Pass | Notes |
 |---|---|---|---|---|
-| G1 Plan | 3 | `nebulis.py plan` totals | `errors` = 0; every warning accepted by the user | See `calibration-rules.md` |
+| G1 Plan | 3 | `NebulisAPI.plan` totals | `errors` = 0; every warning accepted by the user | See `calibration-rules.md` |
 | G1b Sub selection | 4b | SubframeSelector robust z per metric (`reference/subframe-selection.md`) | No kept frame beyond 3 in the bad direction, unless the user keeps it | Report runs of flagged frames per night (sky rising at the end of a night) |
 | G2 Stacking | 5 | `wbpp_status`, then `get_image_dimensions` on each master, then the WBPP log | One master per filter set; each master has 3 channels; WBPP exit code 0; no `_fastIntegration` master; the log shows the rejection, weighting and normalization asked for | Compare the integration time (kept lights × exposure) with the plan |
 | G3 Astrometry | 6 | `verify_astrometry` median deviation (px) | ≤ 0.15 PASS; ≤ 0.30 WARN (report, continue); > 0.30 FAIL | On FAIL, solve again with `recursive_splines: true`; still failing, ask. Thresholds from pixinsight-connector-skills |

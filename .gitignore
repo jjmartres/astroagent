@@ -4,3 +4,7 @@ __pycache__/
 _site/
 
 .worktrees/
+
+# pixinsight-connector working files when its workspace is this repository
+/agentic/
+/output/

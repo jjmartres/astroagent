@@ -6,7 +6,7 @@ what the agent says and its thinking are translated. Numbers are illustrative bu
 (768 D1 = 38.4 h, 190 D2 = 9.5 h).
 """
 
-NB = "python3 ~/.claude/skills/nebulis/scripts/nebulis.py"
+NB = "pixinsight - run_pjsr (MCP)"  # Nebulis, through the Nebulis Connector's script API inside PixInsight
 AP = "python3 ~/.claude/skills/astro-project/scripts/astro_project.py"
 
 # (kind, payload). Kinds: user, think, skill, tool, say, note. Strings in {braces} are translated keys.
@@ -14,38 +14,37 @@ SESSION = [
     ("user", "{u1}"),
     ("skill", ("astro-processing", ["Successfully loaded skill"])),
     ("think", "{t1}"),
-    ("tool", (f"Bash({NB} sessions Sh2-105)", [
-        "2026-09-05  filters D1   exposures 180   subs 120",
-        "2026-09-06  filters D1   exposures 180   subs 120",
-        "… +7 lines (ctrl+o to expand)"])),
+    ("tool", (f"{NB}(include: [\"…/Nebulis/NebulisCore.js\", \"…/nebulis-io.js\"], code: \"NebulisAPI.sessions('Sh2-105') … NebulisAPI.snr('Sh2-105')\")", [
+        "2026-09-05  D1 (180s)  120 subs",
+        "2026-09-06  D1 (180s)  120 subs",
+        "… +9 lines (ctrl+o to expand)"])),
     ("say", "{a1}"),
     ("user", "{u2}"),
-    ("tool", (f"Bash({NB} analysis Sh2-105 2026-09-08 --bad-only)", [
-        "Sh2-105 2026-09-08 · measured 120/120 · kept 120/120",
-        "grades: fair 4, good 116 · flags: soft 4",
+    ("tool", (f"{NB}(code: \"nebulisAnalysisSummary('Sh2-105', …)\", async: true)", [
+        "2026-09-08 · measured 120/120 · kept 120 · grades: good 116, fair 4 · flags: soft 4",
         "typical frame: stars 812 · FWHM 2.6 px · elongation 1.08",
-        "… +4 lines (ctrl+o to expand)"])),
+        "… +8 lines (ctrl+o to expand)"])),
     ("say", "{a2}"),
     ("user", "{u3}"),
-    ("tool", (f"Bash({NB} review --reject Sh2-105/2026-09-08/Light_Sh2-105_180.0s_D1_0041.fit …)", [
-        "4 frame(s) set to reject"])),
-    ("tool", (f"Bash({NB} plan Sh2-105 --all)", [
-        "Sh2-105 · nights 2026-09-05 … 2026-09-27",
+    ("tool", (f"{NB}(code: \"NebulisAPI.review('Sh2-105', [{{ frame: '…/Light_Sh2-105_180.0s_D1_0041.fit', keep: false }}, …])\")", [
+        "{\"updated\": 4, \"unmatched\": 0}"])),
+    ("tool", (f"{NB}(code: \"NebulisAPI.plan('Sh2-105') …\")", [
         "lights 958 kept, 42 not kept · errors 0 · warnings 1",
-        "  ! warning: flat_other_night {\"bundle\": \"Flat_D2_0.42s\", \"days\": 3}",
+        "warning: flat_other_night {\"bundle\": \"Flat_D2_0.42s\", \"days\": 3}",
         "… +38 lines (ctrl+o to expand)"])),
     ("think", "{t2}"),
     ("say", "{a3}"),
     ("user", "{u4}"),
-    ("tool", (f"Bash({NB} fetch Sh2-105 --all --dest ~/Astro/Processing/Sh2-105/data --allow-warnings)", [
-        "unpacked to ~/Astro/Processing/Sh2-105/data/Sh2-105_9-nights_wbpp",
-        "lights 958 (plan 958) · layout wbpp"])),
+    ("tool", (f"{NB}(code: \"NebulisAPI.download('Sh2-105', nebulisHooks({{ dest: '~/Astro/Processing/Sh2-105/data/Sh2-105' }}))\", async: true)", [
+        "job started"])),
+    ("tool", ("pixinsight - job_status (MCP)", [
+        "done · lights 958 downloaded, 0 failed · calibration 4 sets · manifest.json written"])),
     ("tool", (f"Bash({AP} scan ~/Astro/Processing/Sh2-105 --object … --telescope … --site …)", [
-        "export Sh2-105_9-nights_wbpp · 958 light headers read · 9 night/filter groups · 958 subs kept · 47.9 h",
+        "data Sh2-105 · 958 light headers read · 9 night/filter groups · 958 subs kept · 47.9 h",
         "  D1   768 × 180 s  gain 200  bin 1  7 night(s)  38.4 h",
         "  D2   190 × 180 s  gain 200  bin 1  2 night(s)  9.5 h",
         "rig.json OK"])),
-    ("tool", ("pixinsight - run_wbpp (MCP)(input_dirs: [\"…/data/Sh2-105_9-nights_wbpp\"], output_dir: \"wbpp\", "
+    ("tool", ("pixinsight - run_wbpp (MCP)(input_dirs: [\"…/data/Sh2-105/lights\", \"…/data/Sh2-105/calibrations\"], output_dir: \"wbpp\", "
               "keywords: [{name: \"NIGHT\", mode: \"pre\"}], rejection: \"Auto\", local_normalization: true)", [
         "WBPP started headless · run id 20261106-153204"])),
     ("tool", ("pixinsight - wbpp_status (MCP)(run_id: \"20261106-153204\")", [
@@ -69,8 +68,10 @@ SESSION = [
         "Sh2-105_Foraxx_2026-11-06.xpsm: 14 icon(s)"])),
     ("say", "{a6}"),
     ("user", "{u6}"),
-    ("tool", (f"Bash({NB} push Sh2-105 --bundle output/push --name Sh2-105_Foraxx_2026-11-06_processing.zip)", [
-        "stored Sh2-105_Foraxx_2026-11-06_processing.zip (41.3 MB) with Sh2-105"])),
+    ("tool", (f"Bash({AP} bundle ~/Astro/Processing/Sh2-105)", [
+        "archive: output/Sh2-105_Foraxx_2026-11-06_processing.zip (41.3 MB)"])),
+    ("tool", (f"{NB}(code: \"NebulisAPI.uploadProject(…) … NebulisAPI.publish('Sh2_105_Foraxx', 'Sh2-105', {{ nights: […], markProcessed: true }})\", async: true)", [
+        "done · archive stored · image published under 9 nights · object marked Processed"])),
     ("say", "{a7}"),
 ]
 
@@ -81,8 +82,8 @@ USAGE = {
         "caption": "Example session, shortened. Numbers are illustrative.",
         "replay": "Replay", "skip": "Show all", "thinking": "Thinking…", "running": "Running…",
         "u1": "Process Sh2-105 with astro-processing.",
-        "t1": "The user wants a full processing run. Stage 0: check Nebulis, then list the nights and pick the path from the filters.",
-        "a1": "Nebulis 2.2.0 connected. Sh2-105 has 9 nights: 7 with D1, 2 with D2, 180 s, gain 200. That is the narrowband path. Process all 9 nights?",
+        "t1": "The user wants a full processing run. Stage 0: check Nebulis through its connector in PixInsight, then list the nights and pick the path from the filters.",
+        "a1": "Nebulis connected through its PixInsight connector. Sh2-105 has 9 nights: 7 with D1, 2 with D2, 180 s, gain 200. That is the narrowband path. Signal-to-noise: D1 212, clean (goal 100); D2 81, about 4 h short. Process all 9 nights now?",
         "u2": "yes",
         "a2": "Sub review: 962 of 1,000 subs kept; the night of 09-12 lost 31 subs to clouds. On 09-08, 4 subs are graded fair: soft stars, FWHM 3.4 px against 2.6. Keep or reject them?",
         "u3": "reject the 4 soft ones",
@@ -95,12 +96,12 @@ USAGE = {
         "u5": "s2, and show me HOO against the Foraxx palette",
         "a6": "Foraxx kept. Exported final/Sh2-105_Foraxx_2026-11-06 as .xisf, .tif and .jpg, and wrote PROCESSING.md, the documentation page, the session report and 14 process icons. Store them with Sh2-105 in Nebulis?",
         "u6": "yes",
-        "a7": "Stored in Nebulis under Project archives. The final image is open in PixInsight; every other view of this session is closed.",
+        "a7": "Stored in Nebulis: the archive under Project archives, with the stage report Nebulis shows on the object page, and the final image under its 9 nights. The final image is open in PixInsight; every other view of this session is closed.",
         "tips_title": "Good to know",
         "tips": [
             ("Pick up later", "Say “continue Sh2-105”: the agent reads its session file and resumes at the first stage not done."),
             ("Let a stage run alone", "Say “run stacking without asking”: that stage no longer waits, for this session only."),
-            ("Nebulis on its own", "“Which subs were bad last night on NGC 6888?” or “fetch Sh2-112 for stacking” use only the nebulis skill."),
+            ("Nebulis on its own", "“Which subs were bad last night on NGC 6888?”, “how many more hours on SII?” or “download Sh2-112 for stacking” use only the nebulis skill."),
             ("Change a value", "Answer a proposal with another value (“denoise 0.4”); the agent keeps it for the rest of the session and logs it."),
         ],
     },
@@ -110,8 +111,8 @@ USAGE = {
         "caption": "Session d'exemple, raccourcie. Les chiffres sont illustratifs.",
         "replay": "Rejouer", "skip": "Tout afficher", "thinking": "Réflexion…", "running": "Exécution…",
         "u1": "Traite Sh2-105 avec astro-processing.",
-        "t1": "L'utilisateur veut un traitement complet. Étape 0 : vérifier Nebulis, puis lister les nuits et choisir le chemin d'après les filtres.",
-        "a1": "Nebulis 2.2.0 connecté. Sh2-105 compte 9 nuits : 7 en D1, 2 en D2, 180 s, gain 200. C'est le chemin narrowband. Je traite les 9 nuits ?",
+        "t1": "L'utilisateur veut un traitement complet. Étape 0 : vérifier Nebulis via son connecteur dans PixInsight, puis lister les nuits et choisir le chemin d'après les filtres.",
+        "a1": "Nebulis connecté via son connecteur PixInsight. Sh2-105 compte 9 nuits : 7 en D1, 2 en D2, 180 s, gain 200. C'est le chemin narrowband. Signal sur bruit : D1 212, propre (objectif 100) ; D2 81, il manque environ 4 h. Je traite les 9 nuits maintenant ?",
         "u2": "oui",
         "a2": "Revue des subs : 962 sur 1 000 gardés ; la nuit du 12/09 a perdu 31 subs à cause des nuages. Le 08/09, 4 subs sont notés moyens : étoiles molles, FWHM 3,4 px contre 2,6. Je les garde ou je les rejette ?",
         "u3": "rejette les 4 subs mous",
@@ -124,12 +125,12 @@ USAGE = {
         "u5": "s2, et montre-moi HOO face à la palette Foraxx",
         "a6": "Foraxx retenue. Exporté final/Sh2-105_Foraxx_2026-11-06 en .xisf, .tif et .jpg, et rédigé PROCESSING.md, la page de documentation, le rapport de session et 14 icônes de process. Je les range avec Sh2-105 dans Nebulis ?",
         "u6": "oui",
-        "a7": "Rangé dans Nebulis, sous Project archives. L'image finale reste ouverte dans PixInsight ; toutes les autres vues de la session sont fermées.",
+        "a7": "Rangé dans Nebulis : l'archive sous Project archives, avec le rapport par étape que Nebulis affiche sur la page de l'objet, et l'image finale sous ses 9 nuits. L'image finale reste ouverte dans PixInsight ; toutes les autres vues de la session sont fermées.",
         "tips_title": "Bon à savoir",
         "tips": [
             ("Reprendre plus tard", "Dites « continue Sh2-105 » : l'agent relit son fichier de session et reprend à la première étape non terminée."),
             ("Laisser une étape tourner seule", "Dites « lance l'empilement sans me demander » : cette étape n'attend plus, pour cette session seulement."),
-            ("Nebulis tout seul", "« Quels subs étaient mauvais hier soir sur NGC 6888 ? » ou « récupère Sh2-112 pour l'empiler » n'utilisent que le skill nebulis."),
+            ("Nebulis tout seul", "« Quels subs étaient mauvais hier soir sur NGC 6888 ? », « combien d'heures encore en SII ? » ou « télécharge Sh2-112 pour l'empiler » n'utilisent que le skill nebulis."),
             ("Changer une valeur", "Répondez à une proposition avec une autre valeur (« denoise 0,4 ») ; l'agent la garde pour la suite de la session et la consigne."),
         ],
     },
@@ -139,8 +140,8 @@ USAGE = {
         "caption": "Sesión de ejemplo, abreviada. Las cifras son ilustrativas.",
         "replay": "Repetir", "skip": "Ver todo", "thinking": "Pensando…", "running": "Ejecutando…",
         "u1": "Procesa Sh2-105 con astro-processing.",
-        "t1": "El usuario quiere un procesado completo. Etapa 0: comprobar Nebulis, luego listar las noches y elegir la ruta según los filtros.",
-        "a1": "Nebulis 2.2.0 conectado. Sh2-105 tiene 9 noches: 7 con D1, 2 con D2, 180 s, ganancia 200. Es la ruta de banda estrecha. ¿Proceso las 9 noches?",
+        "t1": "El usuario quiere un procesado completo. Etapa 0: comprobar Nebulis a través de su conector en PixInsight, luego listar las noches y elegir la ruta según los filtros.",
+        "a1": "Nebulis conectado a través de su conector de PixInsight. Sh2-105 tiene 9 noches: 7 con D1, 2 con D2, 180 s, ganancia 200. Es la ruta de banda estrecha. Señal/ruido: D1 212, limpio (objetivo 100); D2 81, faltan unas 4 h. ¿Proceso ya las 9 noches?",
         "u2": "sí",
         "a2": "Revisión de tomas: se conservan 962 de 1.000; la noche del 12/09 perdió 31 tomas por nubes. El 08/09, 4 tomas tienen nota media: estrellas blandas, FWHM 3,4 px frente a 2,6. ¿Las conservo o las descarto?",
         "u3": "descarta las 4 blandas",
@@ -153,12 +154,12 @@ USAGE = {
         "u5": "s2, y enséñame HOO frente a la paleta Foraxx",
         "a6": "Me quedo con Foraxx. Exportado final/Sh2-105_Foraxx_2026-11-06 en .xisf, .tif y .jpg, y redactados PROCESSING.md, la página de documentación, el informe de sesión y 14 iconos de proceso. ¿Los guardo con Sh2-105 en Nebulis?",
         "u6": "sí",
-        "a7": "Guardado en Nebulis, en Project archives. La imagen final sigue abierta en PixInsight; el resto de vistas de la sesión están cerradas.",
+        "a7": "Guardado en Nebulis: el archivo en Project archives, con el informe por etapas que Nebulis muestra en la página del objeto, y la imagen final con sus 9 noches. La imagen final sigue abierta en PixInsight; el resto de vistas de la sesión están cerradas.",
         "tips_title": "Conviene saber",
         "tips": [
             ("Retomar más tarde", "Di «continúa Sh2-105»: el agente relee su archivo de sesión y sigue en la primera etapa pendiente."),
             ("Dejar que una etapa vaya sola", "Di «apila sin preguntarme»: esa etapa ya no espera, solo en esta sesión."),
-            ("Nebulis por separado", "«¿Qué tomas salieron mal anoche en NGC 6888?» o «descarga Sh2-112 para apilar» solo usan el skill nebulis."),
+            ("Nebulis por separado", "«¿Qué tomas salieron mal anoche en NGC 6888?», «¿cuántas horas más en SII?» o «descarga Sh2-112 para apilar» solo usan el skill nebulis."),
             ("Cambiar un valor", "Responde a una propuesta con otro valor («denoise 0,4»); el agente lo mantiene el resto de la sesión y lo registra."),
         ],
     },
@@ -168,8 +169,8 @@ USAGE = {
         "caption": "Sessione di esempio, abbreviata. I numeri sono illustrativi.",
         "replay": "Riproduci", "skip": "Mostra tutto", "thinking": "Sto pensando…", "running": "In esecuzione…",
         "u1": "Elabora Sh2-105 con astro-processing.",
-        "t1": "L'utente vuole un'elaborazione completa. Fase 0: controllare Nebulis, poi elencare le notti e scegliere il percorso in base ai filtri.",
-        "a1": "Nebulis 2.2.0 collegato. Sh2-105 ha 9 notti: 7 con D1, 2 con D2, 180 s, gain 200. È il percorso a banda stretta. Elaboro tutte e 9 le notti?",
+        "t1": "L'utente vuole un'elaborazione completa. Fase 0: controllare Nebulis tramite il suo connettore in PixInsight, poi elencare le notti e scegliere il percorso in base ai filtri.",
+        "a1": "Nebulis collegato tramite il suo connettore PixInsight. Sh2-105 ha 9 notti: 7 con D1, 2 con D2, 180 s, gain 200. È il percorso a banda stretta. Rapporto segnale/rumore: D1 212, pulito (obiettivo 100); D2 81, mancano circa 4 h. Elaboro ora tutte e 9 le notti?",
         "u2": "sì",
         "a2": "Revisione dei sub: 962 su 1.000 tenuti; la notte del 12/09 ha perso 31 sub per le nuvole. L'08/09, 4 sub hanno voto medio: stelle morbide, FWHM 3,4 px contro 2,6. Li tengo o li scarto?",
         "u3": "scarta i 4 morbidi",
@@ -182,12 +183,12 @@ USAGE = {
         "u5": "s2, e mostrami HOO a confronto con la palette Foraxx",
         "a6": "Tengo Foraxx. Esportato final/Sh2-105_Foraxx_2026-11-06 in .xisf, .tif e .jpg, e scritti PROCESSING.md, la pagina di documentazione, il report di sessione e 14 icone di processo. Li salvo con Sh2-105 in Nebulis?",
         "u6": "sì",
-        "a7": "Salvato in Nebulis, in Project archives. L'immagine finale resta aperta in PixInsight; tutte le altre viste della sessione sono chiuse.",
+        "a7": "Salvato in Nebulis: l'archivio in Project archives, con il report per fasi che Nebulis mostra nella pagina dell'oggetto, e l'immagine finale con le sue 9 notti. L'immagine finale resta aperta in PixInsight; tutte le altre viste della sessione sono chiuse.",
         "tips_title": "Da sapere",
         "tips": [
             ("Riprendere più tardi", "Di' «continua Sh2-105»: l'agente rilegge il suo file di sessione e riparte dalla prima fase non conclusa."),
             ("Lasciare andare da sola una fase", "Di' «integra senza chiedermi»: quella fase non aspetta più, solo per questa sessione."),
-            ("Nebulis da solo", "«Quali sub erano cattivi ieri sera su NGC 6888?» o «scarica Sh2-112 per integrarlo» usano solo la skill nebulis."),
+            ("Nebulis da solo", "«Quali sub erano cattivi ieri sera su NGC 6888?», «quante ore ancora in SII?» o «scarica Sh2-112 per integrarlo» usano solo la skill nebulis."),
             ("Cambiare un valore", "Rispondi a una proposta con un altro valore («denoise 0,4»); l'agente lo tiene per il resto della sessione e lo registra."),
         ],
     },

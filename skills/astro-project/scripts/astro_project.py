@@ -3,7 +3,9 @@
 
 Every file goes into the processing workspace laid out by the astro-processing skill:
 
-  <workspace>/data/<export>/      the Nebulis WBPP export (read-only; manifest.json, Lights/, Darks/, Flats/...)
+  <workspace>/data/<OBJECT>/      the lights and calibration the Nebulis connector downloaded (read-only;
+                                  manifest.json, lights/<night>/<filter>/, calibrations/, RIG_<rig>/ with
+                                  several rigs), or a Nebulis WBPP export (manifest.json, Lights/, Darks/...)
   <workspace>/output/rig.json     target, site, optics, camera, filters, sequences      (scan)
   <workspace>/output/research.json  object research written by the agent (schema: reference/research.md)
   <workspace>/output/report.json  the session report written by the agent (schema: reference/report.md)
@@ -14,15 +16,16 @@ Every file goes into the processing workspace laid out by the astro-processing s
   <workspace>/output/reddit.json               r/astrophotography post, optional      (reddit)
   <workspace>/output/<NAME>.xpsm                process icons                          (icons, then xpsm)
   <workspace>/output/push/                     the project archive's content, standard layout (bundle)
+  <workspace>/output/<NAME>_processing.zip     the project archive for Nebulis                 (bundle)
 
 <NAME> is <OBJECT>_<PALETTE>_<YYYY-MM-DD>: the Nebulis object id (rig.json target.name), the palette from
 report.json and the processing day. Every run names its PixInsight project, final files, icons and archive
 from it (see the names command), so the archives pushed to Nebulis all share one layout.
 
 Commands:
-  scan WS [--export DIR] [--object F] [--telescope F] [--site F] [--set KEY=VALUE ...]
-        build or update output/rig.json from the export's manifest.json, the FITS headers and the
-        Nebulis JSON files (nebulis.py --json object|telescopes|site); --set fills or corrects a field
+  scan WS [--export DIR] [--lights DIR ...] [--object F] [--telescope F] [--site F] [--set KEY=VALUE ...]
+        build or update output/rig.json from the download's manifest.json, the FITS headers and the
+        Nebulis JSON files (NebulisAPI.object, telescopes, site, saved by nebulis-io.js); --set fills or corrects a field
         (dotted path, e.g. capture_location.elevation_m=750, filters.D1="Askar D1, Ha + OIII, 6 nm").
         Prints what is still missing. Exit 0 when rig.json is valid, 2 when fields are missing.
   validate FILE                   check a rig.json against reference/rig.schema.json
@@ -38,7 +41,9 @@ Commands:
                                   earlier attempt, --exclude-view drops rejected candidates and diagnostic views
   xpsm WS [--pjsr-result FILE]    wrap what icons.js wrote (agentic/work/icons-result.json) into output/<NAME>.xpsm
   names WS [--date D] [--palette P]  print <NAME> and every file name derived from it (--json for a dict)
-  bundle WS [--date D] [--add FILE ...]  rebuild output/push/ in the standard layout and print the push command
+  bundle WS [--date D] [--add FILE ...] [--zip-dir DIR] [--no-zip]
+                                  rebuild output/push/ in the standard layout with nebulis/report.json, zip it into
+                                  output/<NAME>_processing.zip and print the NebulisAPI.uploadProject call
 
 Exit codes: 0 ok, 1 usage error, 2 incomplete or invalid data.
 """
@@ -49,9 +54,11 @@ import datetime as dt
 import json
 import math
 import os
+import posixpath
 import re
 import shutil
 import sys
+import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -197,11 +204,39 @@ def as_int(v):
     return int(round(v)) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
-def scan_export(export: Path) -> tuple[dict, dict]:
-    """Returns (sequences+nights, header facts) from manifest.json and the FITS headers of the lights."""
+def light_roots(export: Path, extra: list[Path] | None = None) -> list[Path]:
+    """The folders holding the lights, as <root>/<night>/<filter>/<file>: Lights/ of a Nebulis WBPP export
+    (NIGHT_<date>/FILTER_<filter>), or lights/ of a Nebulis connector download (<date>/<filter>), at the object
+    folder or in each RIG_<rig> folder when the object was shot through several rigs."""
+    roots = list(extra or [])
+    for name in ("Lights", "lights"):
+        roots += [export / name] + sorted(export.glob(f"RIG_*/{name}"))
+    seen, out = set(), []
+    for r in roots:
+        if not r.is_dir():
+            continue
+        st = r.stat()
+        key = (st.st_dev, st.st_ino)  # Lights/ and lights/ are one folder on a case-insensitive disk
+        if key not in seen:
+            seen.add(key)
+            out.append(r)
+    return out
+
+
+def folder_key(text: str) -> str:
+    """A night or filter folder name compared loosely: no NIGHT_/FILTER_ prefix, case and punctuation ignored."""
+    t = re.sub(r"^(NIGHT|FILTER)_", "", str(text))
+    return re.sub(r"[^a-z0-9]", "", t.lower())
+
+
+def scan_export(export: Path, lights_dirs: list[Path] | None = None) -> tuple[dict, dict]:
+    """Returns (sequences+nights, header facts) from manifest.json and the FITS headers of the lights.
+    `export` is a Nebulis WBPP export or a folder the Nebulis connector downloaded into: both carry the stacking
+    plan as manifest.json."""
     manifest = json.loads((export / "manifest.json").read_text(encoding="utf-8"))
     groups = manifest.get("groups") or []
-    lights = files_under(export / "Lights")
+    roots = light_roots(export, lights_dirs)
+    lights = [p for r in roots for p in files_under(r)]
     headers = []
     for p in lights:
         try:
@@ -209,19 +244,33 @@ def scan_export(export: Path) -> tuple[dict, dict]:
         except OSError:
             continue
 
-    # nights: one row per manifest group, counts checked against the files on disk
-    on_disk = Counter()
-    for p in lights:
-        parts = p.relative_to(export / "Lights").parts
-        if len(parts) >= 3:
-            on_disk[(parts[0].removeprefix("NIGHT_"), parts[1].removeprefix("FILTER_"))] += 1
+    # nights: one row per manifest group, counts checked against the files on disk. A connector download names
+    # the filter folder after the files' own filter name (Halpha) while the plan uses the canonical one (Ha):
+    # when no folder matches the group's filter, the check is made over the whole night.
+    on_disk, per_night = Counter(), Counter()
+    for r in roots:
+        for p in files_under(r):
+            parts = p.relative_to(r).parts
+            if len(parts) >= 3:
+                on_disk[(folder_key(parts[0]), folder_key(parts[1]))] += 1
+                per_night[folder_key(parts[0])] += 1
+    kept_per_night = Counter()
+    for g in groups:
+        kept_per_night[folder_key(g.get("night") or "")] += int(g.get("kept") or 0)
+    night_checked = set()
     nights, warnings = [], []
     for g in groups:
         filt = g.get("filter") or "none"
         kept = int(g.get("kept") or 0)
-        found = on_disk.get((g.get("night"), re.sub(r"[^\w.-]", "_", filt)), None)
-        if found is not None and found != kept and not manifest.get("includeNotKept"):
-            warnings.append(f"{g.get('night')} {filt}: manifest says {kept} kept, {found} files in Lights/")
+        nk = folder_key(g.get("night") or "")
+        found = on_disk.get((nk, folder_key(filt)))
+        if not manifest.get("includeNotKept"):
+            if found is not None and found != kept:
+                warnings.append(f"{g.get('night')} {filt}: manifest says {kept} kept, {found} files on disk")
+            elif found is None and per_night.get(nk) and nk not in night_checked:
+                night_checked.add(nk)
+                if per_night[nk] != kept_per_night[nk]:
+                    warnings.append(f"{g.get('night')}: manifest says {kept_per_night[nk]} kept, {per_night[nk]} files on disk")
         nights.append({
             "date": g.get("night"), "filter": filt, "exposure_s": g.get("exposureSec"), "gain": as_int(g.get("gain")),
             "bin": as_int(g.get("binning")), "temp_c": g.get("sensorTempC"), "subs": kept, "subs_total": int(g.get("frames") or kept),
@@ -345,11 +394,15 @@ def cmd_scan(args) -> int:
     ws = Workspace(args.workspace)
     exports = [Path(args.export).expanduser().resolve()] if args.export else ws.exports()
     if not exports:
-        die(f"no Nebulis export with a manifest.json under {ws.root / 'data'}; run nebulis.py fetch first", 2)
+        die(f"no folder with a manifest.json under {ws.root / 'data'}: download the lights with the Nebulis "
+            "connector (NebulisAPI.download, dest <workspace>/data/<OBJECT>) first", 2)
     export = exports[-1]
     if len(exports) > 1 and not args.export:
-        print(f"note: {len(exports)} exports in data/, using the newest: {export.name} (choose with --export)")
-    scanned, f = scan_export(export)
+        print(f"note: {len(exports)} downloads in data/, using the newest: {export.name} (choose with --export)")
+    lights_dirs = [Path(d).expanduser().resolve() for d in args.lights or []]
+    scanned, f = scan_export(export, lights_dirs)
+    if not f["lights_read"]:
+        print(f"note: no light found under {export} (Lights/, lights/, RIG_*/lights/); pass the lights folder with --lights")
     obj = load_json_arg(args.object) or {}
     tels = load_json_arg(args.telescope)
     site = load_json_arg(args.site) or {}
@@ -441,7 +494,7 @@ def cmd_scan(args) -> int:
 
     total = sum(s["subs"] * (s["exposure_s"] or 0) for s in rig["sequences"]["lights"])
     print(f"rig.json: {path}")
-    print(f"export {export.name} · {f['lights_read']} light headers read · {len(rig['nights'])} night/filter groups · "
+    print(f"data {export.name} · {f['lights_read']} light headers read · {len(rig['nights'])} night/filter groups · "
           f"{sum(s['subs'] for s in rig['sequences']['lights'])} subs kept · {total / 3600:.1f} h")
     for s in rig["sequences"]["lights"]:
         print(f"  {s['filter']:<8} {s['subs']:>4} × {s['exposure_s']} s  gain {s['gain']}  bin {s['bin']}  "
@@ -1113,6 +1166,111 @@ def copy_into(src: Path, dest: Path) -> None:
         shutil.copy2(src, dest)
 
 
+# ─── bundle: the Nebulis processing report and the zip ─────────────────────
+
+NEBULIS_REPORT = "nebulis/report.json"
+# Members stored as they are in the zip: already compressed, or large binary data that DEFLATE barely shrinks
+# and spends minutes on. Everything else (text, JSON, HTML) is deflated.
+STORED_SUFFIXES = {".xisf", ".tif", ".tiff", ".jpg", ".jpeg", ".png", ".fits", ".fit", ".fts", ".zip"}
+
+
+def zip_method(rel: Path) -> int:
+    if rel.suffix.lower() in STORED_SUFFIXES or any(part.lower().endswith(".pxiproject") for part in rel.parts[:-1]):
+        return zipfile.ZIP_STORED
+    return zipfile.ZIP_DEFLATED
+
+
+def zip_folder(src: Path, dest: Path) -> None:
+    """Zips the content of src (no top folder) into dest, through a .part file renamed at the end."""
+    part = dest.with_name(dest.name + ".part")
+    with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as zf:
+        for f in sorted(src.rglob("*")):
+            if f.is_file():
+                rel = f.relative_to(src)
+                zf.write(f, rel.as_posix(), compress_type=zip_method(rel))
+    os.replace(part, dest)
+
+
+def clip(text, n: int) -> str:
+    t = re.sub(r"\s+", " ", str(text)).strip()
+    return t if len(t) <= n else t[: n - 1].rstrip() + "…"
+
+
+def nebulis_measurements(stage: dict) -> list[dict]:
+    """astroagent's free-text `measured` and its gates as Nebulis measurements (label and value ≤ 200 chars)."""
+    out = []
+    measured = stage.get("measured")
+    if measured:
+        parts = [measured] if len(str(measured)) <= 200 else [x for x in re.split(r";\s*", str(measured)) if x.strip()]
+        for i, part in enumerate(parts):
+            out.append({"label": "Measured" if len(parts) == 1 else f"Measured ({i + 1})", "value": clip(part, 200)})
+    for g in stage.get("gates") or []:
+        label = clip(" ".join(x for x in (g.get("id"), g.get("measure")) if x) or "Gate", 200)
+        verdict = "" if g.get("pass") is None else (" (pass)" if g.get("pass") else " (fail)")
+        threshold = f", threshold {g['threshold']}" if g.get("threshold") else ""
+        out.append({"label": label, "value": clip(f"{g.get('value', '')}{threshold}{verdict}", 200)})
+    return out[:200]
+
+
+def nebulis_report(n: dict, report: dict, rig: dict, push: Path) -> dict:
+    """The run as a Nebulis processing report (format nebulis-processing-report, version 1), written at
+    nebulis/report.json in the archive: Nebulis shows its stages, previews, finals and log on the object page.
+    astroagent's own report.json stays at the root (Nebulis passes over a report.json without this format)."""
+    base = posixpath.dirname(NEBULIS_REPORT)
+
+    def ref(rel_in_archive: str) -> str | None:
+        """A path relative to the report's folder, only for a file that is in the archive."""
+        rel = posixpath.normpath(rel_in_archive)
+        if rel.startswith("..") or not (push / rel).is_file():
+            return None
+        return posixpath.relpath(rel, base)
+
+    stages = []
+    for st in report.get("stages") or []:
+        name = clip(" ".join(x for x in (f"{st['n']}." if st.get("n") is not None else "", st.get("name") or "Stage") if x), 200)
+        entry = {"name": name, "measurements": nebulis_measurements(st)}
+        proposal = "\n".join(x for x in (st.get("proposal"), f"Why: {st['why']}" if st.get("why") else None) if x)
+        params = st.get("params")
+        if params:
+            proposal += ("\n" if proposal else "") + "Applied: " + (params if isinstance(params, str) else json.dumps(params, ensure_ascii=False))
+        if proposal:
+            entry["proposal"] = proposal[:20000]
+        status = st.get("status")
+        if status == "skipped":
+            entry["decision"] = "skipped"
+        elif status == "done":
+            entry["decision"] = st.get("outcome") if st.get("outcome") in ("accepted", "adjusted", "rejected") else "accepted"
+        note = " ".join(x for x in ("Ran without waiting, as the user allowed." if st.get("auto") else None,
+                                     str(st["decision"]) if st.get("decision") else None,
+                                     "Not run: the session stopped before it." if status == "todo" else None) if x)
+        if note:
+            entry["decisionNote"] = note[:20000]
+        if st.get("preview"):
+            pv = ref(posixpath.join("doc", str(st["preview"])))
+            if pv:
+                entry["preview"] = pv
+        stages.append(entry)
+    finals = []
+    for key, title in (("jpg", "JPEG, quality 95"), ("tif", "TIFF, 16-bit"), ("xisf", "XISF, 32-bit"), ("web", "JPEG for the web")):
+        r = ref(n["final"][key])
+        if r:
+            finals.append({"path": r, "title": f"{n['palette']} final ({title})"})
+    target = (rig.get("target") or {}).get("name") or report.get("target") or n["object"]
+    out = {"format": "nebulis-processing-report", "version": 1,
+           "tool": {"name": "astroagent", "version": str((report.get("environment") or {}).get("astroagent") or VERSION)},
+           "target": {"name": str(target)},
+           "createdAt": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    if report.get("summary"):
+        out["summary"] = str(report["summary"])[:20000]
+    out["stages"] = stages[:500]
+    out["finals"] = finals
+    log = ref("PROCESSING.md")
+    if log:
+        out["log"] = log
+    return out
+
+
+
 def cmd_bundle(args) -> int:
     """Rebuild output/push/ with the same layout for every run:
     PROCESSING.md, the JSON files, <NAME>.xpsm, doc/, final/, pixinsight/<NAME>.pxiproject/, session/."""
@@ -1183,17 +1341,35 @@ def cmd_bundle(args) -> int:
         for m in missing:
             print(f"  - {m}")
         return 2
-    env = (ws.load("report.json") or {}).get("environment") or {}
+    report, rig = ws.load("report.json") or {}, ws.load("rig.json") or {}
+    nrep = nebulis_report(n, report, rig, push)
+    (push / NEBULIS_REPORT).parent.mkdir(parents=True, exist_ok=True)
+    (push / NEBULIS_REPORT).write_text(json.dumps(nrep, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"  {NEBULIS_REPORT}  (shown by Nebulis on the object page: {len(nrep['stages'])} stages, "
+          f"{len(nrep['finals'])} finals{', the log' if nrep.get('log') else ''})")
+    env = report.get("environment") or {}
     software = ", ".join(x for x in (f"PixInsight {env['PixInsight']}" if env.get("PixInsight") else "PixInsight",
                                       f"astroagent {env.get('astroagent') or VERSION}") if x)
     total = sum(f.stat().st_size for f in push.rglob("*") if f.is_file())
-    print(f"archive: {n['archive']} ({len(placed)} entries in {push}, {total / (1 << 30):.2f} GB)")
-    if total > 2 << 30:
-        print("note: over 2 GB: nebulis.py push sends it with the chunked upload API (Nebulis ≥ 2.3.0); "
-              "older servers get one streamed request (archives up to 20 GB). If the upload stops, "
-              "resume it with the printed --resume command: never zip again.")
-    print(f"push: nebulis.py push {n['object']} --bundle {push} --name {n['archive']} "
-          f"--title \"{n['title']}\" --software \"{software}\"")
+    print(f"content: {len(placed) + 1} entries in {push}, {total / (1 << 30):.2f} GB")
+    if args.no_zip:
+        return 0
+    zip_dir = Path(args.zip_dir).expanduser().resolve() if args.zip_dir else ws.output
+    if not zip_dir.is_dir():
+        die(f"{zip_dir} is not a folder", 1)
+    archive = zip_dir / n["archive"]
+    free = shutil.disk_usage(zip_dir).free + (archive.stat().st_size if archive.is_file() else 0)
+    if free < total + (64 << 20):
+        die(f"not enough space in {zip_dir} for {n['archive']}: {total / (1 << 30):.2f} GB needed, "
+            f"{free / (1 << 30):.2f} GB free; pass --zip-dir DIR on a disk with room", 1)
+    zip_folder(push, archive)
+    size = archive.stat().st_size
+    print(f"archive: {archive} ({size / (1 << 30):.2f} GB)")
+    if size >= 64 << 20:
+        print("note: the Nebulis connector sends it in parts (chunked upload, sha256 checked); if the upload stops, "
+              "call uploadProject again with the same file: it sends only the missing parts. Never zip again for it.")
+    call = {"path": str(archive), "ref": n["object"], "options": {"title": n["title"], "software": software}}
+    print("upload: NebulisAPI.uploadProject(" + ", ".join(json.dumps(v, ensure_ascii=False) for v in call.values()) + ")")
     return 0
 
 
@@ -1238,6 +1414,7 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="astro_project", description="Describe and document a processed campaign (see the module docstring)")
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("scan"); s.add_argument("workspace"); s.add_argument("--export"); s.add_argument("--object")
+    s.add_argument("--lights", nargs="+", metavar="DIR", help="lights folder(s) laid out <night>/<filter>/, when not found")
     s.add_argument("--telescope"); s.add_argument("--site"); s.add_argument("--set", nargs="+", metavar="KEY=VALUE")
     s = sub.add_parser("validate"); s.add_argument("file")
     for name in ("project", "doc", "report", "astrobin", "reddit"):
@@ -1251,6 +1428,8 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--palette", help="default: report.json palette"); s.add_argument("--json", action="store_true")
     s = sub.add_parser("bundle"); s.add_argument("workspace"); s.add_argument("--date", help="YYYY-MM-DD, default: from output/final or today")
     s.add_argument("--add", nargs="+", metavar="FILE", help="more session records to put in session/")
+    s.add_argument("--zip-dir", metavar="DIR", help="where the zip goes (default: output/)")
+    s.add_argument("--no-zip", action="store_true", help="only rebuild output/push/")
     args = p.parse_args(argv)
     handlers = {"scan": cmd_scan, "validate": cmd_validate, "project": cmd_project, "doc": cmd_doc, "report": cmd_report,
                 "astrobin": cmd_astrobin, "reddit": cmd_reddit, "icons": cmd_icons, "xpsm": cmd_xpsm,

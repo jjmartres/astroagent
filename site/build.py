@@ -140,13 +140,6 @@ INSTALL2 = """claude plugin marketplace add https://github.com/jjmartres/astroag
 claude plugin install astroagent@astroagent"""
 INSTALL2B = """git clone --branch latest https://github.com/jjmartres/astroagent ~/Repositories/astroagent
 ~/Repositories/astroagent/install.sh"""
-INSTALL3_ENV = """export ASTROAGENT_NEBULIS_URL=http://your-server:3001
-export ASTROAGENT_NEBULIS_API_KEY=neb-..."""
-INSTALL3_FISH = """set -gx ASTROAGENT_NEBULIS_URL http://your-server:3001
-set -gx ASTROAGENT_NEBULIS_API_KEY neb-..."""
-INSTALL3 = """mkdir -p ~/.config/astroagent
-printf '%s\\n' 'ASTROAGENT_NEBULIS_URL=http://your-server:3001' 'ASTROAGENT_NEBULIS_API_KEY=neb-...' > ~/.config/astroagent/env
-chmod 600 ~/.config/astroagent/env"""
 
 
 # Final images of real runs, in site/results/ (the web JPEG of each run, 2048 px wide)
@@ -192,12 +185,7 @@ def page(lang):
     results = "".join(result(i, *r) for i, r in enumerate(RESULTS, 1))
     tips = "".join(f'<li><h4>{esc(h)}</h4><p>{esc(p)}</p></li>' for h, p in u["tips"])
     reqs = "".join(f"<li>{esc(r)}</li>" for r in t["rq"])
-    pi_steps = "".join(f"<li>{pi_markup(s)}</li>" for s in t["in4_steps"])
-    tabs = [("zsh / bash", INSTALL3_ENV), ("fish", INSTALL3_FISH), (t["tab_file"], INSTALL3)]
-    tabbar = "".join(f'<button type="button" role="tab" aria-selected="{"true" if k == 0 else "false"}" data-tab="{k}">{esc(n)}</button>'
-                     for k, (n, _) in enumerate(tabs))
-    panes = "".join(f'<div class="pane" role="tabpanel" data-pane="{k}"{"" if k == 0 else " data-off"}>{code_block(t, c)}</div>'
-                    for k, (_, c) in enumerate(tabs))
+    pi_steps = "".join(f"<li>{pi_markup(s)}</li>" for s in t["in3_steps"])
     return f"""<!DOCTYPE html>
 <html lang="{lang}" data-theme="dark">
 <head>
@@ -321,9 +309,7 @@ def page(lang):
     <ol class="steps">
       <li><span class="step">1</span><div><h3>{esc(t["in1"])}</h3>{code_block(t, INSTALL1)}</div></li>
       <li><span class="step">2</span><div><h3>{esc(t["in2"])}</h3>{code_block(t, INSTALL2)}<p class="small">{esc(t["in_alt"])}</p>{code_block(t, INSTALL2B)}</div></li>
-      <li><span class="step">3</span><div><h3>{esc(t["in3"])}</h3><p class="small">{codify(esc(t["in3_short"]))}</p>
-        <div class="tabs"><div class="tabbar" role="tablist">{tabbar}</div>{panes}</div></div></li>
-      <li class="opt"><span class="step">4</span><div><h3>{esc(t["in4"])}</h3><p class="small">{esc(t["in4_lead"])}</p>
+      <li><span class="step">3</span><div><h3>{esc(t["in3"])}</h3><p class="small">{esc(t["in3_short"])}</p>
         <ol class="sub-steps">{pi_steps}</ol></div></li>
     </ol>
     </details>

@@ -39,7 +39,8 @@ Written by you at Stage 12 of astro-processing, from the session file (`agentic/
 
 - `status`: `done`, `skipped` or `todo` (a session stopped early).
 - `auto`: true when the user let the stage run without waiting.
+- `outcome`: optional, for a `done` stage: `accepted` (the proposal as it was, the default), `adjusted` (the user changed it) or `rejected` (the user turned it down and kept the image as it was). `bundle` passes it to Nebulis' processing report, with `decision` as the note.
 - `params`: an object (tool → parameters, or name → value) or a string; the values that were applied, not the ones proposed and then changed.
 - `gates`: every gate measured in the stage, with the measured value; `note` explains a failed gate that only rejected a candidate.
-- `preview`: optional, a path relative to `output/doc/`.
+- `preview`: optional, a path relative to `output/doc/`, inside it (`previews/<file>.jpg`): a preview outside `output/doc/` is not in the archive, and Nebulis cannot show it.
 - `notes` also goes into `project.json`.

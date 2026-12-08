@@ -31,7 +31,12 @@ jobs:
       - name: Tests
         run: python -m unittest discover -s tests -v
       - name: PJSR helpers parse
-        run: node -e "new Function(require('fs').readFileSync('skills/astro-processing/scripts/pjsr/astro-helpers.js','utf8'))"
+        run: |
+          for f in skills/astro-processing/scripts/pjsr/astro-helpers.js skills/nebulis/scripts/nebulis-io.js; do
+            node -e "new Function(require('fs').readFileSync(process.argv[1],'utf8'))" "$f" && echo "ok $f"
+          done
+          # run_pjsr evaluates included files without PixInsight's preprocessor: no # directive
+          ! grep -n '^[[:space:]]*#' skills/nebulis/scripts/nebulis-io.js
       - name: Site builds
         run: python site/build.py
       - name: Manifests and skill front matter
