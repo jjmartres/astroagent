@@ -26,6 +26,7 @@ Before the first stage, read these files next to this one, once per session:
 | `reference/calibration-rules.md` | Calibration rules of the setup and how to read the Nebulis plan against them |
 | `reference/quality-gates.md` | Every gate, its measurement and its threshold |
 | `reference/narrowband-dualband.md` | D1/D2 channel extraction, OIII combination, palette expressions |
+| `reference/mosaic.md` | Mosaics: panels from the names or the pointings, WBPP per panel, linear work per panel, the join (canvas, reprojection, level match, GradientMergeMosaic), gates G10–G12 |
 | `reference/subframe-selection.md` | Stage 4b: SubframeSelector measurements, robust outlier flags, WBPP input without touching the data |
 | `reference/broadband.md` | Path for unfiltered data (galaxies, reflection nebulae) |
 | `reference/stretch-and-finish.md` | Star separation, stretch bracketing, finishing, star recombination |
@@ -72,6 +73,8 @@ Keep `<workspace>/agentic/work/astro-session.md` up to date: object, nights, fil
 
 **Nebulis source**: `NebulisAPI.objects("<name>")`, then `NebulisAPI.sessions(<OBJECT>, { dest: "<workspace>/data/<OBJECT>" })` and `NebulisAPI.snr(<OBJECT>)`. Propose the nights to process and the path: **narrowband** when the filters are D1/D2, **broadband** when unfiltered (gain 100). Mixed object: ask which. Give each filter's signal-to-noise against the goal and the hours left (`snr`), so the user can decide whether to process now or shoot more; say the figure is in Nebulis' Frame Analysis units, not PixInsight's. Nights marked `downloaded` are already in `data/`. Approval.
 
+**Mosaic**: once the data is in `data/<OBJECT>/` (after `local`, or after the Stage 4 download), run `astro_project.py panels <workspace>`. With several panels, follow `reference/mosaic.md` from here: show the layout, hours per panel and the warnings, and get approval. One panel: nothing changes.
+
 ## Stage 2 — Sub review
 
 **Local source**: there is no Frame Analysis; the review is the SubframeSelector measurement of `reference/subframe-selection.md`, done here on `data/<OBJECT>/lights` (the links `local` made), and Stage 4b is then already done. Approved exclusions go to `agentic/work/rejected.txt` (one path per line); `astro_project.py local … --reject agentic/work/rejected.txt` (the same folders as Stage 1) rebuilds the layout and the counts without them. The files are never touched.
@@ -106,6 +109,8 @@ Local source: done at Stage 2, skip. Nebulis source: follow `reference/subframe-
 
 ## Stage 5 — Stack (WBPP)
 
+**Mosaic**: the input is `agentic/work/wbpp_input` from `astro_project.py panels <workspace> --link`, with the `PANEL` keyword (`post`) and `reference: "auto_by_keyword"`, `reference_keyword: "PANEL"` (`reference/mosaic.md` § 2). One master per filter and panel.
+
 `run_wbpp` with `input_dirs: ["<workspace>/agentic/work/wbpp_input"]` (Stage 4b; when no frame was excluded, the download's `lightsFolder` and `calibrationsFolder`, or with a local source `data/<OBJECT>/lights` and `data/<OBJECT>/calibrations`, never the object folder), `output_dir: "wbpp"`, `keywords: [{name: "NIGHT", mode: "pre"}]` when there are several nights **and** several flat sets (one flat set for the whole campaign needs no keyword), `weights: "PSFSignal"`, `local_normalization: true`, `autocrop: false` (the crop is done once, identically, in Stage 6), and `extra_params: {autoIntegrationMode: false, rejection_4: 8}`:
 - `autoIntegrationMode: false`: WBPP 3.x switches a light group of more than 200 frames to **FastIntegration** on its own (no local normalization, no weights, no rejection); the master is then named `…_fastIntegration.xisf`.
 - `rejection_4: 8` is ESD (Generalized Extreme Studentized Deviate), right for large groups. Do **not** pass `rejection: "Auto"`: the connector sends `rejection_4=5`, which WBPP 3.2 reads as the ImageIntegration enumeration, Averaged Sigma Clipping. Other values: 4 Winsorized Sigma, 6 Linear Fit, 9 RCR.
@@ -119,6 +124,10 @@ After the run, read the WBPP log (`output/wbpp/logs/*.log`): the light integrati
 3. `run_bxt` with `correct_only: true` on each master.
 4. `run_plate_solve` each master with the focal length and pixel size from `output/rig.json` (or `reference/rig.md`, profile from `FOCALLEN`) and the target's catalogue position (state it, the user confirms). `verify_astrometry`. **Gate G3**.
 5. `export_image` each master to `agentic/work/<Target>_s06_<view>.xisf`.
+
+## Stage 6–7 with a mosaic
+
+Each panel goes through Stage 6 (crop, BXT correct, plate solve, G3) and Stage 7 (gradient, G4) on its own, as `<filter>_<panel>` views (`reference/mosaic.md` § 3). Then **Stage 7b — Join**: canvas, reprojection, level match (G10 overlap, G11 levels), GradientMergeMosaic, level and solution back, seam crops, G12 (`reference/mosaic.md` § 4). Approval. Stages 8–12 then run on the joined view, named like a single field's master.
 
 ## Stage 7 — Gradient
 
