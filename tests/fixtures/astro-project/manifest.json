@@ -1,0 +1,111 @@
+{
+  "objectId": "Sh2-105",
+  "nights": [
+    "2026-09-05",
+    "2026-09-06"
+  ],
+  "includeNotKept": false,
+  "groups": [
+    {
+      "id": "g1",
+      "night": "2026-09-05",
+      "filter": "D1",
+      "exposureSec": 180,
+      "gain": 200,
+      "binning": 1,
+      "sensorTempC": -8.0,
+      "frames": 3,
+      "kept": 2,
+      "bytes": 100,
+      "dark": {
+        "type": "dark",
+        "name": "Dark_180s_G200_-8C",
+        "scope": null,
+        "folderName": "Darks",
+        "key": "k1",
+        "source": "matched",
+        "fileCount": 2,
+        "bytes": 10,
+        "exposureSec": 180,
+        "gain": 200,
+        "binning": 1,
+        "sensorTempC": -8.1,
+        "filter": null,
+        "capturedAt": null,
+        "isExpired": false,
+        "deltaTempC": 0.1
+      },
+      "flat": {
+        "type": "flat",
+        "name": "Flat_D1",
+        "scope": null,
+        "folderName": "Flats",
+        "key": "k2",
+        "source": "attached",
+        "fileCount": 2,
+        "bytes": 10,
+        "exposureSec": 0.5,
+        "gain": 200,
+        "binning": 1,
+        "sensorTempC": -8.0,
+        "filter": "D1",
+        "capturedAt": null,
+        "isExpired": false
+      },
+      "flatDark": null,
+      "bias": {
+        "type": "bias",
+        "name": "Bias_G200",
+        "scope": null,
+        "folderName": "Bias",
+        "key": "k3",
+        "source": "matched",
+        "fileCount": 2,
+        "bytes": 10,
+        "exposureSec": 0.001,
+        "gain": 200,
+        "binning": 1,
+        "sensorTempC": -8.0,
+        "filter": null,
+        "capturedAt": null,
+        "isExpired": false
+      },
+      "issues": []
+    },
+    {
+      "id": "g2",
+      "night": "2026-09-06",
+      "filter": "D2",
+      "exposureSec": 180,
+      "gain": 200,
+      "binning": 1,
+      "sensorTempC": -8.0,
+      "frames": 2,
+      "kept": 2,
+      "bytes": 100,
+      "dark": null,
+      "flat": null,
+      "flatDark": null,
+      "bias": null,
+      "issues": [
+        {
+          "code": "flat_other_night",
+          "severity": "warning",
+          "params": {
+            "bundle": "Flat_D2",
+            "days": 3
+          }
+        }
+      ]
+    }
+  ],
+  "unmeasuredByNight": {},
+  "totals": {
+    "lights": 4,
+    "excluded": 1,
+    "calibrationFrames": 6,
+    "bytes": 330,
+    "errors": 0,
+    "warnings": 1
+  }
+}
