@@ -68,6 +68,28 @@
     },
     "tec_setpoint_c": { "type": "number" },
     "binning": { "type": "integer", "minimum": 1 },
+    "mosaic": {
+      "type": "object",
+      "description": "Set when the lights are the panels of a mosaic (astro_project.py panels).",
+      "required": ["panels"],
+      "properties": {
+        "panels": { "type": "integer", "minimum": 2 },
+        "layout": { "type": ["string", "null"], "description": "rows x columns, for an ASIAIR grid" },
+        "detail": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "frames"],
+            "properties": {
+              "id": { "type": "string" },
+              "frames": { "type": "integer" },
+              "nights": { "type": "integer" },
+              "hours": { "type": "object", "description": "hours per filter" }
+            }
+          }
+        }
+      }
+    },
     "sequences": {
       "type": "object",
       "required": ["lights", "darks", "flats"],

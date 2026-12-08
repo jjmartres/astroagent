@@ -31,6 +31,11 @@ Commands:
         write data/<OBJECT>/manifest.json (Nebulis' stacking-plan format, "source": "local", with the issues) and
         lights/<night>/<filter>/ + calibrations/<type>/<set>/ as links to the files. --reject leaves the lights of
         a sub review out. Exit 2 when the plan has errors. Never writes next to the user's files.
+  panels WS [--export DIR] [--lights DIR ...] [--reject FILE] [--by-pointing] [--link]
+        a mosaic's panels, from the names (ASIAIR <target>_<row>-<col>, NINA <target> Panel <n>) or the pointings:
+        agentic/work/panels.json (panels, frames and hours per filter, centres, overlaps estimated from the pointings,
+        warnings); --link builds agentic/work/wbpp_input with lights/<night>/<filter>/PANEL_<id>/ (links only) for
+        WBPP's PANEL keyword. scan then adds the mosaic to rig.json.
   scan WS [--export DIR] [--lights DIR ...] [--object F] [--telescope F] [--site F] [--from RIG_JSON] [--set KEY=VALUE ...]
         build or update output/rig.json from the download's manifest.json, the FITS headers and the
         Nebulis JSON files (NebulisAPI.object, telescopes, site, saved by nebulis-io.js), when there are some;
@@ -481,6 +486,15 @@ def cmd_scan(args) -> int:
     rig["sequences"] = scanned["sequences"]
     rig["nights"] = scanned["nights"]
     prov["sequences"] = prov["nights"] = "manifest"
+    panels_file = ws.work / "panels.json"
+    panels = json.loads(panels_file.read_text(encoding="utf-8")) if panels_file.is_file() else {}
+    if panels.get("mosaic"):
+        rig["mosaic"] = {"panels": len(panels["panels"]), "layout": panels.get("layout"),
+                         "detail": [{"id": q["id"], "frames": q["frames"], "nights": len(q["nights"]),
+                                     "hours": {k: v["hours"] for k, v in q["filters"].items()}} for q in panels["panels"]]}
+        prov["mosaic"] = "panels"
+    else:
+        rig.pop("mosaic", None)
 
     # a previous project's rig.json fills what is still empty: the rig and the site rarely change between projects
     prev = load_json_arg(args.from_rig)
@@ -513,7 +527,7 @@ def cmd_scan(args) -> int:
         set_path(rig, "telescope.image_scale_arcsec_px", round(206.265 * px / fl, 3)); prov["telescope.image_scale_arcsec_px"] = "computed"
     rig["provenance"] = dict(sorted(prov.items()))
     order = ["target", "capture_location", "telescope", "camera", "mount", "filters", "tec_setpoint_c", "binning",
-             "sequences", "nights", "provenance"]
+             "mosaic", "sequences", "nights", "provenance"]
     rig = {k: rig[k] for k in order if k in rig} | {k: v for k, v in rig.items() if k not in order}
     path = ws.save("rig.json", rig)
 
@@ -617,8 +631,9 @@ def describe_frame(path: Path, longitude):
     temp = fnum(h.get("CCD-TEMP")) if h.get("CCD-TEMP") is not None else fnum(h.get("SET-TEMP"))
     exposure = fnum(h.get("EXPTIME")) if h.get("EXPTIME") is not None else fnum(h.get("EXPOSURE"))
     proc = str(h.get("PROC") or "").strip().lower() in ("true", "t", "1") or h.get("PROC") is True
+    base, panel = panel_of(h.get("OBJECT"), path.name)
     return {
-        "path": str(path), "type": frame_type(h, path), "object": h.get("OBJECT"),
+        "path": str(path), "type": frame_type(h, path), "object": h.get("OBJECT"), "base": base, "panel": panel,
         "camera": (str(h.get("INSTRUME")).strip() or None) if h.get("INSTRUME") else None,
         "filter": (str(h.get("FILTER")).strip() or None) if h.get("FILTER") not in (None, "") else None,
         "exposure": exposure, "gain": as_int(fnum(h.get("GAIN"))), "binning": as_int(fnum(h.get("XBINNING"))) or 1,
@@ -865,14 +880,14 @@ def cmd_local(args) -> int:
                 f["type"] = "light" if root in light_dirs and root not in cal_dirs else None
             (frames if f["type"] else unknown).append(f)
     lights = [f for f in frames if f["type"] == "light"]
-    if args.object:
-        lights = [f for f in lights if folder_key(f["object"] or "") == folder_key(args.object) or not f["object"]]
+    if args.object:  # the object itself, or its mosaic's panels (M 31_1-2 is a panel of M 31)
+        lights = [f for f in lights if not f["object"] or folder_key(args.object) in (folder_key(f["object"]), folder_key(f["base"] or ""))]
     if args.camera:
         lights = [f for f in lights if folder_key(f["camera"] or "") == folder_key(args.camera)]
     if not lights:
         die("no light found (IMAGETYP Light, or a folder named lights) in " + ", ".join(map(str, light_dirs))
             + (f" for object {args.object}" if args.object else ""), 2)
-    objects = Counter(f["object"] for f in lights if f["object"])
+    objects = Counter(f["base"] or f["object"] for f in lights if f["object"])
     if len(objects) > 1 and not args.object:
         die("lights of several objects: " + ", ".join(f"{o} ({n})" for o, n in objects.most_common()) + "; pick one with --object", 2)
     cameras = Counter(f["camera"] for f in lights if f["camera"])
@@ -926,6 +941,7 @@ def cmd_local(args) -> int:
         except ValueError:
             die(f"{old} is not valid JSON", 2)
     links, frames_out = [], []
+    panel_by_path = {f["path"]: f["panel"] for f in lights}
     names_taken: set = set()
     def place(folder: str, src: str) -> str:
         name = Path(src).name
@@ -940,9 +956,11 @@ def cmd_local(args) -> int:
         for src in g["files"]:
             rel = place(folder, src)
             links.append((rel, src))
-            frames_out.append({"path": src, "localPath": str(dest / rel), "night": g["night"], "filter": g["filter"], "kept": True})
+            frames_out.append({"path": src, "localPath": str(dest / rel), "night": g["night"], "filter": g["filter"], "kept": True,
+                               "panel": panel_by_path.get(src)})
         for src in g["rejected"]:
-            frames_out.append({"path": src, "localPath": None, "night": g["night"], "filter": g["filter"], "kept": False})
+            frames_out.append({"path": src, "localPath": None, "night": g["night"], "filter": g["filter"], "kept": False,
+                               "panel": panel_by_path.get(src)})
     cal_out = []
     for name, kind in sorted(used.items()):
         s = by_name[name]
@@ -996,6 +1014,210 @@ def cmd_local(args) -> int:
     else:
         print(f"layout: {dest}/lights, {dest}/calibrations (links to your files; nothing copied)")
     return 2 if errors else 0
+
+
+# ─── panels: mosaics ────────────────────────────────────────────────────────
+#
+# A mosaic's panels are found in the frame names and the OBJECT header (ASIAIR "<target>_<row>-<col>", NINA
+# "<target> Panel <n>"), or by clustering the pointings when the names say nothing. `panels` writes
+# agentic/work/panels.json and, with --link, a WBPP input where each light sits in a PANEL_<id> folder, so WBPP
+# reads PANEL as a grouping keyword: one registration reference and one master per panel, one calibration.
+
+ASIAIR_PANEL_NAME = re.compile(r"^Light_(?P<base>.+)_(?P<r>\d{1,2})-(?P<c>\d{1,2})_\d+(?:\.\d+)?s_", re.I)
+ASIAIR_PANEL_OBJECT = re.compile(r"^(?P<base>.+)_(?P<r>\d{1,2})-(?P<c>\d{1,2})$")
+NINA_PANEL = re.compile(r"^(?P<base>.+?)[\s_-]*panel[\s_-]*(?P<n>\d{1,3})$", re.I)
+NINA_PANEL_NAME = re.compile(r"[\s_-]panel[\s_-]*(?P<n>\d{1,3})(?=[\s_.-])", re.I)
+
+
+def panel_of(obj, filename: str = ""):
+    """(base object, panel id) from the OBJECT header or the file name; panel None when it is not a panel.
+    ASIAIR panels are '<row>-<col>' (the '_' before them is required, so Sh2-129 or M 2-9 stay objects), NINA
+    panels 'P<n>'."""
+    o = str(obj or "").strip()
+    m = ASIAIR_PANEL_OBJECT.match(o) if o else None
+    if m and 1 <= int(m["r"]) <= 99 and 1 <= int(m["c"]) <= 99:
+        return m["base"].strip(), f"{int(m['r'])}-{int(m['c'])}"
+    m = NINA_PANEL.match(o) if o else None
+    if m:
+        return m["base"].strip(), f"P{int(m['n'])}"
+    m = ASIAIR_PANEL_NAME.match(filename or "")
+    if m and 1 <= int(m["r"]) <= 99 and 1 <= int(m["c"]) <= 99:
+        return (o or m["base"]).strip(), f"{int(m['r'])}-{int(m['c'])}"
+    m = NINA_PANEL_NAME.search(filename or "")
+    if m:
+        return o or None, f"P{int(m['n'])}"
+    return (o or None), None
+
+
+def angular_sep(ra1, dec1, ra2, dec2) -> float:
+    r1, d1, r2, d2 = map(math.radians, (ra1, dec1, ra2, dec2))
+    c = math.sin(d1) * math.sin(d2) + math.cos(d1) * math.cos(d2) * math.cos(r1 - r2)
+    return math.degrees(math.acos(max(-1.0, min(1.0, c))))
+
+
+def field_deg(h: dict):
+    """(long side, short side) of the field in degrees, from FOCALLEN, XPIXSZ, NAXIS1/2 and XBINNING."""
+    fl, px, w, hh = fnum(h.get("FOCALLEN")), fnum(h.get("XPIXSZ")), fnum(h.get("NAXIS1")), fnum(h.get("NAXIS2"))
+    if not (fl and px and w and hh):
+        return None
+    scale = 206.265 * px / fl / 3600  # deg/px (XPIXSZ is already binned in ASIAIR and NINA headers)
+    return max(w, hh) * scale, min(w, hh) * scale
+
+
+def cluster_pointings(frames: list, radius: float) -> None:
+    """Gives each frame without a panel the panel of the first cluster whose centre is within `radius` degrees."""
+    centres: list = []
+    for f in frames:
+        if f.get("ra") is None or f.get("dec") is None:
+            continue
+        for k, c in enumerate(centres):
+            if angular_sep(f["ra"], f["dec"], c[0], c[1]) <= radius:
+                f["panel"] = f"P{k + 1}"
+                break
+        else:
+            centres.append((f["ra"], f["dec"]))
+            f["panel"] = f"P{len(centres)}"
+
+
+def overlap_estimate(a: dict, b: dict, field) -> float | None:
+    """Fraction of a panel's area two panels share, from their pointings: the field's long side along RA, the
+    camera angle unknown. A first look only: the join measures it again from the plate solutions."""
+    if not field or None in (a["ra"], a["dec"], b["ra"], b["dec"]):
+        return None
+    dec = math.radians((a["dec"] + b["dec"]) / 2)
+    dra = (b["ra"] - a["ra"] + 180) % 360 - 180
+    dx, dy = abs(dra * math.cos(dec)), abs(b["dec"] - a["dec"])
+    return max(0.0, 1 - dx / field[0]) * max(0.0, 1 - dy / field[1])
+
+
+def cmd_panels(args) -> int:
+    ws = Workspace(args.workspace)
+    exports = [Path(args.export).expanduser().resolve()] if args.export else ws.exports()
+    if not exports:
+        die(f"no folder with a manifest.json under {ws.root / 'data'}: download the data or run `local` first", 2)
+    export = exports[-1]
+    roots = light_roots(export, [Path(d).expanduser().resolve() for d in args.lights or []])
+    rejected = read_list(args.reject)
+    frames = []
+    for r in roots:
+        for p in files_under(r):
+            if str(p.resolve()) in rejected or p.name in rejected or str(p) in rejected:
+                continue
+            try:
+                h = read_fits_header(p)
+            except OSError:
+                continue
+            parts = p.relative_to(r).parts
+            base, panel = panel_of(h.get("OBJECT"), p.name)
+            frames.append({"path": p, "rel": parts, "night": parts[0] if len(parts) >= 3 else night_of(obs_time(h), fnum(h.get("SITELONG"))),
+                           "filter": parts[1] if len(parts) >= 3 else (h.get("FILTER") or "none"), "base": base, "panel": panel,
+                           "ra": header_ra(h), "dec": header_dec(h), "exposure": fnum(h.get("EXPTIME")) or fnum(h.get("EXPOSURE")) or 0,
+                           "header": h})
+    if not frames:
+        die(f"no light found under {export}", 2)
+    field = next((fd for fd in (field_deg(f["header"]) for f in frames) if fd), None)
+    named = any(f["panel"] for f in frames)
+    if args.by_pointing or not named:
+        radius = (field[1] * 0.25) if field else 0.25
+        for f in frames:
+            f["panel"] = None
+        cluster_pointings(frames, radius)
+    source = "names" if named and not args.by_pointing else "pointing"
+    panels: dict = {}
+    for f in frames:
+        pid = f["panel"] or "P1"
+        p = panels.setdefault(pid, {"id": pid, "frames": 0, "filters": {}, "nights": set(), "ras": [], "decs": [], "files": []})
+        p["frames"] += 1
+        flt = p["filters"].setdefault(f["filter"], {"frames": 0, "seconds": 0.0})
+        flt["frames"] += 1; flt["seconds"] += f["exposure"]
+        p["nights"].add(f["night"])
+        if f["ra"] is not None:
+            p["ras"].append(f["ra"]); p["decs"].append(f["dec"])
+        p["files"].append(f)
+
+    def order(pid: str):
+        m = re.match(r"^(\d+)-(\d+)$", pid)
+        return (int(m[1]), int(m[2])) if m else (0, int(re.sub(r"\D", "", pid) or 0))
+    out_panels = []
+    for pid in sorted(panels, key=order):
+        p = panels[pid]
+        ras = sorted(p["ras"]); decs = sorted(p["decs"])
+        m = re.match(r"^(\d+)-(\d+)$", pid)
+        out_panels.append({"id": pid, "row": int(m[1]) if m else None, "col": int(m[2]) if m else None,
+                           "frames": p["frames"], "nights": sorted(p["nights"]),
+                           "filters": {k: {"frames": v["frames"], "hours": round(v["seconds"] / 3600, 2)} for k, v in sorted(p["filters"].items())},
+                           "ra": ras[len(ras) // 2] if ras else None, "dec": decs[len(decs) // 2] if decs else None})
+    pairs = []
+    for i, a in enumerate(out_panels):
+        for b in out_panels[i + 1:]:
+            ov = overlap_estimate(a, b, field)
+            if ov:
+                pairs.append({"a": a["id"], "b": b["id"], "overlap": round(ov, 3)})
+    warnings = []
+    mosaic = len(out_panels) > 1
+    if mosaic:
+        rows = {p["row"] for p in out_panels if p["row"]}
+        cols = {p["col"] for p in out_panels if p["col"]}
+        for p in out_panels:
+            near = [x["overlap"] for x in pairs if p["id"] in (x["a"], x["b"])]
+            if field and not near:
+                warnings.append(f"panel {p['id']}: no overlap with any other panel, from the pointings (it cannot be joined)")
+            elif near and max(near) < 0.1:
+                warnings.append(f"panel {p['id']}: about {max(near):.0%} overlap at best, from the pointings (10 % or more joins well)")
+        all_filters = sorted({k for p in out_panels for k in p["filters"]})
+        for flt in all_filters:
+            hrs = {p["id"]: p["filters"].get(flt, {}).get("hours", 0) for p in out_panels}
+            missing = [k for k, v in hrs.items() if not v]
+            if missing:
+                warnings.append(f"{flt}: no frame on panel(s) {', '.join(missing)}")
+            present = [v for v in hrs.values() if v]
+            if present and max(present) > 2 * min(present):
+                warnings.append(f"{flt}: {min(present):g} h to {max(present):g} h per panel: the noise will step across the mosaic")
+        layout = f"{max(rows)}x{max(cols)}" if rows and cols else None
+    else:
+        layout = None
+    result = {"mosaic": mosaic, "source": source, "layout": layout, "object": next((f["base"] for f in frames if f["base"]), None),
+              "field_deg": [round(x, 3) for x in field] if field else None, "panels": out_panels, "pairs": pairs, "warnings": warnings}
+    ws.work.mkdir(parents=True, exist_ok=True)
+    (ws.work / "panels.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    if not mosaic:
+        print(f"not a mosaic: one field ({len(frames)} lights)")
+        print(f"panels: {ws.work / 'panels.json'}")
+        return 0
+    print(f"mosaic · {len(out_panels)} panels" + (f" · {layout} grid" if layout else "") + f" · panels from the {source}"
+          + (f" · field {field[0]:.2f}° × {field[1]:.2f}°" if field else ""))
+    for p in out_panels:
+        flt = ", ".join(f"{k} {v['frames']} ({v['hours']:g} h)" for k, v in p["filters"].items())
+        print(f"  {p['id']:<5} {p['frames']:>4} lights · {len(p['nights'])} night(s) · {flt}"
+              + (f" · {fmt_ra(p['ra'])} {fmt_dec(p['dec'])}" if p["ra"] is not None else ""))
+    for x in pairs:
+        print(f"  overlap {x['a']} / {x['b']}: about {x['overlap']:.0%}")
+    for w in warnings:
+        print(f"warning: {w}")
+    print(f"panels: {ws.work / 'panels.json'}")
+    if args.link:
+        dest = ws.work / "wbpp_input"
+        other = [q.name for q in dest.iterdir() if q.name not in ("lights", "calibrations")] if dest.is_dir() else []
+        if other:
+            die(f"{dest} already holds {', '.join(sorted(other))}: an earlier WBPP input; remove it (links only) and run again", 2)
+        links = []
+        taken: set = set()
+        for f in frames:
+            rel = f"lights/{safe_part(f['night'])}/{safe_part(f['filter'])}/PANEL_{f['panel'] or 'P1'}/{f['path'].name}"
+            n = 1
+            while rel in taken:
+                n += 1
+                rel = rel.rsplit(".", 1)[0] + f"_{n}." + rel.rsplit(".", 1)[1]
+            taken.add(rel)
+            links.append((rel, str(f["path"].resolve())))
+        cal = export / "calibrations"
+        for p in files_under(cal):
+            links.append((f"calibrations/{p.relative_to(cal).as_posix()}", str(p.resolve())))
+        link_tree(dest, links)
+        print(f"wbpp input: {dest} (lights in PANEL_<id> folders, links only): run_wbpp with keywords "
+              '[{"name": "PANEL", "mode": "post"}], reference "auto_by_keyword", reference_keyword "PANEL"')
+    return 0
 
 
 # ─── a small JSON Schema validator (the draft-07 subset rig.schema.json uses) ─
@@ -1115,8 +1337,18 @@ def campaign(rig: dict, research: dict | None, report: dict | None) -> dict:
         "subs_kept": sum(s["subs"] for s in lights), "subs_total": sum(s.get("subs_total", s["subs"]) for s in lights),
         "calibration": " / ".join(calib_parts).capitalize() if calib_parts else "none",
         "palette": report.get("palette") or "", "path": report.get("path") or "",
+        "mosaic": mosaic_text(rig),
         "date": report.get("date") or dt.date.today().isoformat(),
     }
+
+
+def mosaic_text(rig: dict) -> str:
+    """'Mosaic of 3 panels (2 × 2 grid)', or '' for a single field."""
+    m = rig.get("mosaic") or {}
+    if not m.get("panels"):
+        return ""
+    grid = f" ({m['layout'].replace('x', ' × ')} grid)" if m.get("layout") else ""
+    return f"Mosaic of {m['panels']} panels{grid}"
 
 
 def per_filter_lines(rig: dict) -> list[str]:
@@ -1144,7 +1376,10 @@ def cmd_project(args) -> int:
               f"Integration: {c['total']} from {c['subs_kept']} subs kept of {c['subs_total']}, {c['nights']} night(s), "
               f"{c['dates'][0]} to {c['dates'][-1]}" if c["dates"] else f"Integration: {c['total']}"]
     lines += [f"  {x}" for x in per_filter_lines(rig)]
-    lines += [f"Calibration: {c['calibration']}", "Stacking: WBPP (PixInsight), one master per filter set"]
+    if c["mosaic"]:
+        lines.append(f"{c['mosaic']}: " + "; ".join(f"{q['id']} {q['frames']} subs" for q in rig["mosaic"]["detail"]))
+    lines += [f"Calibration: {c['calibration']}",
+              "Stacking: WBPP (PixInsight), one master per filter set" + (" and panel, joined by astrometry" if c["mosaic"] else "")]
     if c["palette"]:
         lines.append(f"Palette: {c['palette']}")
     if (research or {}).get("summary"):
@@ -1212,7 +1447,8 @@ def cmd_astrobin(args) -> int:
     title = f"{c['common_name']} ({c['id']})" if c["common_name"] else c["id"]
     desc = research.get("summary") or ""
     acq = (f"{c['total']} in {c['nights']} night(s) with {scope['model']} and {rig['camera']['model']}"
-           f" through {', '.join(rig['filters'])}" + (f"; {c['palette']} palette" if c["palette"] else "") + ".")
+           f" through {', '.join(rig['filters'])}" + (f"; {c['mosaic'][0].lower() + c['mosaic'][1:]}" if c["mosaic"] else "")
+           + (f"; {c['palette']} palette" if c["palette"] else "") + ".")
     out = {
         "title": title, "description": (desc + "\n\n" + acq).strip(), "link": "", "image_file": "",
         "subject_type": subject_type(c["object_type"]), "data_source": "BACKYARD", "remote_source": "",
@@ -1299,6 +1535,8 @@ def cmd_reddit(args) -> int:
                f"{'s' if c['nights'] != 1 else ''}" + (f" ({c['dates'][0]} to {c['dates'][-1]})" if len(c["dates"]) > 1
                                                        else (f" ({c['dates'][0]})" if c["dates"] else "")))
     acq += [f"    - {x}" for x in per_filter_lines(rig)]
+    if c["mosaic"]:
+        acq.append(f"- {c['mosaic']}")
     seqs = rig["sequences"]
     calib = [f"{sum(s['subs'] for s in seqs[key])} {label}" for key, label in
              (("darks", "darks"), ("flats", "flats"), ("flat_darks", "flat-darks"), ("biases", "bias")) if seqs.get(key)]
@@ -1900,6 +2138,9 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--longitude", type=float, help="degrees, east positive: where the nights turn (default SITELONG, rig.json)")
     s.add_argument("--reject", help="file of lights to leave out (one path or file name per line, or a JSON list)")
     s.add_argument("--precalibrated", action="store_true"); s.add_argument("--no-links", action="store_true")
+    s = sub.add_parser("panels"); s.add_argument("workspace"); s.add_argument("--export"); s.add_argument("--lights", nargs="+", metavar="DIR")
+    s.add_argument("--reject", help="lights to leave out, as for local"); s.add_argument("--by-pointing", action="store_true")
+    s.add_argument("--link", action="store_true", help="build agentic/work/wbpp_input with PANEL_<id> folders")
     s = sub.add_parser("validate"); s.add_argument("file")
     for name in ("project", "doc", "report", "astrobin", "reddit"):
         sub.add_parser(name).add_argument("workspace")
@@ -1917,7 +2158,7 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     handlers = {"scan": cmd_scan, "validate": cmd_validate, "project": cmd_project, "doc": cmd_doc, "report": cmd_report,
                 "astrobin": cmd_astrobin, "reddit": cmd_reddit, "icons": cmd_icons, "xpsm": cmd_xpsm,
-                "names": cmd_names, "bundle": cmd_bundle, "local": cmd_local}
+                "names": cmd_names, "bundle": cmd_bundle, "local": cmd_local, "panels": cmd_panels}
     return handlers[args.cmd](args)
 
 
