@@ -18,9 +18,9 @@ LANGS = {
         "ph3": "Processing", "ph3_sub": "PixInsight",
         "ph4": "Delivery", "ph4_sub": "Files and log",
         "s1": "Target and nights", "s1d": "Pick the object and the nights to process, with each filter's signal-to-noise and hours left; narrowband or broadband path.",
-        "s2": "Sub review", "s2d": "Nebulis Frame Analysis grades every sub; you keep or reject.",
+        "s2": "Sub review", "s2d": "Nebulis Frame Analysis, or SubframeSelector without it, grades every sub; you keep or reject.",
         "s3": "Calibration plan", "s3d": "Attached flats, matched darks and bias, checked against your rules.",
-        "s4": "Download", "s4d": "Lights and matched calibration, laid out for WBPP by the Nebulis connector; resumable, read-only.",
+        "s4": "Download", "s4d": "Lights and matched calibration, laid out for WBPP by the Nebulis connector, or linked from your own folders; read-only.",
         "s5": "WBPP stacking", "s5d": "Headless WBPP, one master per filter set, each night with its own flats.",
         "s6": "Masters", "s6d": "Common crop, BlurXTerminator correction, plate solve and an astrometry check.",
         "s7": "Gradient", "s7d": "GradientCorrection or MGC, measured before and after.",
@@ -48,10 +48,10 @@ LANGS = {
         "f6": "A log you can publish", "f6d": "PROCESSING.md lists every step, parameter and gate, plus the full call log.",
         "in_title": "Install",
         "in_lead": "Three steps on the Mac that runs PixInsight.",
-        "in1": "The PixInsight connector", "in2": "The skills", "in3": "Nebulis, inside PixInsight",
+        "in1": "The PixInsight connector", "in2": "The skills", "in3": "Nebulis, inside PixInsight (optional)",
         "in_alt": "Other agents, or without plugins:",
         "rq_title": "Requirements",
-        "rq": ["PixInsight 1.9.5 or later, with BlurXTerminator, NoiseXTerminator and StarXTerminator", "Node.js 22 or later and Python 3.9 or later", "A Nebulis server, its PixInsight connector with the script API (version 2 or later) and an API key (admin to record reviews and publish results)", "Any coding agent that reads Agent Skills (Claude Code, OpenCode…)"],
+        "rq": ["PixInsight 1.9.5 or later, with BlurXTerminator, NoiseXTerminator and StarXTerminator", "Node.js 22 or later and Python 3.9 or later", "Your lights and calibration frames as FITS files with their headers (ASIAIR, NINA…)", "Optional: a Nebulis server, its PixInsight connector with the script API (version 2 or later) and an API key (admin to record reviews and publish results)", "Any coding agent that reads Agent Skills (Claude Code, OpenCode…)"],
         "st_title": "Version",
         "st": "0.6.0",
         "ft_credits": "Built on pixinsight-connector and its companion skills by Min Xie, and on Nebulis. MIT licence.",
@@ -77,9 +77,9 @@ LANGS = {
         "ph3": "Traitement", "ph3_sub": "PixInsight",
         "ph4": "Livraison", "ph4_sub": "Fichiers et journal",
         "s1": "Cible et nuits", "s1d": "Choix de l'objet et des nuits, avec le signal sur bruit et les heures restantes par filtre ; chemin narrowband ou broadband.",
-        "s2": "Revue des subs", "s2d": "Frame Analysis de Nebulis note chaque sub ; vous gardez ou rejetez.",
+        "s2": "Revue des subs", "s2d": "Frame Analysis de Nebulis, ou SubframeSelector sans lui, note chaque sub ; vous gardez ou rejetez.",
         "s3": "Plan de calibration", "s3d": "Flats attachés, darks et bias appariés, vérifiés selon vos règles.",
-        "s4": "Téléchargement", "s4d": "Les lights et la calibration assortie, rangées pour WBPP par le connecteur Nebulis ; reprise possible, en lecture seule.",
+        "s4": "Téléchargement", "s4d": "Les lights et la calibration assortie, rangées pour WBPP par le connecteur Nebulis, ou liées depuis vos dossiers ; en lecture seule.",
         "s5": "Empilement WBPP", "s5d": "WBPP sans interface, un master par jeu de filtres, chaque nuit avec ses flats.",
         "s6": "Masters", "s6d": "Recadrage commun, correction BlurXTerminator, résolution astrométrique et contrôle.",
         "s7": "Gradient", "s7d": "GradientCorrection ou MGC, mesuré avant et après.",
@@ -107,10 +107,10 @@ LANGS = {
         "f6": "Un journal publiable", "f6d": "PROCESSING.md liste chaque étape, paramètre et contrôle, avec le journal complet des appels.",
         "in_title": "Installer",
         "in_lead": "Trois étapes sur le Mac qui fait tourner PixInsight.",
-        "in1": "Le connecteur PixInsight", "in2": "Les skills", "in3": "Nebulis, dans PixInsight",
+        "in1": "Le connecteur PixInsight", "in2": "Les skills", "in3": "Nebulis, dans PixInsight (optionnel)",
         "in_alt": "Autres agents, ou sans plugins :",
         "rq_title": "Prérequis",
-        "rq": ["PixInsight 1.9.5 ou plus, avec BlurXTerminator, NoiseXTerminator et StarXTerminator", "Node.js 22 ou plus et Python 3.9 ou plus", "Un serveur Nebulis, son connecteur PixInsight avec l'API de script (version 2 ou plus) et une clé d'API (admin pour enregistrer les revues et publier les résultats)", "Un agent de code compatible Agent Skills (Claude Code, OpenCode…)"],
+        "rq": ["PixInsight 1.9.5 ou plus, avec BlurXTerminator, NoiseXTerminator et StarXTerminator", "Node.js 22 ou plus et Python 3.9 ou plus", "Vos lights et vos images de calibration en FITS, avec leurs en-têtes (ASIAIR, NINA…)", "Optionnel : un serveur Nebulis, son connecteur PixInsight avec l'API de script (version 2 ou plus) et une clé d'API (admin pour enregistrer les revues et publier les résultats)", "Un agent de code compatible Agent Skills (Claude Code, OpenCode…)"],
         "st_title": "Version",
         "st": "0.6.0",
         "ft_credits": "Construit sur pixinsight-connector et ses skills compagnons de Min Xie, et sur Nebulis. Licence MIT.",
@@ -136,9 +136,9 @@ LANGS = {
         "ph3": "Procesado", "ph3_sub": "PixInsight",
         "ph4": "Entrega", "ph4_sub": "Archivos y registro",
         "s1": "Objeto y noches", "s1d": "Elige el objeto y las noches, con la señal/ruido y las horas que faltan por filtro; ruta de banda estrecha o de banda ancha.",
-        "s2": "Revisión de tomas", "s2d": "Frame Analysis de Nebulis califica cada toma; tú decides conservar o descartar.",
+        "s2": "Revisión de tomas", "s2d": "Frame Analysis de Nebulis, o SubframeSelector sin él, califica cada toma; tú decides conservar o descartar.",
         "s3": "Plan de calibración", "s3d": "Flats adjuntos, darks y bias emparejados, revisados según tus reglas.",
-        "s4": "Descarga", "s4d": "Las lights y la calibración que corresponde, ordenadas para WBPP por el conector de Nebulis; se reanuda si se corta, de solo lectura.",
+        "s4": "Descarga", "s4d": "Las lights y la calibración que corresponde, ordenadas para WBPP por el conector de Nebulis, o enlazadas desde tus carpetas; de solo lectura.",
         "s5": "Apilado WBPP", "s5d": "WBPP sin interfaz, un máster por juego de filtros, cada noche con sus flats.",
         "s6": "Másteres", "s6d": "Recorte común, corrección BlurXTerminator, resolución astrométrica y control.",
         "s7": "Gradiente", "s7d": "GradientCorrection o MGC, medido antes y después.",
@@ -166,10 +166,10 @@ LANGS = {
         "f6": "Un registro publicable", "f6d": "PROCESSING.md enumera cada paso, parámetro y control, con el registro completo de llamadas.",
         "in_title": "Instalar",
         "in_lead": "Tres pasos en el Mac que ejecuta PixInsight.",
-        "in1": "El conector de PixInsight", "in2": "Los skills", "in3": "Nebulis, dentro de PixInsight",
+        "in1": "El conector de PixInsight", "in2": "Los skills", "in3": "Nebulis, dentro de PixInsight (opcional)",
         "in_alt": "Otros agentes, o sin plugins:",
         "rq_title": "Requisitos",
-        "rq": ["PixInsight 1.9.5 o posterior, con BlurXTerminator, NoiseXTerminator y StarXTerminator", "Node.js 22 o posterior y Python 3.9 o posterior", "Un servidor Nebulis, su conector de PixInsight con la API de scripts (versión 2 o posterior) y una clave de API (de administrador para guardar revisiones y publicar resultados)", "Un agente de código compatible con Agent Skills (Claude Code, OpenCode…)"],
+        "rq": ["PixInsight 1.9.5 o posterior, con BlurXTerminator, NoiseXTerminator y StarXTerminator", "Node.js 22 o posterior y Python 3.9 o posterior", "Tus lights y tus tomas de calibración en FITS, con sus cabeceras (ASIAIR, NINA…)", "Opcional: un servidor Nebulis, su conector de PixInsight con la API de scripts (versión 2 o posterior) y una clave de API (de administrador para guardar revisiones y publicar resultados)", "Un agente de código compatible con Agent Skills (Claude Code, OpenCode…)"],
         "st_title": "Versión",
         "st": "0.6.0",
         "ft_credits": "Construido sobre pixinsight-connector y sus skills complementarios de Min Xie, y sobre Nebulis. Licencia MIT.",
@@ -195,9 +195,9 @@ LANGS = {
         "ph3": "Elaborazione", "ph3_sub": "PixInsight",
         "ph4": "Consegna", "ph4_sub": "File e registro",
         "s1": "Oggetto e notti", "s1d": "Scegli l'oggetto e le notti, con il rapporto segnale/rumore e le ore mancanti per filtro; percorso a banda stretta o a banda larga.",
-        "s2": "Revisione dei sub", "s2d": "Frame Analysis di Nebulis valuta ogni sub; tu decidi se tenerlo o scartarlo.",
+        "s2": "Revisione dei sub", "s2d": "Frame Analysis di Nebulis, o SubframeSelector senza di esso, valuta ogni sub; tu decidi se tenerlo o scartarlo.",
         "s3": "Piano di calibrazione", "s3d": "Flat allegati, dark e bias abbinati, verificati secondo le tue regole.",
-        "s4": "Download", "s4d": "Le light e la calibrazione corrispondente, ordinate per WBPP dal connettore Nebulis; riprende se si interrompe, in sola lettura.",
+        "s4": "Download", "s4d": "Le light e la calibrazione corrispondente, ordinate per WBPP dal connettore Nebulis, o collegate dalle tue cartelle; in sola lettura.",
         "s5": "Integrazione WBPP", "s5d": "WBPP senza interfaccia, un master per set di filtri, ogni notte con i suoi flat.",
         "s6": "Master", "s6d": "Ritaglio comune, correzione BlurXTerminator, risoluzione astrometrica e controllo.",
         "s7": "Gradiente", "s7d": "GradientCorrection o MGC, misurato prima e dopo.",
@@ -225,10 +225,10 @@ LANGS = {
         "f6": "Un registro pubblicabile", "f6d": "PROCESSING.md elenca ogni passaggio, parametro e controllo, con il registro completo delle chiamate.",
         "in_title": "Installa",
         "in_lead": "Tre passaggi sul Mac che esegue PixInsight.",
-        "in1": "Il connettore PixInsight", "in2": "Le skill", "in3": "Nebulis, dentro PixInsight",
+        "in1": "Il connettore PixInsight", "in2": "Le skill", "in3": "Nebulis, dentro PixInsight (facoltativo)",
         "in_alt": "Altri agenti, o senza plugin:",
         "rq_title": "Requisiti",
-        "rq": ["PixInsight 1.9.5 o successivo, con BlurXTerminator, NoiseXTerminator e StarXTerminator", "Node.js 22 o successivo e Python 3.9 o successivo", "Un server Nebulis, il suo connettore PixInsight con l'API di script (versione 2 o successiva) e una chiave API (di amministratore per salvare le revisioni e pubblicare i risultati)", "Un agente di coding compatibile con le Agent Skills (Claude Code, OpenCode…)"],
+        "rq": ["PixInsight 1.9.5 o successivo, con BlurXTerminator, NoiseXTerminator e StarXTerminator", "Node.js 22 o successivo e Python 3.9 o successivo", "Le tue light e i frame di calibrazione in FITS, con le loro intestazioni (ASIAIR, NINA…)", "Facoltativo: un server Nebulis, il suo connettore PixInsight con l'API di script (versione 2 o successiva) e una chiave API (di amministratore per salvare le revisioni e pubblicare i risultati)", "Un agente di coding compatibile con le Agent Skills (Claude Code, OpenCode…)"],
         "st_title": "Versione",
         "st": "0.6.0",
         "ft_credits": "Basato su pixinsight-connector e sulle skill di accompagnamento di Min Xie, e su Nebulis. Licenza MIT.",
@@ -338,7 +338,7 @@ for _lang, _texts in NEW.items():
 # Install step 3: Nebulis, through the Nebulis Connector inside PixInsight (astroagent has no Nebulis client of its own).
 PI = {
     "en": {
-        "in3_short": "astroagent reaches Nebulis only through the Nebulis Connector, the PixInsight script Nebulis ships: the agent calls its script API inside PixInsight. Your server address and API key stay in the connector's Settings.",
+        "in3_short": "Skip this step without Nebulis: the agent then works on your folders of lights and calibration frames, from the FITS headers. With Nebulis, astroagent reaches it only through the Nebulis Connector, the PixInsight script Nebulis ships: the agent calls its script API inside PixInsight. Your server address and API key stay in the connector's Settings.",
         "in3_steps": [
             "In Nebulis, Settings → Features: turn on PixInsight integration, save, and copy the repository URL shown under it, http://<your-server>:<port>/plugins/pixinsight/ (keep the trailing slash).",
             "In PixInsight, Edit → Global Preferences → Security: tick Allow unsigned update repositories and Allow execution of unsigned scripts; for an http:// URL, also Allow insecure update repositories (on your own network only).",
@@ -348,7 +348,7 @@ PI = {
         ],
     },
     "fr": {
-        "in3_short": "astroagent ne parle à Nebulis que par le Nebulis Connector, le script PixInsight fourni par Nebulis : l'agent appelle son API de script dans PixInsight. L'adresse de votre serveur et votre clé d'API restent dans les Settings du connecteur.",
+        "in3_short": "Sans Nebulis, sautez cette étape : l'agent travaille alors sur vos dossiers de lights et de calibration, à partir des en-têtes FITS. Avec Nebulis, astroagent ne lui parle que par le Nebulis Connector, le script PixInsight fourni par Nebulis : l'agent appelle son API de script dans PixInsight. L'adresse de votre serveur et votre clé d'API restent dans les Settings du connecteur.",
         "in3_steps": [
             "Dans Nebulis, Settings → Features : activez PixInsight integration, enregistrez, et copiez l'URL du dépôt affichée dessous, http://<votre-serveur>:<port>/plugins/pixinsight/ (gardez la barre finale).",
             "Dans PixInsight, Edit → Global Preferences → Security : cochez Allow unsigned update repositories et Allow execution of unsigned scripts ; pour une URL en http://, cochez aussi Allow insecure update repositories (sur votre réseau local uniquement).",
@@ -358,7 +358,7 @@ PI = {
         ],
     },
     "es": {
-        "in3_short": "astroagent solo habla con Nebulis a través del Nebulis Connector, el script de PixInsight que incluye Nebulis: el agente llama a su API de scripts dentro de PixInsight. La dirección de tu servidor y tu clave de API se quedan en los Settings del conector.",
+        "in3_short": "Sin Nebulis, sáltate este paso: el agente trabaja entonces con tus carpetas de lights y de calibración, a partir de las cabeceras FITS. Con Nebulis, astroagent solo habla con él a través del Nebulis Connector, el script de PixInsight que incluye Nebulis: el agente llama a su API de scripts dentro de PixInsight. La dirección de tu servidor y tu clave de API se quedan en los Settings del conector.",
         "in3_steps": [
             "En Nebulis, Settings → Features: activa PixInsight integration, guarda y copia la URL del repositorio que aparece debajo, http://<tu-servidor>:<puerto>/plugins/pixinsight/ (con la barra final).",
             "En PixInsight, Edit → Global Preferences → Security: marca Allow unsigned update repositories y Allow execution of unsigned scripts; con una URL http://, marca también Allow insecure update repositories (solo en tu red local).",
@@ -368,7 +368,7 @@ PI = {
         ],
     },
     "it": {
-        "in3_short": "astroagent parla con Nebulis solo tramite il Nebulis Connector, lo script PixInsight fornito da Nebulis: l'agente chiama la sua API di script dentro PixInsight. L'indirizzo del tuo server e la tua chiave API restano nei Settings del connettore.",
+        "in3_short": "Senza Nebulis, salta questo passo: l'agente lavora allora sulle tue cartelle di light e di calibrazione, a partire dalle intestazioni FITS. Con Nebulis, astroagent ci parla solo tramite il Nebulis Connector, lo script PixInsight fornito da Nebulis: l'agente chiama la sua API di script dentro PixInsight. L'indirizzo del tuo server e la tua chiave API restano nei Settings del connettore.",
         "in3_steps": [
             "In Nebulis, Settings → Features: attiva PixInsight integration, salva e copia l'URL del repository indicato sotto, http://<tuo-server>:<porta>/plugins/pixinsight/ (con la barra finale).",
             "In PixInsight, Edit → Global Preferences → Security: spunta Allow unsigned update repositories e Allow execution of unsigned scripts; con un URL http://, spunta anche Allow insecure update repositories (solo sulla tua rete locale).",
@@ -384,10 +384,10 @@ for _lang, _texts in PI.items():
 
 # "Built for your data": the project described from the data itself (astro-project skill).
 F7 = {
-    "en": {"f7": "Your project, described", "f7d": "rig.json is read from the FITS headers and your Nebulis telescope and site: optics, camera, filters, every night. You are asked only for what none of them holds."},
-    "fr": {"f7": "Votre projet, décrit", "f7d": "rig.json est lu dans les en-têtes FITS et dans votre télescope et votre site Nebulis : optique, caméra, filtres, chaque nuit. On ne vous demande que ce qu'aucun d'eux ne contient."},
-    "es": {"f7": "Tu proyecto, descrito", "f7d": "rig.json se lee de las cabeceras FITS y de tu telescopio y tu sitio en Nebulis: óptica, cámara, filtros, cada noche. Solo se te pregunta lo que ninguno de ellos contiene."},
-    "it": {"f7": "Il tuo progetto, descritto", "f7d": "rig.json è letto dalle intestazioni FITS e dal tuo telescopio e sito in Nebulis: ottica, camera, filtri, ogni notte. Ti viene chiesto solo ciò che nessuno di essi contiene."},
+    "en": {"f7": "Your project, described", "f7d": "rig.json is read from the FITS headers, and from your Nebulis telescope and site or your last project: optics, camera, filters, every night. You are asked only for what none of them holds."},
+    "fr": {"f7": "Votre projet, décrit", "f7d": "rig.json est lu dans les en-têtes FITS, et dans votre télescope et votre site Nebulis ou votre dernier projet : optique, caméra, filtres, chaque nuit. On ne vous demande que ce qu'aucun d'eux ne contient."},
+    "es": {"f7": "Tu proyecto, descrito", "f7d": "rig.json se lee de las cabeceras FITS, y de tu telescopio y tu sitio en Nebulis o de tu último proyecto: óptica, cámara, filtros, cada noche. Solo se te pregunta lo que ninguno de ellos contiene."},
+    "it": {"f7": "Il tuo progetto, descritto", "f7d": "rig.json è letto dalle intestazioni FITS, e dal tuo telescopio e sito in Nebulis o dal tuo ultimo progetto: ottica, camera, filtri, ogni notte. Ti viene chiesto solo ciò che nessuno di essi contiene."},
 }
 for _lang, _texts in F7.items():
     LANGS[_lang].update(_texts)
@@ -577,8 +577,8 @@ INST = {
 
 1. PixInsight connector: `{_CMD["npm"]}`, then `{_CMD["mcp"]}`, and check it with `{_CMD["doctor"]}`.
 2. Skills: `{_CMD["mkt"]}`, then `{_CMD["plugin"]}`. If you are not Claude Code, clone the repository at the `latest` tag and run its `install.sh` instead.
-3. Nebulis: astroagent talks to Nebulis through the Nebulis Connector inside PixInsight. Walk me through step 3 of the README's install section (turn on the PixInsight integration in Nebulis, add its repository in PixInsight, set the server and an API key in the connector's Settings). Never ask for the key in this chat: I paste it into the connector myself.
-4. Remind me to restart the agent. Then, with the pixinsight MCP server, load `NebulisCore.js` from PixInsight's `src/scripts/Nebulis/` folder and call `NebulisAPI.status()`, as the nebulis skill says; tell me what failed if anything.""",
+3. Nebulis (optional): ask me whether I use Nebulis. If I do, walk me through step 3 of the README's install section (turn on the PixInsight integration in Nebulis, add its repository in PixInsight, set the server and an API key in the connector's Settings); never ask for the key in this chat: I paste it into the connector myself. If I don't, skip it: astroagent then works on my own folders of lights and calibration frames.
+4. Remind me to restart the agent. Then check the pixinsight MCP server with `pixinsight_info`, and if I use Nebulis, load `NebulisCore.js` from PixInsight's `src/scripts/Nebulis/` folder and call `NebulisAPI.status()`, as the nebulis skill says; tell me what failed if anything.""",
         "in_prompt_note": "Your API key never goes through the chat: you paste it into the Nebulis Connector's Settings in PixInsight yourself.",
         "in_manual": "Prefer to install by hand?",
     },
@@ -588,8 +588,8 @@ INST = {
 
 1. Connecteur PixInsight : `{_CMD["npm"]}`, puis `{_CMD["mcp"]}`, et vérifie avec `{_CMD["doctor"]}`.
 2. Skills : `{_CMD["mkt"]}`, puis `{_CMD["plugin"]}`. Si tu n'es pas Claude Code, clone le dépôt au tag `latest` et lance plutôt son `install.sh`.
-3. Nebulis : astroagent parle à Nebulis par le Nebulis Connector, dans PixInsight. Guide-moi dans l'étape 3 de la section d'installation du README (activer l'intégration PixInsight dans Nebulis, ajouter son dépôt dans PixInsight, régler le serveur et une clé d'API dans les Settings du connecteur). Ne me demande jamais la clé dans cette conversation : je la colle moi-même dans le connecteur.
-4. Rappelle-moi de redémarrer l'agent. Ensuite, avec le serveur MCP pixinsight, charge `NebulisCore.js` depuis le dossier `src/scripts/Nebulis/` de PixInsight et appelle `NebulisAPI.status()`, comme l'indique le skill nebulis ; dis-moi ce qui a échoué s'il y a lieu.""",
+3. Nebulis (optionnel) : demande-moi si j'utilise Nebulis. Si oui, guide-moi dans l'étape 3 de la section d'installation du README (activer l'intégration PixInsight dans Nebulis, ajouter son dépôt dans PixInsight, régler le serveur et une clé d'API dans les Settings du connecteur) ; ne me demande jamais la clé dans cette conversation : je la colle moi-même dans le connecteur. Si non, saute cette étape : astroagent travaille alors sur mes propres dossiers de lights et de calibration.
+4. Rappelle-moi de redémarrer l'agent. Ensuite vérifie le serveur MCP pixinsight avec `pixinsight_info` et, si j'utilise Nebulis, charge `NebulisCore.js` depuis le dossier `src/scripts/Nebulis/` de PixInsight et appelle `NebulisAPI.status()`, comme l'indique le skill nebulis ; dis-moi ce qui a échoué s'il y a lieu.""",
         "in_prompt_note": "Votre clé API ne passe jamais par la conversation : vous la collez vous-même dans les Settings du Nebulis Connector, dans PixInsight.",
         "in_manual": "Vous préférez installer à la main ?",
     },
@@ -599,8 +599,8 @@ INST = {
 
 1. Conector de PixInsight: `{_CMD["npm"]}`, luego `{_CMD["mcp"]}`, y compruébalo con `{_CMD["doctor"]}`.
 2. Skills: `{_CMD["mkt"]}`, luego `{_CMD["plugin"]}`. Si no eres Claude Code, clona el repositorio en la etiqueta `latest` y ejecuta su `install.sh` en su lugar.
-3. Nebulis: astroagent habla con Nebulis a través del Nebulis Connector, dentro de PixInsight. Guíame por el paso 3 de la sección de instalación del README (activar la integración con PixInsight en Nebulis, añadir su repositorio en PixInsight, configurar el servidor y una clave de API en los Settings del conector). Nunca me pidas la clave en este chat: la pego yo mismo en el conector.
-4. Recuérdame reiniciar el agente. Después, con el servidor MCP pixinsight, carga `NebulisCore.js` desde la carpeta `src/scripts/Nebulis/` de PixInsight y llama a `NebulisAPI.status()`, como indica el skill nebulis; dime qué ha fallado si algo falló.""",
+3. Nebulis (opcional): pregúntame si uso Nebulis. Si es así, guíame por el paso 3 de la sección de instalación del README (activar la integración con PixInsight en Nebulis, añadir su repositorio en PixInsight, configurar el servidor y una clave de API en los Settings del conector); nunca me pidas la clave en este chat: la pego yo mismo en el conector. Si no, sáltalo: astroagent trabaja entonces con mis propias carpetas de lights y de calibración.
+4. Recuérdame reiniciar el agente. Después comprueba el servidor MCP pixinsight con `pixinsight_info` y, si uso Nebulis, carga `NebulisCore.js` desde la carpeta `src/scripts/Nebulis/` de PixInsight y llama a `NebulisAPI.status()`, como indica el skill nebulis; dime qué ha fallado si algo falló.""",
         "in_prompt_note": "Tu clave API nunca pasa por el chat: la pegas tú mismo en los Settings del Nebulis Connector, en PixInsight.",
         "in_manual": "¿Prefieres instalarlo a mano?",
     },
@@ -610,8 +610,8 @@ INST = {
 
 1. Connettore PixInsight: `{_CMD["npm"]}`, poi `{_CMD["mcp"]}`, e verificalo con `{_CMD["doctor"]}`.
 2. Skill: `{_CMD["mkt"]}`, poi `{_CMD["plugin"]}`. Se non sei Claude Code, clona il repository al tag `latest` ed esegui invece il suo `install.sh`.
-3. Nebulis: astroagent parla con Nebulis tramite il Nebulis Connector, dentro PixInsight. Guidami nel passo 3 della sezione di installazione del README (attivare l'integrazione PixInsight in Nebulis, aggiungere il suo repository in PixInsight, impostare il server e una chiave API nei Settings del connettore). Non chiedermi mai la chiave in questa chat: la incollo io stesso nel connettore.
-4. Ricordami di riavviare l'agente. Poi, con il server MCP pixinsight, carica `NebulisCore.js` dalla cartella `src/scripts/Nebulis/` di PixInsight e chiama `NebulisAPI.status()`, come dice la skill nebulis; dimmi cosa è fallito se qualcosa non va.""",
+3. Nebulis (facoltativo): chiedimi se uso Nebulis. Se sì, guidami nel passo 3 della sezione di installazione del README (attivare l'integrazione PixInsight in Nebulis, aggiungere il suo repository in PixInsight, impostare il server e una chiave API nei Settings del connettore); non chiedermi mai la chiave in questa chat: la incollo io stesso nel connettore. Se no, saltalo: astroagent lavora allora sulle mie cartelle di light e di calibrazione.
+4. Ricordami di riavviare l'agente. Poi verifica il server MCP pixinsight con `pixinsight_info` e, se uso Nebulis, carica `NebulisCore.js` dalla cartella `src/scripts/Nebulis/` di PixInsight e chiama `NebulisAPI.status()`, come dice la skill nebulis; dimmi cosa è fallito se qualcosa non va.""",
         "in_prompt_note": "La tua chiave API non passa mai dalla chat: la incolli tu nei Settings del Nebulis Connector, in PixInsight.",
         "in_manual": "Preferisci installare a mano?",
     },

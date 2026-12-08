@@ -16,7 +16,7 @@ metadata:
 
 # Nebulis
 
-Nebulis is the user's self-hosted library of imaging sessions and calibration frames. Talk to it **only through the Nebulis connector**, the PixInsight script Nebulis ships, through its script API `NebulisAPI`. Call it with `run_pjsr` of the `pixinsight` MCP server (tool names are bare here; the host may prefix them, `mcp__pixinsight__run_pjsr`). The server address and the API key live in the connector's Settings in PixInsight: you never see, ask for or handle the key.
+Nebulis is the user's self-hosted library of imaging sessions and calibration frames. It is optional: astroagent uses it only when the connector is installed and set up, and otherwise works on local folders (astro-processing Stage 0, data source `local`). Talk to it **only through the Nebulis connector**, the PixInsight script Nebulis ships, through its script API `NebulisAPI`. Call it with `run_pjsr` of the `pixinsight` MCP server (tool names are bare here; the host may prefix them, `mcp__pixinsight__run_pjsr`). The server address and the API key live in the connector's Settings in PixInsight: you never see, ask for or handle the key.
 
 ## Loading the API
 
@@ -30,9 +30,11 @@ Every call includes two files, in this order: the connector's core, then `script
    ```
    `version` must be **2 or more** (frame analysis and review came with 2). `status.user.role` is `admin` or `viewer`; `status.server.version` is the Nebulis version. `features` says which later additions the installed connector has (`estimate`, `newNights`, `fetchNewNights`, `publishObjectCheck`, `publishHistory`): they came without a version change, so check `features`, never the version, and skip what is missing.
 3. When it fails:
-   - no `NebulisCore.js`: the connector is not installed, or is older than the script API. Tell the user to install or update it from the Nebulis repository in PixInsight (*Resources → Updates → Manage Repositories*, the URL is in Nebulis *Settings → Features → PixInsight integration*), restart PixInsight, and stop.
-   - `UNAUTHORIZED`, `NETWORK_ERROR` or an empty server: the connector is not set up. Tell the user to open *Script → Nebulis → Nebulis Connector → Settings* in PixInsight, use **Find** or type the server address, paste an API key (Nebulis *Settings → API keys → New key*) and test the connection; then stop.
-   - a version under 2: the connector is older than this skill; ask the user to update it.
+   - no `NebulisCore.js`: the connector is not installed, or is older than the script API. To use Nebulis, the user installs or updates it from the Nebulis repository in PixInsight (*Resources → Updates → Manage Repositories*, the URL is in Nebulis *Settings → Features → PixInsight integration*) and restarts PixInsight.
+   - `UNAUTHORIZED`, `NETWORK_ERROR` or an empty server: the connector is not set up. To use Nebulis, the user opens *Script → Nebulis → Nebulis Connector → Settings* in PixInsight, uses **Find** or types the server address, pastes an API key (Nebulis *Settings → API keys → New key*) and tests the connection.
+   - a version under 2: the connector is older than this skill; the user updates it.
+
+   In each case say it in one line. A request that only Nebulis can answer ("which subs were bad last night") stops there; a processing session goes on with local folders (astro-processing Stage 0).
 
 `run_pjsr` returns the value of the last expression: end the code with `JSON.stringify(...)`, and keep the returned JSON small (sum it up in the code, save the full result to a file with `nebulisWriteJSON(path, value)`). An error the code does not catch comes back as its message only: wrap calls in `try { … } catch (e) { JSON.stringify(nebulisError(e)) }` to get `{ code, status, message }`.
 

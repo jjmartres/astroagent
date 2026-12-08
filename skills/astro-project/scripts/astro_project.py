@@ -5,7 +5,8 @@ Every file goes into the processing workspace laid out by the astro-processing s
 
   <workspace>/data/<OBJECT>/      the lights and calibration the Nebulis connector downloaded (read-only;
                                   manifest.json, lights/<night>/<filter>/, calibrations/, RIG_<rig>/ with
-                                  several rigs), or a Nebulis WBPP export (manifest.json, Lights/, Darks/...)
+                                  several rigs), or a Nebulis WBPP export (manifest.json, Lights/, Darks/...),
+                                  or the same layout made of links to the user's own folders, without Nebulis (local)
   <workspace>/output/rig.json     target, site, optics, camera, filters, sequences      (scan)
   <workspace>/output/research.json  object research written by the agent (schema: reference/research.md)
   <workspace>/output/report.json  the session report written by the agent (schema: reference/report.md)
@@ -23,9 +24,17 @@ report.json and the processing day. Every run names its PixInsight project, fina
 from it (see the names command), so the archives pushed to Nebulis all share one layout.
 
 Commands:
-  scan WS [--export DIR] [--lights DIR ...] [--object F] [--telescope F] [--site F] [--set KEY=VALUE ...]
+  local WS --lights DIR ... [--calibration DIR ...] [--object NAME] [--camera NAME] [--longitude DEG]
+        [--reject FILE] [--precalibrated] [--no-links]
+        without Nebulis: read the FITS headers of the user's folders, group the lights per night x filter x
+        exposure (nights turn at local noon), match darks, flats, flat-darks and bias with the setup's rules, and
+        write data/<OBJECT>/manifest.json (Nebulis' stacking-plan format, "source": "local", with the issues) and
+        lights/<night>/<filter>/ + calibrations/<type>/<set>/ as links to the files. --reject leaves the lights of
+        a sub review out. Exit 2 when the plan has errors. Never writes next to the user's files.
+  scan WS [--export DIR] [--lights DIR ...] [--object F] [--telescope F] [--site F] [--from RIG_JSON] [--set KEY=VALUE ...]
         build or update output/rig.json from the download's manifest.json, the FITS headers and the
-        Nebulis JSON files (NebulisAPI.object, telescopes, site, saved by nebulis-io.js); --set fills or corrects a field
+        Nebulis JSON files (NebulisAPI.object, telescopes, site, saved by nebulis-io.js), when there are some;
+        --from fills what is still empty from a previous project's rig.json; --set fills or corrects a field
         (dotted path, e.g. capture_location.elevation_m=750, filters.D1="Askar D1, Ha + OIII, 6 nm").
         Prints what is still missing. Exit 0 when rig.json is valid, 2 when fields are missing.
   validate FILE                   check a rig.json against reference/rig.schema.json
@@ -473,6 +482,22 @@ def cmd_scan(args) -> int:
     rig["nights"] = scanned["nights"]
     prov["sequences"] = prov["nights"] = "manifest"
 
+    # a previous project's rig.json fills what is still empty: the rig and the site rarely change between projects
+    prev = load_json_arg(args.from_rig)
+    if prev:
+        def fill(prefix: str, value):
+            if isinstance(value, dict):
+                for k, v in value.items():
+                    fill(f"{prefix}.{k}", v)
+            elif get_path(rig, prefix) in (None, "", []) and value not in (None, "", []):
+                set_path(rig, prefix, value)
+                prov[prefix] = "previous"
+        for section in ("capture_location", "telescope", "camera", "mount", "filters"):
+            if section in prev:
+                fill(section, prev[section])
+        for key in ("tec_setpoint_c", "binning"):
+            fill(key, prev.get(key))
+
     for item in args.set or []:
         if "=" not in item:
             die(f"--set expects KEY=VALUE, got {item!r}")
@@ -518,6 +543,459 @@ def cmd_scan(args) -> int:
         return 2
     print("rig.json OK")
     return 0
+
+
+# ─── local: the data without Nebulis ────────────────────────────────────────
+#
+# Reads the FITS headers of the user's own folders, groups the lights per night x filter x exposure, matches the
+# calibration with the setup's rules (astro-processing reference/calibration-rules.md) and lays the data out as the
+# Nebulis connector does: data/<OBJECT>/manifest.json, lights/<night>/<filter>/ and calibrations/<type>/<set>/, made
+# of symbolic links to the files where they are. Every later step (scan, subframe selection, WBPP, bundle) then reads
+# one layout, whatever the source. Nothing is written next to the user's files.
+
+CAL_DIRS = {"dark": "darks", "flat": "flats", "flatDark": "flat-darks", "bias": "bias"}
+FILTER_ALIASES = {"halpha": "ha", "h": "ha", "hydrogenalpha": "ha", "o3": "oiii", "oxygen": "oiii", "s2": "sii",
+                  "sulfur": "sii", "sulphur": "sii", "l": "lum", "luminance": "lum", "clear": "lum", "r": "red", "g": "green",
+                  "b": "blue", "": "none", "noFilter": "none", "nofilter": "none", "na": "none"}
+EXPIRY_DAYS = 180
+DARK_TEMP_TOLERANCE = 2.0
+
+
+def filter_key(name) -> str:
+    k = folder_key(name or "")
+    return FILTER_ALIASES.get(k, k)
+
+
+def frame_type(h: dict, path: Path) -> str | None:
+    """light, dark, flat, flatDark or bias, from IMAGETYP, else from the folder and file names."""
+    for text in (str(h.get("IMAGETYP") or h.get("FRAME") or ""), " ".join(p for p in path.parts[-3:])):
+        t = re.sub(r"[^a-z]", "", text.lower())
+        if not t:
+            continue
+        if "flat" in t and "dark" in t:
+            return "flatDark"
+        for word, kind in (("light", "light"), ("flat", "flat"), ("dark", "dark"), ("bias", "bias"), ("offset", "bias"),
+                           ("zero", "bias")):
+            if word in t:
+                return kind
+    return None
+
+
+def obs_time(h: dict):
+    raw = str(h.get("DATE-OBS") or h.get("DATE") or "").strip()
+    if not raw:
+        return None
+    raw = raw.replace("Z", "")
+    if "." in raw:
+        head, frac = raw.split(".", 1)
+        raw = head + "." + (re.sub(r"\D", "", frac) + "000000")[:6]
+    for fmt in ("%Y-%m-%dT%H:%M:%S.%f", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
+        try:
+            return dt.datetime.strptime(raw, fmt)
+        except ValueError:
+            continue
+    return None
+
+
+def night_of(t, longitude) -> str | None:
+    """The night a frame belongs to: the local solar date at the start of the evening (the day before for frames
+    taken after midnight), with the night turning at local noon."""
+    if t is None:
+        return None
+    local = t + dt.timedelta(hours=(longitude or 0.0) / 15.0)
+    return (local - dt.timedelta(hours=12)).date().isoformat()
+
+
+def describe_frame(path: Path, longitude):
+    try:
+        h = read_fits_header(path)
+    except OSError:
+        return None
+    t = obs_time(h)
+    lon = longitude if longitude is not None else fnum(h.get("SITELONG"))
+    angle = fnum(h.get("ROTATANG")) if h.get("ROTATANG") is not None else fnum(h.get("ROTATOR"))
+    temp = fnum(h.get("CCD-TEMP")) if h.get("CCD-TEMP") is not None else fnum(h.get("SET-TEMP"))
+    exposure = fnum(h.get("EXPTIME")) if h.get("EXPTIME") is not None else fnum(h.get("EXPOSURE"))
+    proc = str(h.get("PROC") or "").strip().lower() in ("true", "t", "1") or h.get("PROC") is True
+    return {
+        "path": str(path), "type": frame_type(h, path), "object": h.get("OBJECT"),
+        "camera": (str(h.get("INSTRUME")).strip() or None) if h.get("INSTRUME") else None,
+        "filter": (str(h.get("FILTER")).strip() or None) if h.get("FILTER") not in (None, "") else None,
+        "exposure": exposure, "gain": as_int(fnum(h.get("GAIN"))), "binning": as_int(fnum(h.get("XBINNING"))) or 1,
+        "temp": temp, "angle": angle, "time": t, "night": night_of(t, lon), "longitude": lon,
+        "focal": fnum(h.get("FOCALLEN")), "bytes": path.stat().st_size,
+        "calibrated": proc or bool(re.search(r"_cal(ibrated)?\.", path.name.lower())),
+    }
+
+
+def fmt_num(v) -> str:
+    if v is None:
+        return "?"
+    return f"{v:g}"
+
+
+def calibration_sets(frames: list) -> dict:
+    """Calibration frames grouped into sets: darks by camera, exposure, gain, binning and temperature; flats by
+    camera, filter, gain, binning, angle and night; flat-darks by camera, exposure, gain and binning; bias by camera,
+    gain and binning."""
+    sets: dict = {}
+    for f in frames:
+        kind = f["type"]
+        temp = round(f["temp"]) if f["temp"] is not None else None
+        angle = round(f["angle"]) if f["angle"] is not None else None
+        exp = round(f["exposure"], 2) if f["exposure"] is not None else None
+        if kind == "dark":
+            key = (kind, f["camera"], exp, f["gain"], f["binning"], temp)
+            name = f"Dark_{fmt_num(exp)}s_G{fmt_num(f['gain'])}_B{f['binning']}_{fmt_num(temp)}C"
+        elif kind == "flat":
+            key = (kind, f["camera"], filter_key(f["filter"]), f["gain"], f["binning"], angle, f["night"])
+            name = f"Flat_{f['filter'] or 'none'}_G{fmt_num(f['gain'])}_B{f['binning']}_{f['night']}" + (f"_{angle}deg" if angle is not None else "")
+        elif kind == "flatDark":
+            key = (kind, f["camera"], exp, f["gain"], f["binning"])
+            name = f"FlatDark_{fmt_num(exp)}s_G{fmt_num(f['gain'])}_B{f['binning']}"
+        elif kind == "bias":
+            key = (kind, f["camera"], f["gain"], f["binning"])
+            name = f"Bias_G{fmt_num(f['gain'])}_B{f['binning']}"
+        else:
+            continue
+        s = sets.setdefault(key, {"type": kind, "name": re.sub(r"[^\w.+-]", "_", name), "camera": f["camera"], "files": [],
+                                  "temps": [], "exposures": [], "times": [], "filter": f["filter"] if kind == "flat" else None,
+                                  "gain": f["gain"], "binning": f["binning"], "angle": angle if kind == "flat" else None,
+                                  "night": f["night"] if kind == "flat" else None, "bytes": 0})
+        s["files"].append(f["path"]); s["bytes"] += f["bytes"]
+        s["temps"].append(f["temp"]); s["exposures"].append(f["exposure"]); s["times"].append(f["time"])
+    names = Counter(s["name"] for s in sets.values())
+    seen = Counter()
+    out = {}
+    for key, s in sets.items():
+        if names[s["name"]] > 1:  # two cameras with the same settings
+            seen[s["name"]] += 1
+            s["name"] = f"{s['name']}_{seen[s['name']]}"
+        temps = sorted(t for t in s["temps"] if t is not None)
+        exps = sorted(e for e in s["exposures"] if e is not None)
+        times = [t for t in s["times"] if t is not None]
+        s["sensorTempC"] = round(temps[len(temps) // 2], 1) if temps else None
+        s["exposureSec"] = exps[len(exps) // 2] if exps else None
+        s["capturedAt"] = max(times).isoformat() if times else None
+        for k in ("temps", "exposures", "times"):
+            del s[k]
+        out[key] = s
+    return out
+
+
+def same(a, b) -> bool:
+    """Equal when both are known; an unknown value does not rule a set out."""
+    return a is None or b is None or a == b
+
+
+def close_exposure(a, b, rel: float = 0.01, floor: float = 0.5) -> bool:
+    return a is not None and b is not None and abs(a - b) <= max(floor, rel * max(a, b))
+
+
+def days_between(night: str, set_: dict) -> int | None:
+    ref = set_.get("night") or (set_.get("capturedAt") or "")[:10]
+    if not ref or not night:
+        return None
+    try:
+        return abs((dt.date.fromisoformat(night) - dt.date.fromisoformat(ref)).days)
+    except ValueError:
+        return None
+
+
+def nearest(group: dict, sets: list, kind: str) -> dict | None:
+    """The closest set of `kind` and every setting that keeps it out, as Nebulis' plan says it."""
+    best = None
+    for s in sets:
+        if s["type"] != kind:
+            continue
+        why = []
+        if not same(s["camera"], group["camera"]):
+            why.append(f"camera {s['camera']} instead of {group['camera']}")
+        if kind == "flat" and filter_key(s["filter"]) != filter_key(group["filter"]):
+            why.append(f"filter {s['filter']} instead of {group['filter']}")
+        if not same(s["gain"], group["gain"]):
+            why.append(f"gain {s['gain']} instead of {group['gain']}")
+        if s["binning"] != group["binning"]:
+            why.append(f"bin {s['binning']} instead of {group['binning']}")
+        if kind == "dark":
+            if not close_exposure(s["exposureSec"], group["exposureSec"]):
+                why.append(f"exposure {fmt_num(s['exposureSec'])} s instead of {fmt_num(group['exposureSec'])} s")
+            if s["sensorTempC"] is not None and group["sensorTempC"] is not None and abs(s["sensorTempC"] - group["sensorTempC"]) > DARK_TEMP_TOLERANCE:
+                why.append(f"{s['sensorTempC']:g} °C instead of {group['sensorTempC']:g} °C")
+        if best is None or len(why) < len(best["why"]):
+            best = {"name": s["name"], "why": why}
+    return best
+
+
+def cal_entry(s: dict, source: str = "matched", **extra) -> dict:
+    e = {"type": s["type"], "name": s["name"], "folderName": CAL_DIRS[s["type"]], "key": s["name"], "source": source,
+         "fileCount": len(s["files"]), "bytes": s["bytes"], "exposureSec": s["exposureSec"], "gain": s["gain"],
+         "binning": s["binning"], "sensorTempC": s["sensorTempC"], "filter": s["filter"], "capturedAt": s["capturedAt"],
+         "cameraAngleDeg": s["angle"], "isExpired": False}
+    e.update(extra)
+    return e
+
+
+def expired(night: str, s: dict) -> int | None:
+    if not s.get("capturedAt") or not night:
+        return None
+    try:
+        age = (dt.date.fromisoformat(night) - dt.date.fromisoformat(s["capturedAt"][:10])).days
+    except ValueError:
+        return None
+    return age if age > EXPIRY_DAYS else None
+
+
+def match_group(g: dict, sets: list) -> None:
+    """Fills g's dark, flat, flatDark, bias and issues with the setup's rules R1-R8."""
+    issue = lambda code, severity, **d: g["issues"].append({"code": code, "severity": severity, **d})
+    if g["exposureSec"] is None:
+        issue("unknown_settings", "warning", detail="EXPTIME missing in the lights' headers")
+    # dark: same camera, gain, binning and exposure; temperature within 2 °C (R4). The FILTER header of darks is
+    # never read (R7).
+    darks = [s for s in sets if s["type"] == "dark" and same(s["camera"], g["camera"]) and same(s["gain"], g["gain"])
+             and s["binning"] == g["binning"] and close_exposure(s["exposureSec"], g["exposureSec"])]
+    def dtemp(s):
+        return abs(s["sensorTempC"] - g["sensorTempC"]) if s["sensorTempC"] is not None and g["sensorTempC"] is not None else 0.0
+    darks.sort(key=lambda s: (dtemp(s), -(dt.datetime.fromisoformat(s["capturedAt"]).timestamp() if s["capturedAt"] else 0)))
+    if darks and dtemp(darks[0]) <= DARK_TEMP_TOLERANCE:
+        d = darks[0]
+        g["dark"] = cal_entry(d, deltaTempC=round(dtemp(d), 1))
+        age = expired(g["night"], d)
+        if age:
+            g["dark"]["isExpired"] = True
+            issue("dark_expired", "warning", set=d["name"], days=age)
+    elif darks:
+        issue("dark_temp_far", "error", set=darks[0]["name"], deltaTempC=round(dtemp(darks[0]), 1))
+    else:
+        issue("no_dark", "error", nearest=nearest(g, sets, "dark"))
+    # flat: same filter (R2), camera, binning; the same night first, else the closest (R1); the same camera angle
+    # (R3) when the headers carry one.
+    flats = [s for s in sets if s["type"] == "flat" and filter_key(s["filter"]) == filter_key(g["filter"])
+             and same(s["camera"], g["camera"]) and s["binning"] == g["binning"]]
+    if flats:
+        angle_ok = lambda s: s["angle"] is None or g["cameraAngleDeg"] is None or abs(((s["angle"] - g["cameraAngleDeg"]) + 180) % 360 - 180) <= 1
+        flats.sort(key=lambda s: (not angle_ok(s), days_between(g["night"], s) if days_between(g["night"], s) is not None else 9999))
+        f = flats[0]
+        g["flat"] = cal_entry(f)
+        days = days_between(g["night"], f)
+        if not angle_ok(f):
+            issue("flat_other_angle", "warning", set=f["name"], flatAngleDeg=f["angle"], lightAngleDeg=g["cameraAngleDeg"])
+        if days:
+            issue("flat_other_night", "warning", bundle=f["name"], days=days)
+        # flats are calibrated with a flat-dark of their exposure, else with the bias (R6)
+        fds = [s for s in sets if s["type"] == "flatDark" and same(s["camera"], f["camera"]) and same(s["gain"], f["gain"])
+               and s["binning"] == f["binning"] and close_exposure(s["exposureSec"], f["exposureSec"], rel=0.1, floor=0.05)]
+        if fds:
+            g["flatDark"] = cal_entry(fds[0])
+    else:
+        issue("no_flat", "error", nearest=nearest(g, sets, "flat"))
+    biases = [s for s in sets if s["type"] == "bias" and same(s["camera"], g["camera"]) and same(s["gain"], (g["flat"] or g).get("gain"))
+              and s["binning"] == g["binning"]]
+    if biases and not g["flatDark"]:
+        b = max(biases, key=lambda s: s["capturedAt"] or "")
+        g["bias"] = cal_entry(b)
+        age = expired(g["night"], b)
+        if age:
+            g["bias"]["isExpired"] = True
+            issue("bias_expired", "warning", set=b["name"], days=age)
+    if g["flat"] and not g["flatDark"] and not g["bias"]:
+        issue("no_flat_calibration", "error", set=g["flat"]["name"])
+
+
+def link_tree(dest: Path, links: list) -> None:
+    """Creates dest/<rel> -> source for each (rel, source). An earlier local layout is removed first, links only."""
+    roots = [dest / sub for sub in ("lights", "calibrations") if (dest / sub).exists()]
+    for root in roots:  # check everything before removing anything
+        for p in root.rglob("*"):
+            if not p.is_symlink() and not p.is_dir():
+                die(f"{p} is a real file, not a link: not a layout this command made; leaving it alone", 2)
+    for root in roots:
+        for p in sorted(root.rglob("*"), key=lambda p: len(p.parts), reverse=True):
+            if p.is_symlink():
+                p.unlink()
+            else:
+                p.rmdir()
+        root.rmdir()
+    for rel, src in links:
+        p = dest / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.symlink(src, p)
+        except OSError as e:
+            die(f"cannot create the link {p} ({e}). On Windows, turn on Developer Mode (or run as administrator), "
+                "or pass --no-links and give WBPP the folders themselves", 2)
+
+
+def read_list(path: str | None) -> set:
+    if not path:
+        return set()
+    p = Path(path).expanduser()
+    text = p.read_text(encoding="utf-8")
+    try:
+        data = json.loads(text)
+        items = data if isinstance(data, list) else data.get("frames") or data.get("rejected") or []
+        items = [i.get("path") or i.get("frame") if isinstance(i, dict) else i for i in items]
+    except ValueError:
+        items = [line.strip() for line in text.splitlines() if line.strip() and not line.startswith("#")]
+    return {str(Path(i).expanduser().resolve()) for i in items if i} | {Path(i).name for i in items if i}
+
+
+def safe_part(text) -> str:
+    return re.sub(r"[^\w.+-]", "_", str(text or "none")).strip("_") or "none"
+
+
+def cmd_local(args) -> int:
+    ws = Workspace(args.workspace)
+    light_dirs = [Path(d).expanduser().resolve() for d in args.lights]
+    cal_dirs = [Path(d).expanduser().resolve() for d in args.calibration or []]
+    for d in light_dirs + cal_dirs:
+        if not d.is_dir():
+            die(f"{d} is not a folder")
+    rig = ws.load("rig.json") or {}
+    longitude = args.longitude if args.longitude is not None else get_path(rig, "capture_location.longitude")
+
+    frames, unknown = [], []
+    for root in dict.fromkeys(light_dirs + cal_dirs):
+        for p in files_under(root):
+            f = describe_frame(p, longitude)
+            if f is None:
+                continue
+            if f["type"] is None:
+                f["type"] = "light" if root in light_dirs and root not in cal_dirs else None
+            (frames if f["type"] else unknown).append(f)
+    lights = [f for f in frames if f["type"] == "light"]
+    if args.object:
+        lights = [f for f in lights if folder_key(f["object"] or "") == folder_key(args.object) or not f["object"]]
+    if args.camera:
+        lights = [f for f in lights if folder_key(f["camera"] or "") == folder_key(args.camera)]
+    if not lights:
+        die("no light found (IMAGETYP Light, or a folder named lights) in " + ", ".join(map(str, light_dirs))
+            + (f" for object {args.object}" if args.object else ""), 2)
+    objects = Counter(f["object"] for f in lights if f["object"])
+    if len(objects) > 1 and not args.object:
+        die("lights of several objects: " + ", ".join(f"{o} ({n})" for o, n in objects.most_common()) + "; pick one with --object", 2)
+    cameras = Counter(f["camera"] for f in lights if f["camera"])
+    if len(cameras) > 1:
+        die("lights from several cameras: " + ", ".join(f"{c} ({n})" for c, n in cameras.most_common())
+            + "; process one rig at a time with --camera", 2)
+    if any(f["night"] is None for f in lights):
+        die("some lights have no DATE-OBS: " + ", ".join(Path(f["path"]).name for f in lights if f["night"] is None)[:300], 2)
+    if longitude is None and all(f["longitude"] is None for f in lights):
+        print("note: no longitude (no SITELONG in the headers, none in rig.json): nights turn at noon UTC; pass --longitude")
+    object_id = args.object or (objects.most_common(1)[0][0] if objects else ws.root.name)
+    rejected = read_list(args.reject)
+    precal = args.precalibrated or all(f["calibrated"] for f in lights)
+
+    groups: dict = {}
+    for f in sorted(lights, key=lambda f: (f["night"], f["filter"] or "", f["exposure"] or 0, f["path"])):
+        angle = round(f["angle"]) if f["angle"] is not None else None
+        key = (f["night"], f["filter"], f["exposure"], f["gain"], f["binning"], angle)
+        g = groups.setdefault(key, {"night": f["night"], "filter": f["filter"] or "none", "exposureSec": f["exposure"],
+                                    "gain": f["gain"], "binning": f["binning"], "cameraAngleDeg": angle, "camera": f["camera"],
+                                    "temps": [], "files": [], "rejected": [], "bytes": 0})
+        g["temps"].append(f["temp"])
+        out = f["path"] in rejected or Path(f["path"]).name in rejected
+        (g["rejected"] if out else g["files"]).append(f["path"])
+        if not out:
+            g["bytes"] += f["bytes"]
+    sets = list(calibration_sets([f for f in frames if f["type"] != "light"]).values())
+    plan_groups, used = [], {}
+    for i, g in enumerate(groups.values(), 1):
+        temps = sorted(t for t in g.pop("temps") if t is not None)
+        g["sensorTempC"] = round(temps[len(temps) // 2], 1) if temps else None
+        g.update({"id": f"g{i}", "frames": len(g["files"]) + len(g["rejected"]), "kept": len(g["files"]),
+                  "dark": None, "flat": None, "flatDark": None, "bias": None, "issues": []})
+        if not precal:
+            match_group(g, sets)
+        for k in ("dark", "flat", "flatDark", "bias"):
+            if g[k]:
+                used[g[k]["name"]] = g[k]["type"]
+        plan_groups.append(g)
+    by_name = {s["name"]: s for s in sets}
+
+    dest = ws.root / "data" / safe_part(object_id)
+    for d in light_dirs + cal_dirs:
+        if d == dest or dest in d.parents:
+            die(f"{d} is inside {dest}, the layout this command makes: point at the folders where your files are", 1)
+    old = dest / "manifest.json"
+    if old.is_file():
+        try:
+            if json.loads(old.read_text(encoding="utf-8")).get("source") != "local":
+                die(f"{dest} holds a Nebulis download; pass another --object name or remove it yourself", 2)
+        except ValueError:
+            die(f"{old} is not valid JSON", 2)
+    links, frames_out = [], []
+    names_taken: set = set()
+    def place(folder: str, src: str) -> str:
+        name = Path(src).name
+        rel, n = f"{folder}/{name}", 1
+        while rel in names_taken:
+            n += 1
+            rel = f"{folder}/{Path(name).stem}_{n}{Path(name).suffix}"
+        names_taken.add(rel)
+        return rel
+    for g in plan_groups:
+        folder = f"lights/{g['night']}/{safe_part(g['filter'])}"
+        for src in g["files"]:
+            rel = place(folder, src)
+            links.append((rel, src))
+            frames_out.append({"path": src, "localPath": str(dest / rel), "night": g["night"], "filter": g["filter"], "kept": True})
+        for src in g["rejected"]:
+            frames_out.append({"path": src, "localPath": None, "night": g["night"], "filter": g["filter"], "kept": False})
+    cal_out = []
+    for name, kind in sorted(used.items()):
+        s = by_name[name]
+        for src in s["files"]:
+            links.append((place(f"calibrations/{CAL_DIRS[kind]}/{name}", src), src))
+        cal_out.append({k: s[k] for k in ("type", "name", "camera", "filter", "gain", "binning", "exposureSec", "sensorTempC",
+                                           "capturedAt", "bytes", "files")})
+
+    errors = sum(1 for g in plan_groups for i in g["issues"] if i["severity"] == "error")
+    warnings = sum(1 for g in plan_groups for i in g["issues"] if i["severity"] == "warning")
+    groups_json = [{k: v for k, v in g.items() if k not in ("files", "rejected", "camera")} for g in plan_groups]
+    manifest = {
+        "source": "local", "objectId": object_id, "createdAt": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(),
+        "tool": {"name": "astroagent", "version": VERSION},
+        "nights": sorted({g["night"] for g in plan_groups}), "includeNotKept": False, "precalibrated": precal,
+        "groups": groups_json,
+        "totals": {"lights": sum(g["kept"] for g in plan_groups), "excluded": sum(len(g["rejected"]) for g in plan_groups),
+                   "calibrationFrames": sum(len(s["files"]) for s in cal_out),
+                   "bytes": sum(g["bytes"] for g in plan_groups) + sum(s["bytes"] for s in cal_out),
+                   "errors": errors, "warnings": warnings},
+        "local": {"lights": [str(d) for d in light_dirs], "calibrations": [str(d) for d in cal_dirs],
+                  "longitude": longitude, "links": not args.no_links, "camera": next(iter(cameras), None),
+                  "unusedCalibration": sorted(s["name"] for s in sets if s["name"] not in used),
+                  "unknownFrames": [f["path"] for f in unknown][:50]},
+        "frames": frames_out,
+        "calibration": cal_out,
+    }
+    dest.mkdir(parents=True, exist_ok=True)
+    if not args.no_links:
+        link_tree(dest, links)
+    (dest / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    total_h = sum(g["kept"] * (g["exposureSec"] or 0) for g in plan_groups) / 3600
+    print(f"manifest: {dest / 'manifest.json'}")
+    print(f"{object_id} · {len(manifest['nights'])} night(s) · {manifest['totals']['lights']} lights kept"
+          f" ({manifest['totals']['excluded']} left out) · {total_h:.1f} h · errors {errors} · warnings {warnings}"
+          + (" · pre-calibrated" if precal else ""))
+    for g in plan_groups:
+        cal = " ".join(f"{k} {g[k]['name']}" for k in ("dark", "flat", "flatDark", "bias") if g[k])
+        print(f"  {g['night']}  {g['filter']:<6} {fmt_num(g['exposureSec'])} s  G{fmt_num(g['gain'])}  {g['kept']}/{g['frames']}"
+              + (f"  {cal}" if cal else ""))
+        for i in g["issues"]:
+            extra = {k: v for k, v in i.items() if k not in ("code", "severity")}
+            print(f"    {i['severity']}: {i['code']} {json.dumps(extra, ensure_ascii=False) if extra else ''}".rstrip())
+    if manifest["local"]["unusedCalibration"]:
+        print("calibration not used: " + ", ".join(manifest["local"]["unusedCalibration"]))
+    if unknown:
+        print(f"note: {len(unknown)} file(s) of unknown type (no IMAGETYP, no telling folder name), left out")
+    if args.no_links:
+        print("no links made: give WBPP the folders themselves")
+    else:
+        print(f"layout: {dest}/lights, {dest}/calibrations (links to your files; nothing copied)")
+    return 2 if errors else 0
 
 
 # ─── a small JSON Schema validator (the draft-07 subset rig.schema.json uses) ─
@@ -1416,6 +1894,12 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("scan"); s.add_argument("workspace"); s.add_argument("--export"); s.add_argument("--object")
     s.add_argument("--lights", nargs="+", metavar="DIR", help="lights folder(s) laid out <night>/<filter>/, when not found")
     s.add_argument("--telescope"); s.add_argument("--site"); s.add_argument("--set", nargs="+", metavar="KEY=VALUE")
+    s.add_argument("--from", dest="from_rig", metavar="RIG_JSON", help="a previous project's rig.json: fills the rig and site fields still empty")
+    s = sub.add_parser("local"); s.add_argument("workspace"); s.add_argument("--lights", nargs="+", required=True)
+    s.add_argument("--calibration", nargs="+"); s.add_argument("--object"); s.add_argument("--camera")
+    s.add_argument("--longitude", type=float, help="degrees, east positive: where the nights turn (default SITELONG, rig.json)")
+    s.add_argument("--reject", help="file of lights to leave out (one path or file name per line, or a JSON list)")
+    s.add_argument("--precalibrated", action="store_true"); s.add_argument("--no-links", action="store_true")
     s = sub.add_parser("validate"); s.add_argument("file")
     for name in ("project", "doc", "report", "astrobin", "reddit"):
         sub.add_parser(name).add_argument("workspace")
@@ -1433,7 +1917,7 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     handlers = {"scan": cmd_scan, "validate": cmd_validate, "project": cmd_project, "doc": cmd_doc, "report": cmd_report,
                 "astrobin": cmd_astrobin, "reddit": cmd_reddit, "icons": cmd_icons, "xpsm": cmd_xpsm,
-                "names": cmd_names, "bundle": cmd_bundle}
+                "names": cmd_names, "bundle": cmd_bundle, "local": cmd_local}
     return handlers[args.cmd](args)
 
 

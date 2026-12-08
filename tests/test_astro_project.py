@@ -354,5 +354,143 @@ class AstroProjectTest(unittest.TestCase):
         self.assertNotIn("upload:", r.stdout)
 
 
+def raw_frame(folder: Path, name: str, cards: dict) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    p = folder / name
+    p.write_bytes(fits_bytes(cards))
+    return p
+
+
+def write_raw(raw: Path, d2_flats: bool = False, dark_temp: float = -8.1) -> None:
+    """Files as an ASIAIR or NINA leaves them, outside any Nebulis layout: lights of two nights (one shot after
+    midnight UTC), darks with the opaque filter in FILTER (R7), D1 flats two days after the first night, bias."""
+    for night, filt in (("2026-09-05", "D1"), ("2026-09-06", "D2")):
+        for i in range(2):
+            raw_frame(raw / "Light" / "Sh2-105", f"Light_Sh2-105_180.0s_{filt}_{night}_{i:04d}.fit",
+                      header(night, filt, i) | {"IMAGETYP": "Light Frame"})
+    late = header("2026-09-06", "D1", 0) | {"IMAGETYP": "Light Frame", "DATE-OBS": "2026-09-06T01:30:00"}  # night of 09-05
+    raw_frame(raw / "Light" / "Sh2-105", "Light_Sh2-105_180.0s_D1_late.fit", late)
+    for i in range(3):
+        raw_frame(raw / "Dark", f"Dark_180.0s_{i}.fit", {"IMAGETYP": "Dark Frame", "INSTRUME": "ZWO ASI585MC Air", "EXPTIME": 180.0,
+                                                          "GAIN": 200, "XBINNING": 1, "CCD-TEMP": dark_temp, "FILTER": "Dark",
+                                                          "DATE-OBS": "2026-08-01T10:00:00"})
+        raw_frame(raw / "Flat", f"Flat_D1_{i}.fit", {"IMAGETYP": "Flat Frame", "INSTRUME": "ZWO ASI585MC Air", "EXPTIME": 0.5,
+                                                    "GAIN": 200, "XBINNING": 1, "CCD-TEMP": -8.0, "FILTER": "D1",
+                                                    "SITELONG": "+06 18 00", "DATE-OBS": "2026-09-07T20:00:00"})
+        raw_frame(raw / "Bias", f"Bias_{i}.fit", {"IMAGETYP": "Bias Frame", "INSTRUME": "ZWO ASI585MC Air", "EXPTIME": 0.0001,
+                                                  "GAIN": 200, "XBINNING": 1, "CCD-TEMP": -8.0, "DATE-OBS": "2026-08-01T10:05:00"})
+        if d2_flats:
+            raw_frame(raw / "Flat", f"Flat_D2_{i}.fit", {"IMAGETYP": "Flat Frame", "INSTRUME": "ZWO ASI585MC Air", "EXPTIME": 0.4,
+                                                        "GAIN": 200, "XBINNING": 1, "CCD-TEMP": -8.0, "FILTER": "D2",
+                                                        "SITELONG": "+06 18 00", "DATE-OBS": "2026-09-06T20:00:00"})
+
+
+class LocalTest(unittest.TestCase):
+    """astro_project.py local: the data without Nebulis."""
+
+    def setUp(self):
+        base = Path(tempfile.mkdtemp())
+        self.raw = base / "ASIAIR"
+        self.ws = base / "Sh2-105"
+        (self.ws / "output").mkdir(parents=True)
+
+    def run_cli(self, *args):
+        return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True, timeout=60)
+
+    def local(self, *extra):
+        return self.run_cli("local", self.ws, "--lights", self.raw / "Light", "--calibration", self.raw / "Dark", self.raw / "Flat",
+                            self.raw / "Bias", *extra)
+
+    def test_missing_flat_is_an_error(self):
+        write_raw(self.raw)
+        r = self.local()
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        m = json.loads((self.ws / "data" / "Sh2-105" / "manifest.json").read_text())
+        d2 = next(g for g in m["groups"] if g["filter"] == "D2")
+        no_flat = next(i for i in d2["issues"] if i["code"] == "no_flat")
+        self.assertEqual(no_flat["severity"], "error")
+        self.assertIn("filter D1 instead of D2", no_flat["nearest"]["why"])
+        self.assertEqual(m["totals"]["errors"], 1)
+
+    def test_layout_scan_and_reject(self):
+        write_raw(self.raw, d2_flats=True)
+        before = sorted(p.relative_to(self.raw) for p in self.raw.rglob("*"))
+        r = self.local()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        data = self.ws / "data" / "Sh2-105"
+        m = json.loads((data / "manifest.json").read_text())
+        self.assertEqual(m["source"], "local")
+        self.assertEqual(m["nights"], ["2026-09-05", "2026-09-06"])
+        g1 = next(g for g in m["groups"] if g["filter"] == "D1")
+        self.assertEqual((g1["night"], g1["kept"]), ("2026-09-05", 3))  # the frame shot after midnight UTC belongs to 09-05
+        self.assertEqual(g1["dark"]["name"], "Dark_180s_G200_B1_-8C")
+        self.assertEqual(g1["dark"]["deltaTempC"], 0.0)
+        self.assertIsNone(g1["flatDark"])
+        self.assertTrue(g1["bias"])  # flats calibrated with the bias (R6)
+        self.assertEqual([(i["code"], i["days"]) for i in g1["issues"]], [("flat_other_night", 2)])
+        # the connector's layout, made of links; the user's folders untouched
+        lights = sorted(p.relative_to(data / "lights") for p in (data / "lights").rglob("*.fit"))
+        self.assertEqual(len(lights), 5)
+        self.assertTrue(all((data / "lights" / p).is_symlink() for p in lights))
+        self.assertTrue((data / "calibrations" / "darks" / "Dark_180s_G200_B1_-8C").is_dir())
+        self.assertEqual(sorted(p.relative_to(self.raw) for p in self.raw.rglob("*")), before)
+        # scan reads it as a download
+        r = self.run_cli("scan", self.ws)
+        self.assertIn(r.returncode, (0, 2), r.stdout + r.stderr)
+        self.assertNotIn("warning:", r.stdout)
+        rig = json.loads((self.ws / "output" / "rig.json").read_text())
+        self.assertEqual({s["filter"]: s["subs"] for s in rig["sequences"]["lights"]}, {"D1": 3, "D2": 2})
+        self.assertEqual(rig["sequences"]["darks"][0]["subs"], 3)
+        # a previous project's rig fills what the headers do not say, never what they say
+        prev = self.ws.parent / "prev-rig.json"
+        prev.write_text(json.dumps({"telescope": {"model": "Other scope", "aperture_mm": 91},
+                                    "capture_location": {"site": "Backyard", "elevation_m": 750},
+                                    "filters": {"D1": "Askar D1, Ha + OIII"}}))
+        r = self.run_cli("scan", self.ws, "--from", prev)
+        rig = json.loads((self.ws / "output" / "rig.json").read_text())
+        self.assertEqual(rig["telescope"]["aperture_mm"], 91)
+        self.assertEqual(rig["telescope"]["model"], "Askar 91F")  # from the headers
+        self.assertEqual(rig["telescope"]["focal_ratio"], round(609 / 91, 2))
+        self.assertEqual((rig["capture_location"]["site"], rig["filters"]["D1"]), ("Backyard", "Askar D1, Ha + OIII"))
+        self.assertEqual(rig["provenance"]["capture_location.site"], "previous")
+        # a review leaves frames out of the links and the counts, never touches them
+        rej = self.ws / "agentic" / "work" / "rejected.txt"
+        rej.parent.mkdir(parents=True)
+        rej.write_text("Light_Sh2-105_180.0s_D1_late.fit\n")
+        r = self.local("--reject", rej)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        m = json.loads((data / "manifest.json").read_text())
+        self.assertEqual((m["totals"]["lights"], m["totals"]["excluded"]), (4, 1))
+        self.assertEqual(len(list((data / "lights").rglob("*.fit"))), 4)
+        self.assertTrue((self.raw / "Light" / "Sh2-105" / "Light_Sh2-105_180.0s_D1_late.fit").is_file())
+        self.assertFalse(next(f for f in m["frames"] if f["path"].endswith("_late.fit"))["kept"])
+
+    def test_dark_temperature_and_guards(self):
+        write_raw(self.raw, d2_flats=True, dark_temp=-15.0)
+        r = self.local()
+        self.assertEqual(r.returncode, 2)
+        m = json.loads((self.ws / "data" / "Sh2-105" / "manifest.json").read_text())
+        self.assertTrue(all(any(i["code"] == "dark_temp_far" for i in g["issues"]) for g in m["groups"]))
+        # never a folder inside the layout it makes
+        r = self.run_cli("local", self.ws, "--lights", self.ws / "data" / "Sh2-105" / "lights")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("inside", r.stderr)
+        # never over a Nebulis download
+        data = self.ws / "data" / "Sh2-105"
+        (data / "manifest.json").write_text(json.dumps({"objectId": "Sh2-105", "groups": []}))
+        r = self.local()
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("Nebulis download", r.stderr)
+        # nor over real files in an earlier layout
+        (data / "manifest.json").write_text(json.dumps({"source": "local", "groups": []}))
+        (data / "lights" / "2026-09-05" / "D1" / "real.fit").write_bytes(b"x")
+        r = self.local()
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("real file", r.stderr)
+        self.assertTrue((data / "lights" / "2026-09-05" / "D1" / "real.fit").is_file())
+        self.assertTrue(all(q.is_symlink() for q in (data / "calibrations").rglob("*.fit")))
+        self.assertEqual(len(list((data / "calibrations").rglob("*.fit"))), 9)
+
+
 if __name__ == "__main__":
     unittest.main()

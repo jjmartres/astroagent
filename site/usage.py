@@ -101,7 +101,7 @@ USAGE = {
         "tips": [
             ("Pick up later", "Say “continue Sh2-105”: the agent reads its session file and resumes at the first stage not done."),
             ("Let a stage run alone", "Say “run stacking without asking”: that stage no longer waits, for this session only."),
-            ("Nebulis on its own", "“Which subs were bad last night on NGC 6888?”, “how many more hours on SII?” or “download Sh2-112 for stacking” use only the nebulis skill."),
+            ("With or without Nebulis", "Without it, point at your folders: “process the lights in ~/Astro/NGC7000”; nothing is copied. With it, “which subs were bad last night on NGC 6888?” uses only the nebulis skill."),
             ("Change a value", "Answer a proposal with another value (“denoise 0.4”); the agent keeps it for the rest of the session and logs it."),
         ],
     },
@@ -130,7 +130,7 @@ USAGE = {
         "tips": [
             ("Reprendre plus tard", "Dites « continue Sh2-105 » : l'agent relit son fichier de session et reprend à la première étape non terminée."),
             ("Laisser une étape tourner seule", "Dites « lance l'empilement sans me demander » : cette étape n'attend plus, pour cette session seulement."),
-            ("Nebulis tout seul", "« Quels subs étaient mauvais hier soir sur NGC 6888 ? », « combien d'heures encore en SII ? » ou « télécharge Sh2-112 pour l'empiler » n'utilisent que le skill nebulis."),
+            ("Avec ou sans Nebulis", "Sans lui, indiquez vos dossiers : « traite les lights de ~/Astro/NGC7000 » ; rien n'est copié. Avec lui, « quels subs étaient mauvais hier soir sur NGC 6888 ? » n'utilise que le skill nebulis."),
             ("Changer une valeur", "Répondez à une proposition avec une autre valeur (« denoise 0,4 ») ; l'agent la garde pour la suite de la session et la consigne."),
         ],
     },
@@ -159,7 +159,7 @@ USAGE = {
         "tips": [
             ("Retomar más tarde", "Di «continúa Sh2-105»: el agente relee su archivo de sesión y sigue en la primera etapa pendiente."),
             ("Dejar que una etapa vaya sola", "Di «apila sin preguntarme»: esa etapa ya no espera, solo en esta sesión."),
-            ("Nebulis por separado", "«¿Qué tomas salieron mal anoche en NGC 6888?», «¿cuántas horas más en SII?» o «descarga Sh2-112 para apilar» solo usan el skill nebulis."),
+            ("Con o sin Nebulis", "Sin él, indica tus carpetas: «procesa las lights de ~/Astro/NGC7000»; no se copia nada. Con él, «¿qué tomas salieron mal anoche en NGC 6888?» solo usa el skill nebulis."),
             ("Cambiar un valor", "Responde a una propuesta con otro valor («denoise 0,4»); el agente lo mantiene el resto de la sesión y lo registra."),
         ],
     },
@@ -188,7 +188,7 @@ USAGE = {
         "tips": [
             ("Riprendere più tardi", "Di' «continua Sh2-105»: l'agente rilegge il suo file di sessione e riparte dalla prima fase non conclusa."),
             ("Lasciare andare da sola una fase", "Di' «integra senza chiedermi»: quella fase non aspetta più, solo per questa sessione."),
-            ("Nebulis da solo", "«Quali sub erano cattivi ieri sera su NGC 6888?», «quante ore ancora in SII?» o «scarica Sh2-112 per integrarlo» usano solo la skill nebulis."),
+            ("Con o senza Nebulis", "Senza, indica le tue cartelle: «elabora le light di ~/Astro/NGC7000»; non si copia nulla. Con Nebulis, «quali sub erano cattivi ieri sera su NGC 6888?» usa solo la skill nebulis."),
             ("Cambiare un valore", "Rispondi a una proposta con un altro valore («denoise 0,4»); l'agente lo tiene per il resto della sessione e lo registra."),
         ],
     },

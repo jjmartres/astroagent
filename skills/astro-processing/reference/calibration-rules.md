@@ -36,9 +36,24 @@ For each group (night · filter · exposure · gain · binning · temperature ·
 | `bias_expired` | warning | Bias older than the validity setting | Accept (R8) or reshoot |
 | `unknown_settings` | warning | The lights' exposure could not be read | Check the FITS headers |
 
+## Local calibration plan
+
+Without Nebulis (data source `local`), `astro_project.py local` builds the plan from the FITS headers of the folders the user points at, with the same rules, and writes it in `data/<OBJECT>/manifest.json` in the same shape: groups, `dark`, `flat`, `flatDark`, `bias`, `issues` with the codes above, and `nearest` for a missing dark or flat.
+
+- Frame type from `IMAGETYP` (`Light`, `Dark`, `Flat`, `Dark Flat`/`FlatDark`, `Bias`/`Offset`), else from the folder or file name. The `FILTER` of a dark is never read (R7).
+- Night: the local date at the start of the evening, turning at local noon, from `DATE-OBS` (UTC) and the site's longitude (`SITELONG`, `rig.json`, or `--longitude`). Without any longitude the nights turn at noon UTC, and the command says so.
+- Sets: darks by camera, exposure, gain, binning and temperature (to 1 °C); flats by camera, filter, gain, binning, camera angle (`ROTATANG` or `ROTATOR`, when the headers carry one) and night; flat-darks by camera, exposure, gain and binning; bias by camera, gain and binning. Filter names are compared loosely (`Ha` and `Halpha`, `L` and `Lum`).
+- Matching:
+  - dark: same camera, gain, binning, exposure within 1 % (at least 0.5 s), the closest temperature, within 2 °C (R4), then the newest;
+  - flat: same filter (R2), camera and binning; the same camera angle first (R3), then the same night, then the closest night (`flat_other_night` with `days`, R1);
+  - flat-dark: the flats' exposure within 10 %; otherwise the bias at the flats' gain (R6);
+  - age: a dark or bias older than 180 days before the night is `dark_expired` / `bias_expired` (R8).
+- All lights `_cal` or `PROC = T` (or `--precalibrated`): no calibration is matched, as with Nebulis' `precalibrated`.
+- Only the matched sets are linked under `calibrations/`; the others are listed as `unusedCalibration` in the manifest.
+
 ## What the agent says
 
-List errors first, each with its fix, and stop: errors are fixed in Nebulis, then the plan is rebuilt. Then list warnings and ask the user to accept each one. Record accepted warnings in the session file and in `PROCESSING.md`.
+List errors first, each with its fix, and stop: errors are fixed in Nebulis (local source: in the folders given to `local`), then the plan is rebuilt. Then list warnings and ask the user to accept each one. Record accepted warnings in the session file and in `PROCESSING.md`.
 
 ## Pre-calibrated lights
 
