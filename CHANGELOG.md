@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 (2026-12-08)
+
+Five changes in one release. Nebulis is reached through its own PixInsight connector, and becomes optional: local folders work without it. Mosaics are processed panel by panel, then joined. A session is fixed in files, and runs step by step or autonomously. Any rig can be described once in an equipment profile. Requires a Nebulis Connector with the script API version 2 when Nebulis is used.
 
 astroagent talks to Nebulis only through the Nebulis Connector, the PixInsight script Nebulis ships, and its script API (`NebulisAPI`, nebulis-app/nebulis#133 and #135). The agent calls it with `run_pjsr` of the pixinsight MCP server. The Python client is gone: the server address and the API key stay in the connector's Settings, and astroagent no longer reads them.
 
