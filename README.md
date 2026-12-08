@@ -9,7 +9,7 @@
 
 # astroagent
 
-Agent skills to process astrophotography campaigns shot with my setup (Askar 91F, ZWO ASI585MC Air, Askar D1/D2 dual-band filters) from the **Nebulis** library, or from plain folders of lights and calibration frames, to a finished image in **PixInsight**, with an AI agent (Claude Code or OpenCode) that proposes every stage and waits for your approval, or, in autonomous mode, runs on its own up to the decisions of taste.
+Agent skills to process astrophotography campaigns, shot with your rig, described once in an equipment profile (built and tested on mine: Askar 91F, ZWO ASI585MC Air, Askar D1/D2 dual-band filters), from the **Nebulis** library, or from plain folders of lights and calibration frames, to a finished image in **PixInsight**, with an AI agent (Claude Code or OpenCode) that proposes every stage and waits for your approval, or, in autonomous mode, runs on its own up to the decisions of taste.
 
 > **AI-assisted, not AI-processed.** The language model never touches your image: it measures, proposes and waits for your go, at every stage or, in autonomous mode, at the checkpoints you choose (palette, stretch, finish, crop, publication). Every operation runs in PixInsight, as a PixInsight process or a plug-in installed in it (BlurXTerminator, NoiseXTerminator, StarXTerminator), and is saved as process icons you can reload and run again yourself.
 
@@ -17,7 +17,7 @@ Nothing here modifies PixInsight or the connector: PixInsight is operated throug
 
 | Skill | What it does |
 |---|---|
-| `skills/astro-processing` | The workflow: sub review, calibration plan, WBPP stacking, D1/D2 channel extraction and HOO/SHO palettes (or the broadband path), starless stretch with three candidates, finishing, export, `PROCESSING.md`, publish back to Nebulis. Rig facts, calibration rules and quality gates are in its `reference/` folder. |
+| `skills/astro-processing` | The workflow: sub review, calibration plan, WBPP stacking, narrowband channels from the filters' lines (dual-band extraction on a colour camera, or mono masters) and HOO/SHO palettes, or the broadband path (colour camera or mono LRGB), starless stretch with three candidates, finishing, export, `PROCESSING.md`, publish back to Nebulis. Rig facts, calibration rules and quality gates are in its `reference/` folder. |
 | `skills/astro-project` | Describes and documents each processed campaign: `rig.json` (target, site, optics, camera, filters, per-night sequences) read from the Nebulis download and the FITS headers, the PixInsight project description, a documentation page, a session report of every stage, process icons with the parameters actually applied, the project archive with a report Nebulis shows on the object page, and AstroBin form fields or an r/astrophotography post on request. Script: `scripts/astro_project.py`. |
 | `skills/nebulis` | How to drive Nebulis through the Nebulis Connector's script API (`NebulisAPI`, called with `run_pjsr` inside PixInsight): objects, nights, signal-to-noise per filter, Frame Analysis and keep/reject review, stacking plan, resumable download of lights and matched calibration, publish of the final image, upload of the project archive. PJSR helpers: `scripts/nebulis-io.js`. Usable on its own. |
 
@@ -167,7 +167,7 @@ The connector also works by hand, in its own window: browse your objects, downlo
 
 ### 4. WBPP, once
 
-Open WeightedBatchPreprocessing in PixInsight and check that colour (CFA) images are debayered for your ASI585MC data; save. The connector runs WBPP headless with the parameters the skill passes, and WBPP's saved settings for the rest.
+Open WeightedBatchPreprocessing in PixInsight and check that colour (CFA) images are debayered when your camera is a colour one (off for a mono camera); save. The connector runs WBPP headless with the parameters the skill passes, and WBPP's saved settings for the rest.
 
 ### 5. Where files go
 
@@ -315,6 +315,7 @@ Good to know:
 - **Let a stage run alone.** Say *"run stacking without asking"*: that stage no longer waits, for this session only.
 - **Document a target.** *"Document Sh2-105"* or *"make the process icons for this session"* uses the `astro-project` skill on an existing workspace.
 - **Without Nebulis.** *"Process the lights in ~/Astro/NGC7000 with the darks and flats in ~/Astro/Calibration"*: the agent reads the headers, groups the nights (turning at local noon), matches the calibration with the same rules, and links the files into `data/` without copying or touching them.
+- **Describe your rig.** *"Set up my rig"* drafts an equipment profile from the FITS headers of a few lights: camera, pixel size, focal lengths, filter names, cooling, software. The agent then asks, in one message, only what the headers cannot say: aperture, rotator, the lines each filter passes, calibration habits. Keep one profile per rig. Each session picks the one that fits its lights, and the processing path follows the profile's sensor and lines: dual-band or quad-band on a colour camera, single-line or LRGB on a mono one.
 - **Mosaics.** Panels shot as an ASIAIR or NINA mosaic, or found from their pointings, are stacked one by one (WBPP's `PANEL` keyword), corrected and plate solved one by one, then joined by astrometry. The levels are matched in the overlaps and the seams are checked, before the usual processing of one image.
 - **Nebulis on its own.** *"Which subs were bad last night on NGC 6888?"*, *"how many more hours on SII?"* or *"download Sh2-112 for stacking"* use only the `nebulis` skill.
 - **Change a value.** Answer a proposal with another value (*"denoise 0.4"*); the agent keeps it for the rest of the session and logs it.

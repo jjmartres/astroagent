@@ -104,6 +104,7 @@ USAGE = {
             ("With or without Nebulis", "Without it, point at your folders: “process the lights in ~/Astro/NGC7000”; nothing is copied. With it, “which subs were bad last night on NGC 6888?” uses only the nebulis skill."),
             ("Change a value", "Answer a proposal with another value (“denoise 0.4”); the agent keeps it for the rest of the session and logs it."),
             ("Process a mosaic", "Say “process the M 31 mosaic”. Panels without a name in their files? “Group the panels by pointing”."),
+            ("Describe your rig", "Say “set up my rig” with a folder of recent lights: the profile is drafted from the headers, and you are asked only what they cannot say. Keep one per rig; each session picks the one that fits."),
         ],
     },
     "fr": {
@@ -134,6 +135,7 @@ USAGE = {
             ("Avec ou sans Nebulis", "Sans lui, indiquez vos dossiers : « traite les lights de ~/Astro/NGC7000 » ; rien n'est copié. Avec lui, « quels subs étaient mauvais hier soir sur NGC 6888 ? » n'utilise que le skill nebulis."),
             ("Changer une valeur", "Répondez à une proposition avec une autre valeur (« denoise 0,4 ») ; l'agent la garde pour la suite de la session et la consigne."),
             ("Traiter une mosaïque", "Dites « traite la mosaïque de M 31 ». Des panneaux sans nom dans leurs fichiers ? « Regroupe les panneaux par pointage »."),
+            ("Décrire votre setup", "Dites « configure mon setup » avec un dossier de lights récentes : le profil est rédigé d'après les en-têtes, et on ne vous demande que ce qu'ils ne disent pas. Un profil par setup ; chaque session prend celui qui correspond."),
         ],
     },
     "es": {
@@ -164,6 +166,7 @@ USAGE = {
             ("Con o sin Nebulis", "Sin él, indica tus carpetas: «procesa las lights de ~/Astro/NGC7000»; no se copia nada. Con él, «¿qué tomas salieron mal anoche en NGC 6888?» solo usa el skill nebulis."),
             ("Cambiar un valor", "Responde a una propuesta con otro valor («denoise 0,4»); el agente lo mantiene el resto de la sesión y lo registra."),
             ("Procesar un mosaico", "Di «procesa el mosaico de M 31». ¿Paneles sin nombre en sus archivos? «Agrupa los paneles por apuntado»."),
+            ("Describir tu equipo", "Di «configura mi equipo» con una carpeta de lights recientes: el perfil se redacta a partir de las cabeceras y solo se te pregunta lo que no dicen. Un perfil por equipo; cada sesión elige el que corresponde."),
         ],
     },
     "it": {
@@ -194,6 +197,7 @@ USAGE = {
             ("Con o senza Nebulis", "Senza, indica le tue cartelle: «elabora le light di ~/Astro/NGC7000»; non si copia nulla. Con Nebulis, «quali sub erano cattivi ieri sera su NGC 6888?» usa solo la skill nebulis."),
             ("Cambiare un valore", "Rispondi a una proposta con un altro valore («denoise 0,4»); l'agente lo tiene per il resto della sessione e lo registra."),
             ("Elaborare un mosaico", "Di «elabora il mosaico di M 31». Pannelli senza nome nei file? «Raggruppa i pannelli per puntamento»."),
+            ("Descrivere la tua attrezzatura", "Di' «configura la mia attrezzatura» con una cartella di light recenti: il profilo viene redatto dalle intestazioni e ti viene chiesto solo ciò che non dicono. Un profilo per attrezzatura; ogni sessione sceglie quello giusto."),
         ],
     },
 }

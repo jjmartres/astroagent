@@ -15,6 +15,11 @@
       "type": ["object", "null"],
       "properties": { "path": { "type": "string" }, "digest": { "type": "string" } }
     },
+    "profile": {
+      "type": ["object", "null"],
+      "description": "the equipment profile of these lights, with a digest of its file",
+      "properties": { "name": { "type": "string" }, "digest": { "type": "string" } }
+    },
     "mosaic": {
       "type": ["object", "null"],
       "properties": { "panels": { "type": "array", "items": { "type": "string" } }, "layout": { "type": ["string", "null"] } }
