@@ -1,10 +1,10 @@
 ---
 name: astro-processing
 description: >-
-  Process an astrophotography campaign shot with the reference setup end to end, from the Nebulis library to a finished
-  image in PixInsight, through the `pixinsight` MCP server (pixinsight-connector): sub review,
+  Process an astrophotography campaign shot with the reference setup end to end, from the Nebulis library (or local
+  folders of lights and calibration frames, without Nebulis) to a finished image in PixInsight, through the `pixinsight` MCP server (pixinsight-connector): sub review,
   calibration plan, WBPP stacking, dual-band (D1/D2) channel extraction with HOO/SHO palettes or the
-  broadband path, starless stretch, finishing, export, processing log, and publish back to Nebulis.
+  broadband path, starless stretch, finishing, export, processing log, and publish back to Nebulis when it is there.
   Every stage measures, proposes, shows a preview and waits for approval. Use for "process
   Sh2-105", "stack and process my last campaign", "HOO from my D1 data", "post-process this
   Nebulis object", or any request to process my astro data in PixInsight.
@@ -43,7 +43,7 @@ Before the first stage, read these files next to this one, once per session:
    **Keep it short**: about 15 lines outside the tables. No recap of earlier stages, no number repeated between a table and the text, no log notes unless they need a decision. Full parameters go in the session file and `PROCESSING.md`; the message names only the ones the user may want to change.
    **Show every image twice: in PixInsight and as a JPEG.** Each image you put before the user (a candidate, a before/after, a 1:1 crop, the final image) stays open as a view in PixInsight, with an STF when it is still linear, so the user can zoom on it there. And its JPEG from `save_preview` is opened on the user's screen right away: `open <path>` on macOS (it opens in Preview), `xdg-open` on Linux, `start ""` on Windows; several JPEGs to compare go in one `open` call. `save_preview` (and its alias `save_and_show_preview`) only writes the file: it opens nothing. In the message, name each JPEG and the PixInsight view it shows, and say they are open. Close a candidate's view only once the user has chosen.
 2. **One PixInsight call at a time**, never several in parallel: the connector runs one script at a time and parallel calls can all fail together. Read every result. `FAILED`, `REFUSED`, `BLOCKED`, `View not found` or `STOPPED BY USER` needs a decision, not a blind retry. After `STOPPED BY USER`, stop; call `resume_bridge` only when the user says so. If every call fails with "Watcher did not start", PixInsight is usually blocked by a modal dialog (for example "Unable to read the directory …"): ask the user to close it, then make one test call. In PJSR, process constants such as `SubframeSelector.prototype.MeasureSubframes` or `Convolution.prototype.Parametric` can be undefined: use the numeric value (`describe_process` lists them), and check a numeric enum against its static name (`ICCProfileTransformation.RelativeColorimetric` is 2, not 1). If the `pixinsight-connector-troubleshooting` skill is installed, use it for tool pitfalls.
-3. **Raw data is read-only.** Never write, move or delete anything under `<workspace>/data/` or a Nebulis library path; only `NebulisAPI.download` (Stage 4) fills `data/<OBJECT>/`. Working files go to `<workspace>/agentic/work/`, deliverables to `<workspace>/output/`. The connector already refuses other paths for its own writes; keep shell writes to the same two folders.
+3. **Raw data is read-only.** Never write, move or delete anything under `<workspace>/data/`, a Nebulis library path or the user's own data folders; only `NebulisAPI.download` (Stage 4) or `astro_project.py local` (local source, links only) fill `data/<OBJECT>/`. Working files go to `<workspace>/agentic/work/`, deliverables to `<workspace>/output/`. The connector already refuses other paths for its own writes; keep shell writes to the same two folders.
 4. **Checkpoint before every destructive step**: `clone_image` to `<view>_cp<stage>`; reject = `restore_from_clone`. Keep at most the last two checkpoints per view, close older ones.
 5. **Never invent a value.** Rig facts come from `<workspace>/output/rig.json` once the `astro-project` skill has built it (it is read from this data's FITS headers and wins), otherwise from `reference/rig.md`; data facts from FITS headers, `scan_workspace` or the download's `manifest.json`; everything else from the user. Ask once, in one message, for what is missing.
 6. **Do not retype measured numbers by hand when a tool can carry them**; when you must (OIII weights, crop amounts), write the arithmetic in the log.
@@ -59,25 +59,38 @@ Keep `<workspace>/agentic/work/astro-session.md` up to date: object, nights, fil
 1. Workspace: `$ASTROAGENT_ROOT/<OBJECT>` (default `ASTROAGENT_ROOT=~/Astro/Processing`). Create it if needed, then `set_workspace` to it. Raw data will live in `<workspace>/data/`.
 2. `list_open_images`: record ids already open; never touch them.
 3. Preflight: if the `pixinsight-preflight` skill is installed, run it (it writes `agentic/preflight.json`); otherwise `pixinsight_info` and `inspect_environment`. Note the PixInsight build, BXT/NXT/SXT versions, Gaia DR3/SP, MARS. `list_processes` and check for `GeneralizedHyperbolicStretch`.
-4. Nebulis: load the API as the `nebulis` skill says ("Loading the API") and call `NebulisAPI.status()`. Version under 2, connector missing or not set up: stop with the skill's message. Note the role (`review`, `publish` and `uploadProject` need `admin`) and the connector's `features` in the session file.
+4. **Data source.** Try Nebulis: load the API as the `nebulis` skill says ("Loading the API") and call `NebulisAPI.status()`.
+   - It answers with version 2 or more: source `nebulis`. Note the role (`review`, `publish` and `uploadProject` need `admin`) and the connector's `features`.
+   - Anything else (no `NebulisCore.js`, not set up, server unreachable, version under 2): source `local`. Say why in one line and how to use Nebulis later (the `nebulis` skill's message), and go on: never stop the session for this. Ask the user for the folder(s) of lights and of calibration frames (darks, flats, flat-darks, bias; a dark library counts), and the object's name.
+   - The user can ask for `local` anyway (data not in Nebulis): then do not load the connector.
+
+   Write `source` in the session file. Each stage below says what it does in each case.
 
 ## Stage 1 — Target and nights
 
-`NebulisAPI.objects("<name>")`, then `NebulisAPI.sessions(<OBJECT>, { dest: "<workspace>/data/<OBJECT>" })` and `NebulisAPI.snr(<OBJECT>)`. Propose the nights to process and the path: **narrowband** when the filters are D1/D2, **broadband** when unfiltered (gain 100). Mixed object: ask which. Give each filter's signal-to-noise against the goal and the hours left (`snr`), so the user can decide whether to process now or shoot more; say the figure is in Nebulis' Frame Analysis units, not PixInsight's. Nights marked `downloaded` are already in `data/`. Approval.
+**Local source**: `astro_project.py local <workspace> --lights <dirs> --calibration <dirs> [--object <name>]` reads the headers (never the pixels) and prints the nights, filters, exposures and lights per group; that is also the calibration plan of Stage 3. Several objects or cameras in the folders: it asks for `--object` or `--camera`. No signal-to-noise figure without Nebulis: give the integration per filter instead. Propose the nights and the path as below. Approval.
 
-## Stage 2 — Sub review (Nebulis Frame Analysis)
+**Nebulis source**: `NebulisAPI.objects("<name>")`, then `NebulisAPI.sessions(<OBJECT>, { dest: "<workspace>/data/<OBJECT>" })` and `NebulisAPI.snr(<OBJECT>)`. Propose the nights to process and the path: **narrowband** when the filters are D1/D2, **broadband** when unfiltered (gain 100). Mixed object: ask which. Give each filter's signal-to-noise against the goal and the hours left (`snr`), so the user can decide whether to process now or shoot more; say the figure is in Nebulis' Frame Analysis units, not PixInsight's. Nights marked `downloaded` are already in `data/`. Approval.
 
-`nebulisAnalysisSummary(<OBJECT>, { dates: [...], dest: "<workspace>/data/<OBJECT>" }, "<workspace>/agentic/work/nebulis-analysis.json")` (the `nebulis` skill; async with many nights). Report per night: measured/total, kept, grade counts, flags (clouds, trails, soft, streak…), the typical FWHM (`reference`), and kept integration time per filter (kept × exposure). Unmeasured frames count as kept: say so, and suggest measuring them in Nebulis first if there are many. Propose changes to the verdicts (keep a `fair` frame, reject a `good` one with a visible problem). Apply only approved changes with `NebulisAPI.review(<OBJECT>, [{ frame: <path>, keep: true|false|null }, …])` (admin key), and check `unmatched` is empty. Nothing is deleted: a reject only leaves the frame out of the plan and the download.
+## Stage 2 — Sub review
+
+**Local source**: there is no Frame Analysis; the review is the SubframeSelector measurement of `reference/subframe-selection.md`, done here on `data/<OBJECT>/lights` (the links `local` made), and Stage 4b is then already done. Approved exclusions go to `agentic/work/rejected.txt` (one path per line); `astro_project.py local … --reject agentic/work/rejected.txt` (the same folders as Stage 1) rebuilds the layout and the counts without them. The files are never touched.
+
+**Nebulis source**: `nebulisAnalysisSummary(<OBJECT>, { dates: [...], dest: "<workspace>/data/<OBJECT>" }, "<workspace>/agentic/work/nebulis-analysis.json")` (the `nebulis` skill; async with many nights). Report per night: measured/total, kept, grade counts, flags (clouds, trails, soft, streak…), the typical FWHM (`reference`), and kept integration time per filter (kept × exposure). Unmeasured frames count as kept: say so, and suggest measuring them in Nebulis first if there are many. Propose changes to the verdicts (keep a `fair` frame, reject a `good` one with a visible problem). Apply only approved changes with `NebulisAPI.review(<OBJECT>, [{ frame: <path>, keep: true|false|null }, …])` (admin key), and check `unmatched` is empty. Nothing is deleted: a reject only leaves the frame out of the plan and the download.
 
 ## Stage 3 — Calibration plan
 
-`NebulisAPI.plan(<OBJECT>, { dates: [...] })`. Read it against `reference/calibration-rules.md`: every group has a dark (same gain, exposure, binning; |ΔT| ≤ 2 °C), a flat **of the same filter** (D1 never with D2), and a flat-dark or bias; list every issue, with what `nearest` says for a missing dark or flat. Errors block: explain what to fix in Nebulis (usually: attach the flat set to the object, or shoot/import the missing dark; Nebulis' *Calibrations → What's missing* lists them). Warnings need an explicit acknowledgement each. Approval.
+**Local source**: the plan is in `data/<OBJECT>/manifest.json`, which `local` wrote with the same groups and issue codes as Nebulis (see "Local calibration plan" in `reference/calibration-rules.md`); the exit code is 2 when it has errors. Read it the same way. The fix of an error is a folder: point `--calibration` at the missing darks or flats, or shoot them, then run `local` again.
+
+**Nebulis source**: `NebulisAPI.plan(<OBJECT>, { dates: [...] })`. Read it against `reference/calibration-rules.md`: every group has a dark (same gain, exposure, binning; |ΔT| ≤ 2 °C), a flat **of the same filter** (D1 never with D2), and a flat-dark or bias; list every issue, with what `nearest` says for a missing dark or flat. Errors block: explain what to fix in Nebulis (usually: attach the flat set to the object, or shoot/import the missing dark; Nebulis' *Calibrations → What's missing* lists them). Warnings need an explicit acknowledgement each. Approval.
 
 Lights that are already calibrated (Telescope.live and other remote observatories deliver `*_cal.fits`) raise `no_dark` and `no_flat` on every group: confirm with the user that they are calibrated, then call `plan` and `download` with `precalibrated: true` and follow "Pre-calibrated lights" in `reference/calibration-rules.md`.
 
 ## Stage 4 — Download
 
-Check the free disk space first: the download, plus about 4 × the lights' size for WBPP's intermediate files. With feature `estimate` (Stage 0), `NebulisAPI.estimate("<OBJECT>", { dest, dates, ... })` with the options of the download gives the files and bytes still to fetch and each disk's room (`enough`); otherwise sum the sizes from `subframes`. Show the user the size, and stop if the disk is short. Then, as an async `run_pjsr` job (the `nebulis` skill):
+**Local source**: nothing to download, the layout of Stage 1 is the data. Check that `data/<OBJECT>/lights` and `calibrations` hold the links (`find -L … -type f | wc -l` against the manifest's totals) and that PixInsight follows them (`run_pjsr`: `searchDirectory("<workspace>/data/<OBJECT>/lights/*.fit*", true).length`). Free space: about 4 × the lights' size for WBPP. Then bootstrap the project as below; `scan` reads the local manifest. On Windows, links need Developer Mode: if `local` cannot make them, run it with `--no-links` and give WBPP the user's folders, after checking with the user that they hold only the matched calibration.
+
+**Nebulis source**: check the free disk space first: the download, plus about 4 × the lights' size for WBPP's intermediate files. With feature `estimate` (Stage 0), `NebulisAPI.estimate("<OBJECT>", { dest, dates, ... })` with the options of the download gives the files and bytes still to fetch and each disk's room (`enough`); otherwise sum the sizes from `subframes`. Show the user the size, and stop if the disk is short. Then, as an async `run_pjsr` job (the `nebulis` skill):
 
 ```js
 JSON.stringify(NebulisAPI.download("<OBJECT>", nebulisHooks({ dest: "<workspace>/data/<OBJECT>", dates: [...] })))
@@ -89,11 +102,11 @@ Then bootstrap the project with the `astro-project` skill: § 1 builds and valid
 
 ## Stage 4b — Subframe selection
 
-Follow `reference/subframe-selection.md`: measure every light with SubframeSelector, flag outliers per metric (robust z > 3 in the bad direction), cross them with the Nebulis `clouds` flags, and propose the exclusion list. After approval, build `agentic/work/wbpp_input/` (symbolic links to the kept lights and the calibration frames) and stack from there. The raw data stays untouched.
+Local source: done at Stage 2, skip. Nebulis source: follow `reference/subframe-selection.md`: measure every light with SubframeSelector, flag outliers per metric (robust z > 3 in the bad direction), cross them with the Nebulis `clouds` flags, and propose the exclusion list. After approval, build `agentic/work/wbpp_input/` (symbolic links to the kept lights and the calibration frames) and stack from there. The raw data stays untouched.
 
 ## Stage 5 — Stack (WBPP)
 
-`run_wbpp` with `input_dirs: ["<workspace>/agentic/work/wbpp_input"]` (Stage 4b; when no frame was excluded, the download's `lightsFolder` and `calibrationsFolder`, never the object folder), `output_dir: "wbpp"`, `keywords: [{name: "NIGHT", mode: "pre"}]` when there are several nights **and** several flat sets (one flat set for the whole campaign needs no keyword), `weights: "PSFSignal"`, `local_normalization: true`, `autocrop: false` (the crop is done once, identically, in Stage 6), and `extra_params: {autoIntegrationMode: false, rejection_4: 8}`:
+`run_wbpp` with `input_dirs: ["<workspace>/agentic/work/wbpp_input"]` (Stage 4b; when no frame was excluded, the download's `lightsFolder` and `calibrationsFolder`, or with a local source `data/<OBJECT>/lights` and `data/<OBJECT>/calibrations`, never the object folder), `output_dir: "wbpp"`, `keywords: [{name: "NIGHT", mode: "pre"}]` when there are several nights **and** several flat sets (one flat set for the whole campaign needs no keyword), `weights: "PSFSignal"`, `local_normalization: true`, `autocrop: false` (the crop is done once, identically, in Stage 6), and `extra_params: {autoIntegrationMode: false, rejection_4: 8}`:
 - `autoIntegrationMode: false`: WBPP 3.x switches a light group of more than 200 frames to **FastIntegration** on its own (no local normalization, no weights, no rejection); the master is then named `…_fastIntegration.xisf`.
 - `rejection_4: 8` is ESD (Generalized Extreme Studentized Deviate), right for large groups. Do **not** pass `rejection: "Auto"`: the connector sends `rejection_4=5`, which WBPP 3.2 reads as the ImageIntegration enumeration, Averaged Sigma Clipping. Other values: 4 Winsorized Sigma, 6 Linear Fit, 9 RCR.
 
@@ -134,7 +147,9 @@ Narrowband: build the palettes the user wants (HOO, SHO, Foraxx-style) from `ref
 
 Write `<workspace>/output/PROCESSING.md` from `reference/processing-log.md`, including the call log. Then follow `astro-project` § 4: `report.json` and the session report, the documentation page, the process icons (`.xpsm`), `project.json` again, and `astrobin.json` or `reddit.json` (r/astrophotography) only if the user wants them. Ask the user to save the PixInsight project as `output/pixinsight/<NAME>.pxiproject`. Then `astro_project.py bundle <workspace>` builds **one** project archive, `output/<NAME>_processing.zip`, always with the same layout (`astro-project` § 4): no raw data, no WBPP intermediates, no scratch. It also holds `nebulis/report.json`, which Nebulis shows on the object page (stages, previews, finals, log).
 
-After the user approves, with the `nebulis` skill (admin key), one async call at a time:
+**Local source**: the archive stays in `output/`; tell the user where, and that it can be sent to Nebulis later with `NebulisAPI.uploadProject` once the connector is set up. Skip the rest of this stage but the last paragraph.
+
+**Nebulis source**: after the user approves, with the `nebulis` skill (admin key), one async call at a time:
 
 1. `NebulisAPI.projects(<OBJECT>)`: if an archive of the same name is already stored, ask before sending another.
 2. The archive: the `NebulisAPI.uploadProject(...)` call that `bundle` prints, with `nebulisHooks({...})` as its options. Large archives are fine: from 64 MB up it goes in parts with its sha256 checked. If it stops (`{ stopped: true }`, a failed part, a cut network), run the same call again: it sends only the missing parts. Never run `bundle` again for it.

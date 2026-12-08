@@ -9,11 +9,11 @@
 
 # astroagent
 
-Agent skills to process astrophotography campaigns shot with my setup (Askar 91F, ZWO ASI585MC Air, Askar D1/D2 dual-band filters) from the **Nebulis** library to a finished image in **PixInsight**, with an AI agent (Claude Code or OpenCode) that proposes every stage and waits for your approval.
+Agent skills to process astrophotography campaigns shot with my setup (Askar 91F, ZWO ASI585MC Air, Askar D1/D2 dual-band filters) from the **Nebulis** library, or from plain folders of lights and calibration frames, to a finished image in **PixInsight**, with an AI agent (Claude Code or OpenCode) that proposes every stage and waits for your approval.
 
 > **AI-assisted, not AI-processed.** The language model never touches your image: it measures, proposes and waits for your go. Every operation runs in PixInsight, as a PixInsight process or a plug-in installed in it (BlurXTerminator, NoiseXTerminator, StarXTerminator), and is saved as process icons you can reload and run again yourself.
 
-Nothing here modifies PixInsight or the connector: PixInsight is operated through [pixinsight-connector](https://github.com/mxcoppell/pixinsight-connector), used as published on npm. Nebulis is reached the same way, through the script API of its own PixInsight connector (the Nebulis Connector, shipped by Nebulis): astroagent carries no Nebulis client and never sees your API key. This repository holds only knowledge (skills), a project documentation script and two PJSR helpers.
+Nothing here modifies PixInsight or the connector: PixInsight is operated through [pixinsight-connector](https://github.com/mxcoppell/pixinsight-connector), used as published on npm. Nebulis is reached the same way, through the script API of its own PixInsight connector (the Nebulis Connector, shipped by Nebulis): astroagent carries no Nebulis client and never sees your API key. Nebulis is optional: without its connector, the agent works on your own folders, reads the FITS headers, matches the calibration with the same rules and links the files into the workspace without copying them. This repository holds only knowledge (skills), a project documentation script and two PJSR helpers.
 
 | Skill | What it does |
 |---|---|
@@ -59,7 +59,8 @@ Four campaigns processed with astroagent: two from my own backyard in the French
 
 - macOS (tested; Windows and Linux untested), PixInsight 1.9.5 or later, with BlurXTerminator, NoiseXTerminator and StarXTerminator; GHS optional.
 - Node.js 22 or later (for pixinsight-connector), Python 3.9 or later (for `astro_project.py`, standard library only).
-- A Nebulis server whose PixInsight connector has the script API, version 2 or later, installed in PixInsight and set up with an API key from **Settings → API keys → New key**. An **admin** key is needed to record keep/reject decisions and to publish results; a viewer key is read-only.
+- Your lights and calibration frames (darks, flats, flat-darks or bias) as FITS files with their headers, as ASIAIR, NINA or other capture software write them.
+- Optional: a Nebulis server whose PixInsight connector has the script API, version 2 or later, installed in PixInsight and set up with an API key from **Settings → API keys → New key**. An **admin** key is needed to record keep/reject decisions and to publish results; a viewer key is read-only.
 - Claude Code or OpenCode.
 
 ## Install
@@ -73,8 +74,8 @@ Install astroagent (https://github.com/jjmartres/astroagent) on this computer, t
 
 1. PixInsight connector: `npm install -g pixinsight-connector@2.5.2`, then `claude mcp add -s user pixinsight -- pixinsight-connector`, and check it with `pixinsight-connector doctor`.
 2. Skills: `claude plugin marketplace add https://github.com/jjmartres/astroagent.git#latest`, then `claude plugin install astroagent@astroagent`. If you are not Claude Code, clone the repository at the `latest` tag and run its `install.sh` instead.
-3. Nebulis: astroagent talks to Nebulis through the Nebulis Connector inside PixInsight. Walk me through step 3 of the README's install section (turn on the PixInsight integration in Nebulis, add its repository in PixInsight, set the server and an API key in the connector's Settings). Never ask for the key in this chat: I paste it into the connector myself.
-4. Remind me to restart the agent. Then, with the pixinsight MCP server, load `NebulisCore.js` from PixInsight's `src/scripts/Nebulis/` folder and call `NebulisAPI.status()`, as the nebulis skill says; tell me what failed if anything.
+3. Nebulis (optional): ask me whether I use Nebulis. If I do, walk me through step 3 of the README's install section (turn on the PixInsight integration in Nebulis, add its repository in PixInsight, set the server and an API key in the connector's Settings); never ask for the key in this chat: I paste it into the connector myself. If I don't, skip it: astroagent then works on my own folders of lights and calibration frames.
+4. Remind me to restart the agent. Then check the pixinsight MCP server with `pixinsight_info`, and if I use Nebulis, load `NebulisCore.js` from PixInsight's `src/scripts/Nebulis/` folder and call `NebulisAPI.status()`, as the nebulis skill says; tell me what failed if anything.
 ```
 
 Your API key never goes through the chat: you paste it into the Nebulis Connector's Settings in PixInsight yourself.
@@ -132,7 +133,9 @@ git -C ~/Repositories/astroagent fetch --tags --force && git -C ~/Repositories/a
 
 Any Agent Skills harness: `npx skills add jjmartres/astroagent` (follows `main`).
 
-### 3. Nebulis, inside PixInsight
+### 3. Nebulis, inside PixInsight (optional)
+
+Skip this step if you do not use Nebulis: the agent then asks for the folders of your lights and calibration frames, and does the sub review and the calibration plan itself, from the FITS headers and SubframeSelector.
 
 astroagent reaches Nebulis only through the Nebulis Connector, the PixInsight script that Nebulis ships: the agent calls its script API (`NebulisAPI`) with the pixinsight connector's `run_pjsr`. The server address and the API key stay in the connector's Settings, inside PixInsight.
 
@@ -153,7 +156,7 @@ Open WeightedBatchPreprocessing in PixInsight and check that colour (CFA) images
 Each object is processed in `$ASTROAGENT_ROOT/<OBJECT>/` (default `~/Astro/Processing/<OBJECT>/`):
 
 ```
-data/<OBJECT>/                 lights and calibration from Nebulis, with manifest.json (read-only for the agent)
+data/<OBJECT>/                 lights and calibration from Nebulis, or links to your folders, with manifest.json (read-only)
 agentic/                       connector scratch, previews, session file, call log
 output/wbpp/                   WBPP output and masters
 output/final/                  XISF, TIFF, JPEG
@@ -172,7 +175,7 @@ output/reddit.json             r/astrophotography post (title, image, details), 
 
 `<NAME>` is `<OBJECT>_<PALETTE>_<YYYY-MM-DD>` (Nebulis object id, palette, processing day), for example `SH2-112_HOO_2026-11-16`: the final files, the process icons, the PixInsight project and the archive pushed to Nebulis (`<NAME>_processing.zip`) all carry it, and every archive has the same folders (`final/`, `doc/`, `pixinsight/`, `session/`, `nebulis/`).
 
-`rig.json` is built from the download's `manifest.json`, the FITS headers of the lights and your Nebulis telescope profile and observing site; the agent asks you only for what none of them holds (aperture, a description per filter...). The pages use the astroagent colours with a light/dark switch and work offline, in a browser or in PixInsight. The process icons come from the connector's call log, serialized by PixInsight itself.
+`rig.json` is built from the download's `manifest.json`, the FITS headers of the lights and, with Nebulis, your telescope profile and observing site (without it, from your previous project's `rig.json`); the agent asks you only for what none of them holds (aperture, a description per filter...). The pages use the astroagent colours with a light/dark switch and work offline, in a browser or in PixInsight. The process icons come from the connector's call log, serialized by PixInsight itself.
 
 ## Use
 
@@ -289,6 +292,7 @@ Good to know:
 - **Pick up later.** Say *"continue Sh2-105"*: the agent reads its session file and resumes at the first stage not done.
 - **Let a stage run alone.** Say *"run stacking without asking"*: that stage no longer waits, for this session only.
 - **Document a target.** *"Document Sh2-105"* or *"make the process icons for this session"* uses the `astro-project` skill on an existing workspace.
+- **Without Nebulis.** *"Process the lights in ~/Astro/NGC7000 with the darks and flats in ~/Astro/Calibration"*: the agent reads the headers, groups the nights (turning at local noon), matches the calibration with the same rules, and links the files into `data/` without copying or touching them.
 - **Nebulis on its own.** *"Which subs were bad last night on NGC 6888?"*, *"how many more hours on SII?"* or *"download Sh2-112 for stacking"* use only the `nebulis` skill.
 - **Change a value.** Answer a proposal with another value (*"denoise 0.4"*); the agent keeps it for the rest of the session and logs it.
 
@@ -302,7 +306,7 @@ The logo, its variants and icons are in `brand/` (usage in `brand/BRAND.md`). Th
 python3 -m unittest discover -s tests
 ```
 
-The tests run `astro_project.py` on a synthetic workspace (a Nebulis download with FITS headers, a connector call log), in the connector's layout and in the older export layout, and check the archive and its Nebulis report. The PixInsight side cannot run in CI: `astro-helpers.js` and `nebulis-io.js` are checked by hand on real data, and the Nebulis Connector's script API is tested in the Nebulis repository.
+The tests run `astro_project.py` on a synthetic workspace (a Nebulis download with FITS headers, a connector call log), in the connector's layout and in the older export layout, and check the archive and its Nebulis report. They also run `local` on files as a capture program leaves them: nights after midnight, darks, flats and bias matched or reported missing, links made and rebuilt, the user's files untouched. The PixInsight side cannot run in CI: `astro-helpers.js` and `nebulis-io.js` are checked by hand on real data, and the Nebulis Connector's script API is tested in the Nebulis repository.
 
 ## Status
 

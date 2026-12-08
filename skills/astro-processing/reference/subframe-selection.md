@@ -1,4 +1,6 @@
-# Subframe selection (Stage 4b)
+# Subframe selection (Stage 4b; Stage 2 with a local source)
+
+With a local source (no Nebulis) this is the sub review itself: run it at Stage 2 on `data/<OBJECT>/lights`, skip the cross-check with Frame Analysis in § 2, and instead of § 3 write the approved exclusions to `agentic/work/rejected.txt` and run `astro_project.py local … --reject agentic/work/rejected.txt`: the layout, the manifest and every later count then leave them out.
 
 A second check of the lights after the Nebulis Frame Analysis grades and before WBPP. Nebulis keeps `fair` frames, and some of them still carry a `clouds` flag; a slow sky-brightness rise at the end of a night (target sinking into the light dome, moon, dawn) is graded `good` frame by frame. Both add gradients and noise to the stack.
 

@@ -12,6 +12,16 @@ astroagent talks to Nebulis only through the Nebulis Connector, the PixInsight s
   - `bundle` writes `nebulis/report.json` in the archive, the run in Nebulis' processing-report format (version 1): each stage with its measurements and gates, proposal, decision and preview, the finals and `PROCESSING.md` as the log, which Nebulis shows on the object page (nebulis-app/nebulis#73). It then zips the archive itself into `output/<NAME>_processing.zip` (images, XISF and the PixInsight project stored, text deflated, ZIP64; free space checked; `--zip-dir`, `--no-zip`) and prints the `NebulisAPI.uploadProject` call.
   - `report.json` stages take an optional `outcome` (`accepted`, `adjusted`, `rejected`).
 - Install (README, site in four languages, `install.sh`): step 3 is now the Nebulis Connector in PixInsight (integration turned on in Nebulis, repository added in PixInsight, server and key in the connector's Settings); the install prompt checks it with `NebulisAPI.status()`. The example session, the stages and the requirements follow.
+- Nebulis is optional (#16). Stage 0 picks the data source: `nebulis` when the connector loads and answers, `local` otherwise (or when the user asks), with one line on why and never a stop.
+  - New `astro_project.py local WS --lights DIR… --calibration DIR…` reads the FITS headers of the user's folders, never the pixels:
+    - groups the lights per night × filter × exposure, with nights turning at local noon from `DATE-OBS` and the longitude;
+    - matches darks, flats, flat-darks and bias with the setup's rules R1–R8, using the issue codes and `nearest` of the Nebulis plan;
+    - writes `data/<OBJECT>/manifest.json` (`"source": "local"`) and the connector's layout as links to the files: nothing is copied and nothing is written next to them.
+    - `--reject` leaves out the lights of a sub review; `--object`, `--camera`, `--longitude`, `--precalibrated` and `--no-links` cover the other cases.
+    - It refuses to touch a Nebulis download, real files or a folder inside its own layout.
+  - Without Nebulis, the sub review is SubframeSelector (Stage 4b moves to Stage 2), the calibration plan is the local manifest, there is no download, and the archive stays in `output/`.
+  - `scan --from <previous rig.json>` fills the rig and site fields still empty, so the user is asked once across projects.
+  - README and site in four languages: Nebulis is optional in the requirements, install step 3 and the install prompt.
 - CI parses `nebulis-io.js` and checks it holds no preprocessor directive (`run_pjsr` includes files as they are).
 
 ## 0.6.0 (2026-11-22)
