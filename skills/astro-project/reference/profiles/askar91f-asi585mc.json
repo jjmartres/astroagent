@@ -1,0 +1,34 @@
+{
+  "name": "askar91f-asi585mc",
+  "optics": {
+    "telescope": "Askar 91F flatfield APO",
+    "aperture_mm": 91,
+    "focal_length_mm": 609,
+    "reducers": [{ "name": "Askar 0.75x reducer", "focal_length_mm": 456 }],
+    "rotator": true
+  },
+  "camera": {
+    "model": "ZWO ASI585MC Air",
+    "sensor": "IMX585",
+    "pixel_um": 2.9,
+    "width": 3840,
+    "height": 2160,
+    "color": "osc",
+    "bayer": null,
+    "cooled": true,
+    "setpoint_c": -8,
+    "gains": [100, 200]
+  },
+  "filters": [
+    { "name": "D1", "aliases": [], "kind": "multiband", "model": "Askar Colour Magic D1",
+      "lines": [{ "line": "Ha", "nm": 656.3, "bandwidth_nm": 6 }, { "line": "OIII", "nm": 500.7, "bandwidth_nm": 6 }] },
+    { "name": "D2", "aliases": [], "kind": "multiband", "model": "Askar Colour Magic D2",
+      "lines": [{ "line": "SII", "nm": 671.6, "bandwidth_nm": 6 }, { "line": "OIII", "nm": 500.7, "bandwidth_nm": 6 }] },
+    { "name": "none", "aliases": ["", "No Filter", "L"], "kind": "broadband", "model": null, "lines": [] },
+    { "name": "opaque", "aliases": ["Dark"], "kind": "dark", "model": "ASToptics dark frame filter", "lines": [] }
+  ],
+  "capture": { "software": "ASIAIR" },
+  "sites": [],
+  "calibration": { "dark_validity_days": 180, "dark_temp_tolerance_c": 2, "flats": "campaign", "flat_calibration": "bias" },
+  "notes": "The reference rig of astroagent (reference/rig.md in the astro-processing skill). ZWO CAA rotator: the camera angle is part of the flat validity. Mount ZWO AM3N."
+}

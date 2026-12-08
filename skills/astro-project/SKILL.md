@@ -7,7 +7,8 @@ description: >-
   documentation page (doc/index.html), a session report of what was measured, proposed and decided
   (doc/session-report.html), process icons with the parameters actually applied (.xpsm) and, on request,
   AstroBin form fields (astrobin.json) and an r/astrophotography post (reddit.json), and the project archive with a
-  report Nebulis shows (bundle). Called by astro-processing after the download and at the end; also on its own for "document Sh2-105", "bootstrap the project", "make the project
+  report Nebulis shows (bundle). Also keeps the user's equipment profiles (one per rig, built by an interview from
+  the FITS headers): "set up my rig", "new profile", "my travel rig", "change my filters". Called by astro-processing after the download and at the end; also on its own for "document Sh2-105", "bootstrap the project", "make the project
   description", "process icons", "xpsm", "astrobin post", "reddit post", "r/astrophotography", "session report".
 license: MIT
 metadata:
@@ -45,13 +46,28 @@ The pixinsight-connector writes only under `agentic/` and `output/`; keep every 
 
 The script is `scripts/astro_project.py` next to this file (standard library only). Run it with `python3`; every command prints what it did and what is missing.
 
+## Equipment profiles
+
+A profile describes one rig, once, for every project: optics (focal length and reducers, rotator), camera (colour or mono, cooled or not, pixel size, sensor), the filters as the `FILTER` header names them with the lines each passes, capture software, sites, calibration habits. The user can keep several (`$ASTROAGENT_ROOT/profiles/<name>.json`, schema `reference/profile.schema.json`). The reference rig ships as an example: `reference/profiles/askar91f-asi585mc.json`.
+
+**The interview** ("set up my rig", "new profile", or no profile fits a session's lights):
+
+1. `astro_project.py profile detect <folder of a few recent lights> [more folders] --name <name>` drafts the profile from the FITS headers: camera, pixel size, sensor size, gains, Bayer pattern, cooling setpoint, focal lengths (the most common is the scope, the others reducers), filter names with a suggestion for known filters, capture software, site coordinates. It prints what it found and the questions left.
+2. Show what was found in a few lines, then ask every question **in one message**, grouped: optics (telescope, aperture, rotator), camera (colour or mono, cooled, when the headers do not say), each filter (confirm the suggestion, or its kind and lines with bandwidths: `Ha/7,OIII/7`), calibration habits (how long darks and bias stay valid, when flats are shot, flat-darks or bias). A filter suggestion is a guess from its name: names differ between brands (IDAS LPS-D1 is broadband, Askar D1 dual-band), so the user confirms every one.
+3. `astro_project.py profile set <name> KEY=VALUE …` with the answers: dotted keys, filters by name (`filters.D1.confirmed=true`, `filters.Ha.kind=line`, `filters.Ha.lines=Ha/3`, `filters.Ha.model="Antlia 3nm Ha"`, `optics.reducers=[{"name": "0.8x", "focal_length_mm": 480}]`). It prints the questions still open.
+4. `profile show <name>` to the user, then `profile save <name>`: it refuses an incomplete profile and checks it against the schema.
+
+Edit later the same way ("change the filters of my travel profile": `profile set`, then `profile save`). `profile list` shows the user's profiles and the examples; `profile save <name> --file <example>` starts from an example. Sites stay on this computer: never copy their coordinates into anything shared.
+
+**In a session**: `profile match <workspace or folder of lights>` scores each saved profile on the camera (`INSTRUME`), the focal length (scope or a reducer, within 3 %) and the filter names; `profile plan <workspace>` gives the channels and palettes (astro-processing Stage 1). `inputs` records the profile with a digest of its file, `local --profile` and `scan --profile` use it (calibration habits; rig.json fields still empty and filter descriptions).
+
 ## 1. Bootstrap: rig.json
 
 Run once the lights are in `data/` (Stage 4 of astro-processing, or on its own on an existing workspace).
 
 1. **Local source** (no Nebulis, see astro-processing Stage 0): skip this step. `data/<OBJECT>/` comes from `astro_project.py local` (astro-processing Stage 3), and `scan` reads it the same way. Pass `--from <a previous project>/output/rig.json` to fill the rig and the site from the last project, so the user is asked only once across projects.
    **Nebulis source**: collect what Nebulis knows into scratch files, with one `run_pjsr` call through the `nebulis` skill (it loads `NebulisCore.js` and `nebulis-io.js`): code `JSON.stringify(nebulisSaveContext("<OBJECT>", "<WS>/agentic/work/nebulis"))`. It writes `object.json`, `telescopes.json` (no connection details), `site.json` and `snr.json`, and returns what it could not read: not fatal, continue without that file.
-2. `astro_project.py scan <WS> --object agentic/work/nebulis/object.json --telescope agentic/work/nebulis/telescopes.json --site agentic/work/nebulis/site.json` (local source: `scan <WS>`, with `--from` when there is a previous project).
+2. `astro_project.py scan <WS> --object agentic/work/nebulis/object.json --telescope agentic/work/nebulis/telescopes.json --site agentic/work/nebulis/site.json` (local source: `scan <WS>`, with `--from` when there is a previous project). Add `--profile <name>` with the session's equipment profile: it fills the telescope, camera and filter descriptions still empty.
    It reads `manifest.json` (nights, filters, exposures, gains, kept subs, the calibration sets Nebulis matched) and the FITS headers of every light (`TELESCOP`, `INSTRUME`, `FOCALLEN`, `XPIXSZ`, `NAXIS1/2`, `BAYERPAT`, `RA/DEC` or `OBJCTRA/OBJCTDEC`, `SITELAT/SITELONG/SITEELEV`, `SET-TEMP`, `XBINNING`), never the pixels. Headers win for optics and where the data was shot; Nebulis gives the telescope model, the site name and its Bortle class, the object's catalogue position and names. `provenance` in rig.json says where each value came from.
 3. Show the user the summary it prints (one line per filter: subs, exposure, gain, nights, hours) and, **in one message**, ask only for what it lists as missing: required fields first, then the recommended ones (aperture, sensor name, elevation, a description per filter: vendor, model, passbands, bandwidth). Do not ask for anything already filled.
 4. Write the answers with `scan <WS> --set KEY=VALUE ...` (dotted paths: `telescope.aperture_mm=91`, `camera.sensor="Sony IMX585"`, `filters.D1="Askar Colour Magic D1, Ha + OIII, 6 nm"`, `mount="ZWO AM3N"`). A value set this way is never overwritten by a later scan. Exit 0 means rig.json is valid; exit 2 lists what is still missing.

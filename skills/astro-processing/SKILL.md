@@ -1,10 +1,11 @@
 ---
 name: astro-processing
 description: >-
-  Process an astrophotography campaign shot with the reference setup end to end, from the Nebulis library (or local
+  Process an astrophotography campaign end to end, with any rig described by an equipment profile (colour or mono
+  camera, broadband, single-line or multi-band filters), from the Nebulis library (or local
   folders of lights and calibration frames, without Nebulis) to a finished image in PixInsight, through the `pixinsight` MCP server (pixinsight-connector): sub review,
-  calibration plan, WBPP stacking, dual-band (D1/D2) channel extraction with HOO/SHO palettes or the
-  broadband path, starless stretch, finishing, export, processing log, and publish back to Nebulis when it is there.
+  calibration plan, WBPP stacking, narrowband channels from the filters' lines (dual-band extraction or mono
+  masters) with HOO/SHO palettes, broadband colour or LRGB, starless stretch, finishing, export, processing log, and publish back to Nebulis when it is there.
   Step by step (every stage measures, proposes, shows a preview and waits for approval) or autonomous (stops only
   at the user's checkpoints and on a failed gate); every decision goes to recipe.json, the inputs are locked in
   inputs.json, so a session resumes from files and gives the same image again. Use for "process
@@ -18,19 +19,19 @@ metadata:
 
 # Astro processing
 
-You drive PixInsight through the `pixinsight` MCP server for one setup, the reference scope (Askar 91F, ZWO ASI585MC Air, D1/D2 dual-band filters). The data comes from **Nebulis** through the `nebulis` skill: the Nebulis connector's `NebulisAPI`, called with `run_pjsr` inside PixInsight. Your job is to take each processing stage with numbers and a preview, step by step with the user's approval or on your own in autonomous mode, and record every decision in files that let the session resume and give the same image again.
+You drive PixInsight through the `pixinsight` MCP server for the rig of the session's **equipment profile** (`astro-project` § Equipment profiles): its sensor (colour or mono) and the lines its filters pass decide the processing path, not the filter names. The reference rig (Askar 91F, ZWO ASI585MC Air, D1/D2 dual-band filters) ships as the example profile and is the worked example in these files. The data comes from **Nebulis** through the `nebulis` skill: the Nebulis connector's `NebulisAPI`, called with `run_pjsr` inside PixInsight. Your job is to take each processing stage with numbers and a preview, step by step with the user's approval or on your own in autonomous mode, and record every decision in files that let the session resume and give the same image again.
 
 Before the first stage, read these files next to this one, once per session:
 
 | File | What it holds |
 |---|---|
-| `reference/rig.md` | Optics, camera, filters, gains, image scale, standard capture settings |
+| `reference/rig.md` | The reference rig in full (the example profile): optics, camera, filters, gains, image scale, capture settings |
 | `reference/calibration-rules.md` | Calibration rules of the setup and how to read the Nebulis plan against them |
 | `reference/quality-gates.md` | Every gate, its measurement and its threshold |
-| `reference/narrowband-dualband.md` | D1/D2 channel extraction, OIII combination, palette expressions |
+| `reference/narrowband-dualband.md` | Narrowband: channels from `channels.json` (dual-band extraction on a colour camera, or mono masters), one channel from several filters, palette expressions |
 | `reference/mosaic.md` | Mosaics: panels from the names or the pointings, WBPP per panel, linear work per panel, the join (canvas, reprojection, level match, GradientMergeMosaic), gates G10–G12 |
 | `reference/subframe-selection.md` | Stage 4b: SubframeSelector measurements, robust outlier flags, WBPP input without touching the data |
-| `reference/broadband.md` | Path for unfiltered data (galaxies, reflection nebulae) |
+| `reference/broadband.md` | Broadband: colour camera (SPFC, MGC, SPCC), mono LRGB, H-alpha into RGB |
 | `reference/stretch-and-finish.md` | Star separation, stretch bracketing, finishing, star recombination |
 | `reference/processing-log.md` | `PROCESSING.md`, built from the recipe, the inputs and the call log |
 
@@ -52,7 +53,7 @@ Before the first stage, read these files next to this one, once per session:
 2. **One PixInsight call at a time**, never several in parallel: the connector runs one script at a time and parallel calls can all fail together. Read every result. `FAILED`, `REFUSED`, `BLOCKED`, `View not found` or `STOPPED BY USER` needs a decision, not a blind retry. After `STOPPED BY USER`, stop; call `resume_bridge` only when the user says so. If every call fails with "Watcher did not start", PixInsight is usually blocked by a modal dialog (for example "Unable to read the directory …"): ask the user to close it, then make one test call. In PJSR, process constants such as `SubframeSelector.prototype.MeasureSubframes` or `Convolution.prototype.Parametric` can be undefined: use the numeric value (`describe_process` lists them), and check a numeric enum against its static name (`ICCProfileTransformation.RelativeColorimetric` is 2, not 1). If the `pixinsight-connector-troubleshooting` skill is installed, use it for tool pitfalls.
 3. **Raw data is read-only.** Never write, move or delete anything under `<workspace>/data/`, a Nebulis library path or the user's own data folders; only `NebulisAPI.download` (Stage 4) or `astro_project.py local` (local source, links only) fill `data/<OBJECT>/`. Working files go to `<workspace>/agentic/work/`, deliverables to `<workspace>/output/`. The connector already refuses other paths for its own writes; keep shell writes to the same two folders.
 4. **Checkpoint before every destructive step**: `clone_image` to `<view>_cp<stage>`; reject = `restore_from_clone`. Keep at most the last two checkpoints per view, close older ones.
-5. **Never invent a value.** Rig facts come from `<workspace>/output/rig.json` once the `astro-project` skill has built it (it is read from this data's FITS headers and wins), otherwise from `reference/rig.md`; data facts from FITS headers, `scan_workspace` or the download's `manifest.json`; everything else from the user. Ask once, in one message, for what is missing.
+5. **Never invent a value.** Rig facts come from `<workspace>/output/rig.json` once the `astro-project` skill has built it (it is read from this data's FITS headers and wins), then from the session's equipment profile, and from `reference/rig.md` only for the reference rig; data facts from FITS headers, `scan_workspace` or the download's `manifest.json`; everything else from the user. Ask once, in one message, for what is missing.
 6. **Do not retype measured numbers by hand when a tool can carry them**; when you must (OIII weights, crop amounts), write the arithmetic in the log.
 7. **Record as you go**: after each stage, `astro_project.py recipe <WS> add` with the stage's step (below). The call log is the connector's own (`agentic/**/*.jsonl`): do not keep another by hand.
 8. Tool names are bare here; the host may prefix them (`mcp__pixinsight__run_bxt`).
@@ -101,7 +102,9 @@ The files are the contract of a session: the same inputs and the same decisions 
 
 **Local source**: `astro_project.py local <workspace> --lights <dirs> --calibration <dirs> [--object <name>]` reads the headers (never the pixels) and prints the nights, filters, exposures and lights per group; that is also the calibration plan of Stage 3. Several objects or cameras in the folders: it asks for `--object` or `--camera`. No signal-to-noise figure without Nebulis: give the integration per filter instead. Propose the nights and the path as below. Approval.
 
-**Nebulis source**: `NebulisAPI.objects("<name>")`, then `NebulisAPI.sessions(<OBJECT>, { dest: "<workspace>/data/<OBJECT>" })` and `NebulisAPI.snr(<OBJECT>)`. Propose the nights to process and the path: **narrowband** when the filters are D1/D2, **broadband** when unfiltered (gain 100). Mixed object: ask which. Give each filter's signal-to-noise against the goal and the hours left (`snr`), so the user can decide whether to process now or shoot more; say the figure is in Nebulis' Frame Analysis units, not PixInsight's. Nights marked `downloaded` are already in `data/`. Approval.
+**Nebulis source**: `NebulisAPI.objects("<name>")`, then `NebulisAPI.sessions(<OBJECT>, { dest: "<workspace>/data/<OBJECT>" })` and `NebulisAPI.snr(<OBJECT>)`. Propose the nights to process and the path from `profile plan` (above): **narrowband** when every filter passes emission lines, **broadband** when they pass colour or luminance, **mixed** when both (HaRGB, LRGB with SHO). Mixed object: ask which. Give each filter's signal-to-noise against the goal and the hours left (`snr`), so the user can decide whether to process now or shoot more; say the figure is in Nebulis' Frame Analysis units, not PixInsight's. Nights marked `downloaded` are already in `data/`. Approval.
+
+**Equipment profile and path.** Local source: `astro_project.py profile match <workspace>` after `local`. Nebulis source: the camera and filters `sessions` reports against `profile list`, confirmed with `profile match` once the lights are downloaded (Stage 4). One profile fits: say which. Several: ask. None: run the interview (`astro-project` § Equipment profiles) before going on; with a local source pass `--profile` to `local` again, so the calibration follows the rig's habits. Then `astro_project.py profile plan <workspace>` writes `agentic/work/channels.json` and prints the path (`narrowband`, `broadband` or `mixed`), the channels each filter gives, the palettes they allow and the notes (lines that cannot be separated, one channel from several filters). Propose the path from it; a filter the profile does not know stops here: add it to the profile.
 
 **Mosaic**: once the data is in `data/<OBJECT>/` (after `local`, or after the Stage 4 download), run `astro_project.py panels <workspace>`. With several panels, follow `reference/mosaic.md` from here: show the layout, hours per panel and the warnings, and get approval. One panel: nothing changes.
 
@@ -149,7 +152,7 @@ Local source: done at Stage 2, skip. Nebulis source: follow `reference/subframe-
 - `autoIntegrationMode: false`: WBPP 3.x switches a light group of more than 200 frames to **FastIntegration** on its own (no local normalization, no weights, no rejection); the master is then named `…_fastIntegration.xisf`.
 - `rejection_4: 8` is ESD (Generalized Extreme Studentized Deviate), right for large groups. Do **not** pass `rejection: "Auto"`: the connector sends `rejection_4=5`, which WBPP 3.2 reads as the ImageIntegration enumeration, Averaged Sigma Clipping. Other values: 4 Winsorized Sigma, 6 Linear Fit, 9 RCR.
 
-After the run, read the WBPP log (`output/wbpp/logs/*.log`): the light integration must say `Pixel rejection ... Generalized extreme Studentized deviate`, `Weighting mode ... PSF Signal Weight` and `Output normalization ... Local`; record the total rejection percentage. A second run writes `_c_1`, `master…_(1)` copies next to the first one's files: delete the previous run's `calibrated/`, `debayered/` and masters first (they are regenerated), and once the master is accepted delete `calibrated/` and `debayered/`; keep `registered/` until the end (a re-integration needs it). Drizzle only if the user asks (`drizzle_scale`). Poll `wbpp_status` every few minutes; report progress, never start a second run. **Gate G2** (`reference/quality-gates.md`). If a master is mono (one channel), WBPP did not debayer: stop, ask the user to enable CFA/debayer in the WBPP dialog once (saved settings apply to automation), then re-run.
+After the run, read the WBPP log (`output/wbpp/logs/*.log`): the light integration must say `Pixel rejection ... Generalized extreme Studentized deviate`, `Weighting mode ... PSF Signal Weight` and `Output normalization ... Local`; record the total rejection percentage. A second run writes `_c_1`, `master…_(1)` copies next to the first one's files: delete the previous run's `calibrated/`, `debayered/` and masters first (they are regenerated), and once the master is accepted delete `calibrated/` and `debayered/`; keep `registered/` until the end (a re-integration needs it). Drizzle only if the user asks (`drizzle_scale`). Poll `wbpp_status` every few minutes; report progress, never start a second run. **Gate G2** (`reference/quality-gates.md`). Colour camera (`channels.json` `camera: "osc"`): if a master is mono (one channel), WBPP did not debayer: stop, ask the user to enable CFA/debayer in the WBPP dialog once (saved settings apply to automation), then re-run. Mono camera: one-channel masters are expected; CFA must be off.
 
 **End of phase 2**, once G2 passes: `recipe <WS> phase stack --outputs <each master file>`.
 
@@ -157,10 +160,10 @@ After the run, read the WBPP log (`output/wbpp/logs/*.log`): the light integrati
 
 ### Stage 6 — Masters: open, crop, correct, solve
 
-1. `open_image` each master from `<workspace>/output/wbpp/master/` (it opens with its rejection maps: close them, or use the low-rejection map first, see step 2); `rename_view` to `D1`, `D2` or `RGB` (broadband). `get_image_dimensions`: all masters of one target must match; if not, `align_to_reference` onto `D1` (or the deepest master).
+1. `open_image` each master from `<workspace>/output/wbpp/master/` (it opens with its rejection maps: close them, or use the low-rejection map first, see step 2); `rename_view` to the master's name in `channels.json` `masters` (the filter → view map: `D1`, `D2` on the reference rig; `RGB` for a colour broadband master; the channel itself, `Ha`, `OIII`, `L`, `R`…, for a mono master). `get_image_dimensions`: all masters of one target must match; if not, `align_to_reference` onto `D1` (or the deepest master).
 2. Common crop: `run_pjsr` with `include: ["<this skill's folder>/scripts/pjsr/astro-helpers.js"]` and code `JSON.stringify(commonBorders(["D1","D2"]))`. With local normalization the borders are not black, so `commonBorders` can return 0: then read the edge depth from the master's low-rejection map (`rejection_low`, the fraction of frames missing there) and crop where it falls under 2 %. `crop_image` every master with the same amounts.
 3. `run_bxt` with `correct_only: true` on each master.
-4. `run_plate_solve` each master with the focal length and pixel size from `output/rig.json` (or `reference/rig.md`, profile from `FOCALLEN`) and the target's catalogue position (state it, the user confirms). `verify_astrometry`. **Gate G3**.
+4. `run_plate_solve` each master with the focal length and pixel size from `output/rig.json` (or the equipment profile: its focal length or the reducer matching `FOCALLEN`; for the reference rig, `reference/rig.md`) and the target's catalogue position (state it, the user confirms). `verify_astrometry`. **Gate G3**.
 5. `export_image` each master to `agentic/work/<Target>_s06_<view>.xisf`.
 
 ### Stage 6–7 with a mosaic
@@ -173,12 +176,13 @@ Narrowband: `run_gradient_correction` on each master. Broadband: follow `referen
 
 ### Stage 8 — Linear processing
 
-- **Narrowband**: follow `reference/narrowband-dualband.md`: extract Ha, OIII (and SII from D2), combine the two OIII, then per channel BXT sharpening and NXT. **Gates G5, G6**.
-- **Broadband**: follow `reference/broadband.md`: SPCC, BXT sharpening, NXT. **Gates G5, G6**.
+- **Narrowband**: follow `reference/narrowband-dualband.md`: the channels of `channels.json` (extracted from a colour master with their expressions, or a mono master as it is), one channel from several filters combined by noise, then per channel BXT sharpening and NXT. **Gates G5, G6**.
+- **Broadband**: follow `reference/broadband.md`: colour camera, SPCC, BXT sharpening, NXT; mono, R, G and B combined first (§ 5), L on its own. **Gates G5, G6**.
+- **Mixed**: both, then the line channels go into the colour image at Stage 10 (`reference/broadband.md` § 4).
 
 Show 1:1 before/after crops for deconvolution and for noise reduction. Approval after each of the two.
 
-**End of phase 3.** `export_image` each finished linear view (`Ha`, `OIII`, `SII`, or `RGB`) to `agentic/work/linear/<view>.xisf`, then `recipe <WS> phase linear --outputs <those files>`. Phase 4, and any re-run of it, starts from these files.
+**End of phase 3.** `export_image` each finished linear view (the channels of `channels.json`: `Ha`, `OIII`, `SII`, `RGB`, `L`…) to `agentic/work/linear/<view>.xisf`, then `recipe <WS> phase linear --outputs <those files>`. Phase 4, and any re-run of it, starts from these files.
 
 ## Phase 4 — Look and deliver (Stages 9–12)
 
@@ -188,7 +192,7 @@ Follow `reference/stretch-and-finish.md`: StarXTerminator on linear data, stars 
 
 ### Stage 10 — Composition and finishing
 
-Narrowband: build the palettes the user wants (HOO, SHO, Foraxx-style) from `reference/narrowband-dualband.md`, show them side by side, keep one. Then finishing and star recombination from `reference/stretch-and-finish.md`: each change under a mask, with a before/after preview and a checkpoint. **Gate G8**.
+Narrowband: build the palettes the user wants among those `channels.json` allows (HOO, SHO, Foraxx-style…) from `reference/narrowband-dualband.md`, show them side by side, keep one. LRGB, HaRGB: `reference/broadband.md` § 3b and § 4. Then finishing and star recombination from `reference/stretch-and-finish.md`: each change under a mask, with a before/after preview and a checkpoint. **Gate G8**.
 
 ### Stage 11 — Export
 
