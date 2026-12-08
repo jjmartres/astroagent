@@ -204,3 +204,196 @@ function correctBands(id, newId, exclude, halfWidth, rows) {
   out.keywords = src.keywords;
   return { id: newId, corrections: info };
 }
+
+// ─── Mosaics (reference/mosaic.md) ──────────────────────────────────────────
+// Panels are plate-solved masters. mosaicCanvas grows a clone of one panel into a blank canvas that holds every
+// panel; reproject_to_reference then puts each panel on it (zero outside its footprint); panelOverlaps,
+// overlapFit and matchPanels bring the panels to one level before the join.
+
+function __window(id) {
+  var w = ImageWindow.windowById(id);
+  if (w.isNull) throw new Error("no view " + id);
+  return w;
+}
+
+// The celestial positions of a solved view's corners and edge midpoints.
+function __footprint(id) {
+  var w = __window(id);
+  if (!w.hasAstrometricSolution) throw new Error(id + " has no astrometric solution: plate solve it first");
+  var W = w.mainView.image.width, H = w.mainView.image.height;
+  return [[0, 0], [W, 0], [0, H], [W, H], [W / 2, 0], [W / 2, H], [0, H / 2], [W, H / 2]].map(function (p) {
+    return w.imageToCelestial(new Point(p[0], p[1]));
+  });
+}
+
+// Grows `canvasId` (a clone of the central panel, made with clone_image) so that every view of `ids` fits on it,
+// plus `margin` px, and sets it to 0. Its astrometric solution follows the crop. Returns the new size and margins.
+function mosaicCanvas(canvasId, ids, margin) {
+  margin = (margin === undefined) ? 16 : margin;
+  var w = __window(canvasId), img = w.mainView.image;
+  if (!w.hasAstrometricSolution) throw new Error(canvasId + " has no astrometric solution");
+  var W = img.width, H = img.height, minX = 0, minY = 0, maxX = W, maxY = H;
+  ids.forEach(function (id) {
+    __footprint(id).forEach(function (c) {
+      var p = w.celestialToImage(c);
+      minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
+      maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y);
+    });
+  });
+  var m = { left: Math.ceil(-minX) + margin, top: Math.ceil(-minY) + margin,
+            right: Math.ceil(maxX - W) + margin, bottom: Math.ceil(maxY - H) + margin };
+  var C = new Crop;
+  C.mode = 1;  // AbsolutePixels: positive margins add space
+  C.leftMargin = m.left; C.topMargin = m.top; C.rightMargin = m.right; C.bottomMargin = m.bottom;
+  C.executeOn(w.mainView);
+  var P = new PixelMath;
+  P.expression = "0"; P.useSingleExpression = true; P.createNewImage = false;
+  P.executeOn(w.mainView);
+  return { id: canvasId, width: w.mainView.image.width, height: w.mainView.image.height, margins: m,
+           solved: w.hasAstrometricSolution };
+}
+
+// Sampled rows of a view, channel c: calls fn(y, row) every `step` rows, row being a Float32Array.
+function __rows(img, c, step, fn) {
+  var W = img.width, row = new Float32Array(W);
+  for (var y = 0; y < img.height; y += step) {
+    img.getSamples(row, new Rect(0, y, W, y + 1), c);
+    fn(y, row);
+  }
+}
+
+function __step(img, target) {
+  return Math.max(1, Math.round(Math.sqrt(img.width * img.height / (target || 1500000))));
+}
+
+// Overlap of every pair of reprojected panels (same canvas): pixels where both are non-zero, as a fraction of
+// the smaller panel's footprint. Channel 0, sampled.
+function panelOverlaps(ids) {
+  var imgs = ids.map(function (id) { return __window(id).mainView.image; });
+  var step = __step(imgs[0]), area = ids.map(function () { return 0; }), both = {};
+  var rows = imgs.map(function (im) { return new Float32Array(im.width); });
+  for (var y = 0; y < imgs[0].height; y += step) {
+    for (var k = 0; k < imgs.length; ++k) imgs[k].getSamples(rows[k], new Rect(0, y, imgs[k].width, y + 1), 0);
+    for (var x = 0; x < imgs[0].width; x += step) {
+      var on = [];
+      for (var k2 = 0; k2 < imgs.length; ++k2) if (rows[k2][x] > 0) { area[k2]++; on.push(k2); }
+      for (var i = 0; i < on.length; ++i)
+        for (var j = i + 1; j < on.length; ++j) {
+          var key = on[i] + "," + on[j];
+          both[key] = (both[key] || 0) + 1;
+        }
+    }
+  }
+  var pairs = [];
+  for (var key2 in both) {
+    var ab = key2.split(",").map(Number);
+    pairs.push({ a: ids[ab[0]], b: ids[ab[1]], fraction: both[key2] / Math.max(1, Math.min(area[ab[0]], area[ab[1]])) });
+  }
+  pairs.sort(function (p, q) { return q.fraction - p.fraction; });
+  return { step: step, pairs: pairs, footprint: ids.map(function (id, k) { return { id: id, samples: area[k] }; }) };
+}
+
+// Fits `id` onto the panels of `refIds` where they overlap (the mean of the refs present there), per channel:
+// ref ≈ slope × id + offset. Both sides are noisy, so this is a Deming regression with the ratio of their noise
+// variances measured from neighbouring pixels (ordinary least squares would pull the slope towards 0). Stars are
+// left out where they show in either image: a pixel more than 8 sigma above the lowest of its ±6 neighbours in
+// the row (seeing differs between panels, and star pixels would bend the fit). Then two rounds of 3-sigma
+// clipping, and the brightest `cut` of what is left (default 0.995) for the subject's core.
+// Returns the fit and the level difference before and after it, pixel by pixel, in units of the noise around
+// the fit (levelBefore: id as it is; levelAfter: id with the fit applied).
+function overlapFit(refIds, id, cut) {
+  cut = cut || 0.995;
+  var img = __window(id).mainView.image;
+  var refs = refIds.map(function (r) { return __window(r).mainView.image; });
+  var step = __step(img), out = [], R = 6;
+  for (var c = 0; c < img.numberOfChannels; ++c) {
+    var xs = [], ys = [], dx = [], dy = [], ex = [], ey = [];
+    var rrows = refs.map(function (im) { return new Float32Array(im.width); });
+    var mean = new Float32Array(img.width), cnt = new Uint8Array(img.width);
+    __rows(img, c, step, function (y, row) {
+      for (var k = 0; k < refs.length; ++k) refs[k].getSamples(rrows[k], new Rect(0, y, refs[k].width, y + 1), Math.min(c, refs[k].numberOfChannels - 1));
+      for (var x0 = 0; x0 < img.width; ++x0) {  // the refs' mean where all of them that cover x0 are present
+        var s0 = 0, n0 = 0;
+        for (var k0 = 0; k0 < refs.length; ++k0) if (rrows[k0][x0] > 0) { s0 += rrows[k0][x0]; n0++; }
+        mean[x0] = n0 ? s0 / n0 : 0; cnt[x0] = n0;
+      }
+      for (var x = R; x + R < img.width; x += step) {
+        if (!(row[x] > 0) || !cnt[x]) continue;
+        var lx = Infinity, ly = Infinity, ok = true;
+        for (var d = -R; d <= R; ++d) {
+          if (!(row[x + d] > 0) || !cnt[x + d]) { ok = false; break; }
+          if (row[x + d] < lx) lx = row[x + d];
+          if (mean[x + d] < ly) ly = mean[x + d];
+        }
+        if (!ok) continue;
+        xs.push(row[x]); ys.push(mean[x]); dx.push(row[x + 1] - row[x]); dy.push(mean[x + 1] - mean[x]);
+        ex.push(row[x] - lx); ey.push(mean[x] - ly);
+      }
+    });
+    if (xs.length < 1000) { out.push({ channel: c, samples: xs.length, error: "overlap too small" }); continue; }
+    // noise of each side from neighbouring pixels: sigma = 1.4826 MAD(d) / sqrt(2)
+    var nx = 1.4826 * __pct(dx.map(Math.abs), 0.5) / Math.SQRT2, ny = 1.4826 * __pct(dy.map(Math.abs), 0.5) / Math.SQRT2;
+    var delta = nx > 0 ? (ny * ny) / (nx * nx) : 1, keep = [], stars = 0;
+    for (var i = 0; i < xs.length; ++i) {
+      if (ex[i] > 8 * nx || ey[i] > 8 * ny) stars++; else keep.push(i);
+    }
+    var cutX = __pct(keep.map(function (i1) { return xs[i1]; }), cut), cutY = __pct(keep.map(function (i1) { return ys[i1]; }), cut);
+    keep = keep.filter(function (i1) { return xs[i1] <= cutX && ys[i1] <= cutY; });
+    var slope = 1, offset = 0, sd = 0;
+    for (var round = 0; round < 3; ++round) {
+      var n2 = keep.length, mx = 0, my = 0, sxx = 0, syy = 0, sxy = 0;
+      keep.forEach(function (i2) { mx += xs[i2]; my += ys[i2]; });
+      mx /= n2; my /= n2;
+      keep.forEach(function (i2) { var a = xs[i2] - mx, b = ys[i2] - my; sxx += a * a; syy += b * b; sxy += a * b; });
+      slope = sxy !== 0 ? (syy - delta * sxx + Math.sqrt((syy - delta * sxx) * (syy - delta * sxx) + 4 * delta * sxy * sxy)) / (2 * sxy) : 1;
+      offset = my - slope * mx;
+      var res = keep.map(function (i3) { return ys[i3] - (slope * xs[i3] + offset); });
+      sd = Math.max(1e-6, 1.4826 * __pct(res.map(Math.abs), 0.5));
+      if (round < 2) keep = keep.filter(function (i4, k4) { return Math.abs(res[k4]) <= 3 * sd; });
+    }
+    var before = __pct(keep.map(function (i5) { return xs[i5] - ys[i5]; }), 0.5);
+    var after = __pct(keep.map(function (i6) { return slope * xs[i6] + offset - ys[i6]; }), 0.5);
+    out.push({ channel: c, samples: xs.length, stars: stars, used: keep.length, slope: slope, offset: offset, sigma: sd,
+               noise: { id: nx, refs: ny }, levelBefore: before / sd, levelAfter: after / sd });
+  }
+  return { id: id, refs: refIds, step: step, channels: out };
+}
+
+// Applies a fit from overlapFit to `id`, inside its footprint only (outside stays 0, so the join still sees it).
+function applyLevel(id, fit) {
+  var P = new PixelMath, ex = fit.channels.map(function (f) {
+    return f.error ? "$T" : "iif($T > 0, max(1e-6, " + f.slope.toFixed(8) + " * $T + (" + f.offset.toFixed(8) + ")), 0)";
+  });
+  P.useSingleExpression = ex.length === 1;
+  P.expression = ex[0]; P.expression1 = ex[1] || ""; P.expression2 = ex[2] || "";
+  P.createNewImage = false; P.truncate = true; P.truncateLower = 0; P.truncateUpper = 1;
+  P.executeOn(__window(id).mainView);
+  return id;
+}
+
+// Brings every panel to the level of `refId`: panels joined one after the other, the one with the largest
+// overlap with those already done first, each fitted onto all of them. Returns the order, each fit and the
+// check after it (overlapFit again on the levelled panel: its levelBefore is the difference left, its slope
+// should be 1). gate (G11): for every panel and channel, difference left ≤ 0.5 sigma and |slope − 1| ≤ 0.02.
+function matchPanels(ids, refId, dryRun) {
+  var ov = panelOverlaps(ids), done = [refId], left = ids.filter(function (id) { return id !== refId; }), steps = [];
+  while (left.length) {
+    var best = null;
+    ov.pairs.forEach(function (p) {
+      var cand = done.indexOf(p.a) >= 0 && left.indexOf(p.b) >= 0 ? p.b : (done.indexOf(p.b) >= 0 && left.indexOf(p.a) >= 0 ? p.a : null);
+      if (cand && (!best || p.fraction > best.fraction)) best = { id: cand, fraction: p.fraction };
+    });
+    if (!best) return { error: "panels with no overlap with the others: " + left.join(", "), overlaps: ov, steps: steps };
+    var fit = overlapFit(done, best.id);
+    if (!dryRun) applyLevel(best.id, fit);
+    var check = dryRun ? null : overlapFit(done, best.id);
+    var pass = !!check && check.channels.every(function (f) {
+      return !f.error && Math.abs(f.levelBefore) <= 0.5 && Math.abs(f.slope - 1) <= 0.02;
+    });
+    steps.push({ id: best.id, overlap: best.fraction, fit: fit, check: check, pass: dryRun ? null : pass });
+    done.push(best.id);
+    left.splice(left.indexOf(best.id), 1);
+  }
+  return { reference: refId, order: done, overlaps: ov, steps: steps,
+           gate: dryRun ? null : (steps.every(function (s) { return s.pass; }) ? "pass" : "fail") };
+}

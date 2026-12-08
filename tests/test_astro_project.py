@@ -7,6 +7,7 @@ telescopes, site), the agent's research.json and report.json, and a pixinsight-c
 Run: python3 -m unittest discover -s tests
 """
 import json
+import math
 import shutil
 import subprocess
 import sys
@@ -490,6 +491,122 @@ class LocalTest(unittest.TestCase):
         self.assertTrue((data / "lights" / "2026-09-05" / "D1" / "real.fit").is_file())
         self.assertTrue(all(q.is_symlink() for q in (data / "calibrations").rglob("*.fit")))
         self.assertEqual(len(list((data / "calibrations").rglob("*.fit"))), 9)
+
+
+def write_mosaic(raw: Path, named: bool = True) -> None:
+    """An ASIAIR 2x2 plan on M 31 with panel 2-2 never shot, as Nebulis #92 found it: one folder per panel,
+    'M 31_<row>-<col>' in OBJECT and in the file names. Panel 2-1 has fewer frames. With named=False, the same
+    pointings under one plain name (panels found by pointing only)."""
+    centre = {"1-1": (10.0, 41.0), "1-2": (10.0 + 0.85 / math.cos(math.radians(41.0)), 41.0), "2-1": (10.0, 40.5)}
+    count = {"1-1": 4, "1-2": 4, "2-1": 1}
+    for pid, (ra, dec) in centre.items():
+        target = f"M 31_{pid}" if named else "M 31"
+        for i in range(count[pid]):
+            cards = header("2026-12-02", "L-Pro", i) | {"IMAGETYP": "Light Frame", "OBJECT": target, "RA": ra, "DEC": dec,
+                                                         "EXPTIME": 120.0, "GAIN": 100}
+            raw_frame(raw / "Light" / target, f"Light_{target}_120.0s_Bin1_L-Pro_gain100_20261202-21{i:02d}00_-8.0C_{pid}_{i:04d}.fit", cards)
+    for i in range(3):
+        raw_frame(raw / "Dark", f"Dark_120s_{i}.fit", {"IMAGETYP": "Dark Frame", "INSTRUME": "ZWO ASI585MC Air", "EXPTIME": 120.0,
+                                                       "GAIN": 100, "XBINNING": 1, "CCD-TEMP": -8.0, "DATE-OBS": "2026-11-20T10:00:00"})
+        raw_frame(raw / "Flat", f"Flat_LPro_{i}.fit", {"IMAGETYP": "Flat Frame", "INSTRUME": "ZWO ASI585MC Air", "EXPTIME": 0.3,
+                                                      "GAIN": 100, "XBINNING": 1, "FILTER": "L-Pro", "SITELONG": "+06 18 00",
+                                                      "DATE-OBS": "2026-12-02T17:00:00"})
+        raw_frame(raw / "Bias", f"Bias_{i}.fit", {"IMAGETYP": "Bias Frame", "INSTRUME": "ZWO ASI585MC Air", "EXPTIME": 0.0001,
+                                                 "GAIN": 100, "XBINNING": 1, "DATE-OBS": "2026-11-20T10:05:00"})
+
+
+class PanelsTest(unittest.TestCase):
+    """astro_project.py panels: mosaics, from the names or the pointings."""
+
+    def setUp(self):
+        base = Path(tempfile.mkdtemp())
+        self.raw = base / "ASIAIR"
+        self.ws = base / "M31"
+        (self.ws / "output").mkdir(parents=True)
+
+    def run_cli(self, *args):
+        return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True, timeout=60)
+
+    def local(self, *extra):
+        return self.run_cli("local", self.ws, "--lights", self.raw / "Light", "--calibration", self.raw / "Dark", self.raw / "Flat",
+                            self.raw / "Bias", *extra)
+
+    def test_panel_names(self):
+        sys.path.insert(0, str(SCRIPT.parent))
+        import astro_project as ap
+        self.assertEqual(ap.panel_of("M 31_1-2"), ("M 31", "1-2"))
+        self.assertEqual(ap.panel_of("M 31", "Light_M 31_2-1_120.0s_Bin1_None_gain100_20261202-210634_56.6deg_-8.0C_0012.fit"),
+                         ("M 31", "2-1"))
+        self.assertEqual(ap.panel_of("NGC 7000 Panel 3"), ("NGC 7000", "P3"))
+        self.assertEqual(ap.panel_of("NGC 7000", "NGC 7000_Panel_2_LIGHT_300s_0001.fits"), ("NGC 7000", "P2"))
+        for name in ("Sh2-129", "M 2-9", "Hu 1-2", "IC 1396", "NGC 891"):  # dashed designations are not panels
+            self.assertEqual(ap.panel_of(name), (name, None), name)
+        self.assertEqual(ap.panel_of("M 31_0-1")[1], None)
+
+    def test_mosaic_from_names(self):
+        write_mosaic(self.raw)
+        r = self.local("--object", "M 31")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        data = self.ws / "data" / "M_31"
+        m = json.loads((data / "manifest.json").read_text())
+        self.assertEqual(m["totals"]["lights"], 9)
+        self.assertEqual(sorted({f["panel"] for f in m["frames"]}), ["1-1", "1-2", "2-1"])
+        r = self.run_cli("panels", self.ws, "--link")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("mosaic · 3 panels · 2x2 grid · panels from the names", r.stdout)
+        p = json.loads((self.ws / "agentic" / "work" / "panels.json").read_text())
+        self.assertEqual([q["id"] for q in p["panels"]], ["1-1", "1-2", "2-1"])
+        ov = {(x["a"], x["b"]): x["overlap"] for x in p["pairs"]}
+        self.assertAlmostEqual(ov[("1-1", "1-2")], 1 - 0.85 / p["field_deg"][0], delta=0.02)
+        self.assertAlmostEqual(ov[("1-1", "2-1")], 1 - 0.5 / p["field_deg"][1], delta=0.02)
+        self.assertTrue(any("L-Pro: 0.03 h to 0.13 h per panel" in w for w in p["warnings"]), p["warnings"])
+        # the WBPP input: PANEL_<id> folders of links, the calibration alongside
+        wb = self.ws / "agentic" / "work" / "wbpp_input"
+        self.assertEqual(sorted(q.name for q in (wb / "lights" / "2026-12-02" / "L-Pro").iterdir()), ["PANEL_1-1", "PANEL_1-2", "PANEL_2-1"])
+        self.assertEqual(len(list((wb / "lights").rglob("*.fit"))), 9)
+        self.assertTrue(all(q.is_symlink() and q.resolve().is_file() for q in wb.rglob("*.fit")))
+        self.assertTrue(all(str(q.resolve()).startswith(str(self.raw.resolve())) for q in wb.rglob("*.fit")))
+        self.assertEqual(len(list((wb / "calibrations").rglob("*.fit"))), 9)
+        self.assertIn('"PANEL", "mode": "post"', r.stdout)
+        # rebuilt with a reject; refused over a foreign WBPP input
+        rej = self.ws / "agentic" / "work" / "rejected.txt"
+        rej.write_text(next((wb / "lights").rglob("*.fit")).name + "\n")
+        self.assertEqual(self.run_cli("panels", self.ws, "--link", "--reject", rej).returncode, 0)
+        self.assertEqual(len(list((wb / "lights").rglob("*.fit"))), 8)
+        (wb / "light").mkdir()
+        r = self.run_cli("panels", self.ws, "--link")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("earlier WBPP input", r.stderr)
+        # rig.json and the descriptions say it is a mosaic
+        self.run_cli("scan", self.ws, "--set", "capture_location.site=Backyard", "capture_location.bortle=4",
+                     "telescope.aperture_mm=91")
+        rig = json.loads((self.ws / "output" / "rig.json").read_text())
+        self.assertEqual((rig["mosaic"]["panels"], rig["mosaic"]["layout"]), (3, "2x2"))
+        r = self.run_cli("validate", self.ws / "output" / "rig.json")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        r = self.run_cli("project", self.ws)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        desc = json.loads((self.ws / "output" / "project.json").read_text())["description"]
+        self.assertIn("Mosaic of 3 panels (2 × 2 grid): 1-1 4 subs; 1-2 4 subs; 2-1 1 subs", desc)
+        self.assertIn("one master per filter set and panel, joined by astrometry", desc)
+
+    def test_mosaic_from_pointing_and_single_field(self):
+        write_mosaic(self.raw, named=False)
+        self.assertEqual(self.local("--object", "M 31").returncode, 0)
+        r = self.run_cli("panels", self.ws)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("mosaic · 3 panels · panels from the pointing", r.stdout)
+        p = json.loads((self.ws / "agentic" / "work" / "panels.json").read_text())
+        self.assertEqual(sorted(q["frames"] for q in p["panels"]), [1, 4, 4])
+        # one field: not a mosaic, and rig.json has no mosaic block
+        ws2 = self.ws.parent / "Sh2-105"
+        (ws2 / "output").mkdir(parents=True)
+        raw2 = self.ws.parent / "raw2"
+        write_raw(raw2, d2_flats=True)
+        self.run_cli("local", ws2, "--lights", raw2 / "Light", "--calibration", raw2 / "Dark", raw2 / "Flat", raw2 / "Bias")
+        r = self.run_cli("panels", ws2)
+        self.assertIn("not a mosaic", r.stdout)
+        self.assertFalse(json.loads((ws2 / "agentic" / "work" / "panels.json").read_text())["mosaic"])
 
 
 if __name__ == "__main__":

@@ -22,6 +22,24 @@ astroagent talks to Nebulis only through the Nebulis Connector, the PixInsight s
   - Without Nebulis, the sub review is SubframeSelector (Stage 4b moves to Stage 2), the calibration plan is the local manifest, there is no download, and the archive stays in `output/`.
   - `scan --from <previous rig.json>` fills the rig and site fields still empty, so the user is asked once across projects.
   - README and site in four languages: Nebulis is optional in the requirements, install step 3 and the install prompt.
+- Mosaics (#17):
+  - New `astro_project.py panels WS [--link]` finds the panels:
+    - from the names (ASIAIR `<target>_<row>-<col>` as Nebulis #92 reads them, NINA `<target> Panel <n>`), or from the pointings;
+    - writes `agentic/work/panels.json` with frames and hours per panel and filter, the overlaps estimated from the headers, and warnings (no overlap, a filter missing, unequal integration);
+    - with `--link`, builds a WBPP input with one `PANEL_<id>` folder per panel (links only).
+  - `local` takes a mosaic's panels as one object.
+  - `scan` adds `mosaic` to `rig.json`, and the project description, AstroBin fields and Reddit post say it.
+  - New helpers in `astro-helpers.js`:
+    - `mosaicCanvas` grows the central panel into a blank canvas that holds every panel, its solution following the crop;
+    - `panelOverlaps` measures the overlaps;
+    - `overlapFit` fits one panel's level onto others with a Deming regression on the overlap;
+    - `applyLevel` applies a fit;
+    - `matchPanels` levels every panel, in overlap order, with gate G11.
+  - New `reference/mosaic.md` covers the whole workflow:
+    - WBPP with `PANEL` as a `post` keyword and one registration reference per panel;
+    - crop, BXT correction, plate solving and gradient correction per panel;
+    - the join: canvas, `reproject_to_reference`, level match, GradientMergeMosaic, then the level and the solution brought back.
+  - New gates: G10 overlap, G11 levels, G12 astrometry of the joined image. The whole chain was checked in PixInsight on synthetic panels with a known level difference (× 0.8 + 0.02). The fit found the correction within 0.2 %, and within 0.5 % with stars of different seeing in each panel, which are left out of the fit. The join follows the panels within 0.2 σ, with no step at the seams.
 - CI parses `nebulis-io.js` and checks it holds no preprocessor directive (`run_pjsr` includes files as they are).
 
 ## 0.6.0 (2026-11-22)

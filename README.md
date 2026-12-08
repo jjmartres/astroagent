@@ -293,6 +293,7 @@ Good to know:
 - **Let a stage run alone.** Say *"run stacking without asking"*: that stage no longer waits, for this session only.
 - **Document a target.** *"Document Sh2-105"* or *"make the process icons for this session"* uses the `astro-project` skill on an existing workspace.
 - **Without Nebulis.** *"Process the lights in ~/Astro/NGC7000 with the darks and flats in ~/Astro/Calibration"*: the agent reads the headers, groups the nights (turning at local noon), matches the calibration with the same rules, and links the files into `data/` without copying or touching them.
+- **Mosaics.** Panels shot as an ASIAIR or NINA mosaic, or found from their pointings, are stacked one by one (WBPP's `PANEL` keyword), corrected and plate solved one by one, then joined by astrometry. The levels are matched in the overlaps and the seams are checked, before the usual processing of one image.
 - **Nebulis on its own.** *"Which subs were bad last night on NGC 6888?"*, *"how many more hours on SII?"* or *"download Sh2-112 for stacking"* use only the `nebulis` skill.
 - **Change a value.** Answer a proposal with another value (*"denoise 0.4"*); the agent keeps it for the rest of the session and logs it.
 
@@ -306,7 +307,7 @@ The logo, its variants and icons are in `brand/` (usage in `brand/BRAND.md`). Th
 python3 -m unittest discover -s tests
 ```
 
-The tests run `astro_project.py` on a synthetic workspace (a Nebulis download with FITS headers, a connector call log), in the connector's layout and in the older export layout, and check the archive and its Nebulis report. They also run `local` on files as a capture program leaves them: nights after midnight, darks, flats and bias matched or reported missing, links made and rebuilt, the user's files untouched. The PixInsight side cannot run in CI: `astro-helpers.js` and `nebulis-io.js` are checked by hand on real data, and the Nebulis Connector's script API is tested in the Nebulis repository.
+The tests run `astro_project.py` on a synthetic workspace (a Nebulis download with FITS headers, a connector call log), in the connector's layout and in the older export layout, and check the archive and its Nebulis report. They also run `local` and `panels` on files as a capture program leaves them (a 2×2 ASIAIR mosaic among them): nights after midnight, darks, flats and bias matched or reported missing, links made and rebuilt, the user's files untouched. The PixInsight side cannot run in CI: `astro-helpers.js` and `nebulis-io.js` are checked by hand on real data, and the Nebulis Connector's script API is tested in the Nebulis repository.
 
 ## Status
 
