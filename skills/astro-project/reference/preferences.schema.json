@@ -1,0 +1,38 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/jjmartres/astroagent/skills/astro-project/reference/preferences.schema.json",
+  "title": "astroagent preferences ($ASTROAGENT_ROOT/preferences.json)",
+  "description": "The user's taste, shared by every project. Read at the start of each session (recipe init copies it into recipe.json), changed only by the user or with their OK (`astro_project.py prefs --set`).",
+  "type": "object",
+  "properties": {
+    "mode": { "type": "string", "enum": ["step", "autonomous"], "description": "the mode proposed at the start of a session" },
+    "checkpoints": {
+      "type": "array",
+      "description": "decisions that wait for the user in autonomous mode",
+      "items": { "type": "string", "enum": ["palette", "stretch", "finish", "crop", "publish"] }
+    },
+    "teach": { "type": "boolean", "description": "explain each process and measure the first time it appears" },
+    "palettes": { "type": "array", "items": { "type": "string" }, "description": "palettes to build first, in order (Foraxx, HOO, SHO…)" },
+    "stretch": {
+      "type": "object",
+      "properties": { "target_median": { "type": "number", "minimum": 0.05, "maximum": 0.4 } }
+    },
+    "noise_reduction": {
+      "type": "object",
+      "properties": { "nxt_denoise": { "type": "number", "minimum": 0, "maximum": 1 }, "nxt_detail": { "type": "number", "minimum": 0, "maximum": 1 } }
+    },
+    "deconvolution": {
+      "type": "object",
+      "properties": { "sharpen_stellar": { "type": "number", "minimum": 0, "maximum": 1 }, "sharpen_nonstellar": { "type": "number", "minimum": 0, "maximum": 1 } }
+    },
+    "stars": {
+      "type": "object",
+      "properties": { "reduction": { "type": "string", "enum": ["none", "light", "medium", "strong"] } }
+    },
+    "export": {
+      "type": "object",
+      "properties": { "formats": { "type": "array", "items": { "type": "string", "enum": ["xisf", "tif", "jpg", "png"] } } }
+    },
+    "notes": { "type": "string", "description": "anything else the user wants every session to know" }
+  }
+}

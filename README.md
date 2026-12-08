@@ -9,9 +9,9 @@
 
 # astroagent
 
-Agent skills to process astrophotography campaigns shot with my setup (Askar 91F, ZWO ASI585MC Air, Askar D1/D2 dual-band filters) from the **Nebulis** library, or from plain folders of lights and calibration frames, to a finished image in **PixInsight**, with an AI agent (Claude Code or OpenCode) that proposes every stage and waits for your approval.
+Agent skills to process astrophotography campaigns shot with my setup (Askar 91F, ZWO ASI585MC Air, Askar D1/D2 dual-band filters) from the **Nebulis** library, or from plain folders of lights and calibration frames, to a finished image in **PixInsight**, with an AI agent (Claude Code or OpenCode) that proposes every stage and waits for your approval, or, in autonomous mode, runs on its own up to the decisions of taste.
 
-> **AI-assisted, not AI-processed.** The language model never touches your image: it measures, proposes and waits for your go. Every operation runs in PixInsight, as a PixInsight process or a plug-in installed in it (BlurXTerminator, NoiseXTerminator, StarXTerminator), and is saved as process icons you can reload and run again yourself.
+> **AI-assisted, not AI-processed.** The language model never touches your image: it measures, proposes and waits for your go, at every stage or, in autonomous mode, at the checkpoints you choose (palette, stretch, finish, crop, publication). Every operation runs in PixInsight, as a PixInsight process or a plug-in installed in it (BlurXTerminator, NoiseXTerminator, StarXTerminator), and is saved as process icons you can reload and run again yourself.
 
 Nothing here modifies PixInsight or the connector: PixInsight is operated through [pixinsight-connector](https://github.com/mxcoppell/pixinsight-connector), used as published on npm. Nebulis is reached the same way, through the script API of its own PixInsight connector (the Nebulis Connector, shipped by Nebulis): astroagent carries no Nebulis client and never sees your API key. Nebulis is optional: without its connector, the agent works on your own folders, reads the FITS headers, matches the calibration with the same rules and links the files into the workspace without copying them. This repository holds only knowledge (skills), a project documentation script and two PJSR helpers.
 
@@ -34,8 +34,26 @@ flowchart TD
     end
     s4 --> s5
     s11 --> s12["12 · PROCESSING.md, publish to Nebulis"]
-    gate{{"Every stage: numbers, proposal, preview → your approval"}}
+    gate{{"Step by step: numbers, proposal, preview → your approval<br/>Autonomous: stops at your checkpoints and on a failed gate"}}
 ```
+
+The stages fall in four phases: **Prepare** (1–4b), **Stack** (5), **Linear** (6–8) and **Look and deliver** (9–12). Each phase ends on files: the locked list of frames, the masters, the finished linear images, the finals.
+
+At the start of a session you choose the mode:
+- **Step by step**: every stage measures, proposes with a preview and waits.
+- **Autonomous**: the agent takes its recommendation and your preferences, reports each stage in a few lines, and stops only at your checkpoints, on a failed gate, or when no option is clearly better.
+
+You can switch mode at any time ("continue on your own", "stop, I want to see each step").
+
+Three files make a session repeatable:
+
+| File | What it fixes |
+|---|---|
+| `output/inputs.json` | The exact frames stacked, with a fingerprint, locked at the end of Prepare. |
+| `output/recipe.json` | Every decision as it is taken, with its measures, parameters and gates. |
+| `$ASTROAGENT_ROOT/preferences.json` | Your taste for every project: default mode, checkpoints, palettes, stretch, noise reduction, star size. |
+
+With the same inputs and the same recipe, the session gives the same image. It resumes from these files even after PixInsight was closed, and it can go back to any stage ("the stretch was too strong") without stacking again. `PROCESSING.md` and the session report are built from them.
 
 ## Results
 
@@ -157,10 +175,12 @@ Each object is processed in `$ASTROAGENT_ROOT/<OBJECT>/` (default `~/Astro/Proce
 
 ```
 data/<OBJECT>/                 lights and calibration from Nebulis, or links to your folders, with manifest.json (read-only)
-agentic/                       connector scratch, previews, session file, call log
+agentic/                       connector scratch, previews, call logs; agentic/work/linear/ the linear images of phase 3
 output/wbpp/                   WBPP output and masters
 output/final/                  XISF, TIFF, JPEG
-output/PROCESSING.md           the processing log
+output/inputs.json             the frames stacked, locked at the end of phase 1 (schema-validated)
+output/recipe.json             every decision of the session (schema-validated); report.json is derived from it
+output/PROCESSING.md           the processing log, built from the two files above and the call logs
 output/rig.json                target, site, optics, camera, filters, sequences (schema-validated)
 output/project.json            PixInsight project description (Description field)
 output/doc/index.html          documentation page (Documentation field)
@@ -289,7 +309,9 @@ Open Claude Code or OpenCode in a terminal and ask in plain words. The agent loa
 
 Good to know:
 
-- **Pick up later.** Say *"continue Sh2-105"*: the agent reads its session file and resumes at the first stage not done.
+- **Pick up later.** Say *"continue Sh2-105"*: the agent reads `recipe.json`, reopens the files of the last phase done, and resumes at the next stage, even after PixInsight was closed.
+- **Go back.** *"The stretch was too strong"*: the stages from there are run again from the linear images, starting from what you had chosen.
+- **Step by step or autonomous.** Chosen at the start of each session, switched whenever you say so. *"Keep a weaker denoise as my default"* updates your preferences for the next projects.
 - **Let a stage run alone.** Say *"run stacking without asking"*: that stage no longer waits, for this session only.
 - **Document a target.** *"Document Sh2-105"* or *"make the process icons for this session"* uses the `astro-project` skill on an existing workspace.
 - **Without Nebulis.** *"Process the lights in ~/Astro/NGC7000 with the darks and flats in ~/Astro/Calibration"*: the agent reads the headers, groups the nights (turning at local noon), matches the calibration with the same rules, and links the files into `data/` without copying or touching them.

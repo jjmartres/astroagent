@@ -50,6 +50,6 @@ agentic/work/wbpp_input/light/NIGHT_<date>/<kept lights>   -> links to the raw l
 agentic/work/wbpp_input/dark/<set>/…, flat/…               -> links to the calibration frames
 ```
 
-Check with a `searchDirectory` in PJSR that PixInsight follows the links (count the files, read one header), then pass `agentic/work/wbpp_input` to `run_wbpp`. Write the excluded file names to `agentic/work/ss_flagged.txt` and the counts to the session file; `PROCESSING.md` lists them with their reason.
+Check with a `searchDirectory` in PJSR that PixInsight follows the links (count the files, read one header), then pass `agentic/work/wbpp_input` to `run_wbpp`. Write the excluded file names to `agentic/work/ss_flagged.txt` (one per line: `inputs --reject` reads it) and the counts and reasons to the stage's `measured` and `decision`; `inputs.json` lists the rejected files.
 
 Record the review in Nebulis too only if the user asks, since it changes the library for every later plan and download: `NebulisAPI.review(<OBJECT>, [{ frame: <localPath>, keep: false }, …], { dest })` (admin key), then check `unmatched` is empty.

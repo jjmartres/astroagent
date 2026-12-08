@@ -1,6 +1,6 @@
 # report.json
 
-Written by you at Stage 12 of astro-processing, from the session file (`agentic/work/astro-session.md`) and the call log, then rendered by `astro_project.py report` into `output/doc/session-report.html`. It records what happened; it is not a plan. A stage that was not run is `"skipped"` with the reason in `decision`.
+Derived from `output/recipe.json` by `astro_project.py recipe` on every write (the steps that are not `stale`, in stage order, plus `target`, `date`, `palette`, `path`, `summary`, `integration`, `outputs`, `environment`, `notes` and `mode`), then rendered by `astro_project.py report` into `output/doc/session-report.html`. A step piped to `recipe <WS> add` takes the fields below (`n` as a string or a number), plus `rule`, `inputs` and `outputs` (`recipe.schema.json`). It records what happened; it is not a plan. A stage that was not run is `"skipped"` with the reason in `decision`.
 
 ```json
 {
