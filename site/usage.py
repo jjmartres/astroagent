@@ -99,8 +99,8 @@ USAGE = {
         "a7": "Stored in Nebulis: the archive under Project archives, with the stage report Nebulis shows on the object page, and the final image under its 9 nights. The final image is open in PixInsight; every other view of this session is closed.",
         "tips_title": "Good to know",
         "tips": [
-            ("Pick up later", "Say “continue Sh2-105”: the agent reads its session file and resumes at the first stage not done."),
-            ("Let a stage run alone", "Say “run stacking without asking”: that stage no longer waits, for this session only."),
+            ("Pick up later, or go back", "Say “continue Sh2-105”: the agent reopens the files of the last phase done and resumes, even after PixInsight was closed. “The stretch was too strong” runs the stages again from there, without stacking again."),
+            ("Step by step or autonomous", "Chosen at the start of each session: every stage waits for you, or only the palette, the stretch, the finish, the crop and the publication. “Continue on your own” switches; “keep a weaker denoise as my default” goes to your preferences."),
             ("With or without Nebulis", "Without it, point at your folders: “process the lights in ~/Astro/NGC7000”; nothing is copied. With it, “which subs were bad last night on NGC 6888?” uses only the nebulis skill."),
             ("Change a value", "Answer a proposal with another value (“denoise 0.4”); the agent keeps it for the rest of the session and logs it."),
             ("Process a mosaic", "Say “process the M 31 mosaic”. Panels without a name in their files? “Group the panels by pointing”."),
@@ -129,8 +129,8 @@ USAGE = {
         "a7": "Rangé dans Nebulis : l'archive sous Project archives, avec le rapport par étape que Nebulis affiche sur la page de l'objet, et l'image finale sous ses 9 nuits. L'image finale reste ouverte dans PixInsight ; toutes les autres vues de la session sont fermées.",
         "tips_title": "Bon à savoir",
         "tips": [
-            ("Reprendre plus tard", "Dites « continue Sh2-105 » : l'agent relit son fichier de session et reprend à la première étape non terminée."),
-            ("Laisser une étape tourner seule", "Dites « lance l'empilement sans me demander » : cette étape n'attend plus, pour cette session seulement."),
+            ("Reprendre plus tard, ou revenir en arrière", "Dites « continue Sh2-105 » : l'agent rouvre les fichiers de la dernière phase terminée et reprend, même après la fermeture de PixInsight. « Le stretch était trop fort » refait les étapes à partir de là, sans réempiler."),
+            ("Pas à pas ou autonome", "Choisi au début de chaque session : chaque étape vous attend, ou seulement la palette, le stretch, la finition, le cadrage et la publication. « Continue seul » bascule ; « garde un denoise plus léger par défaut » va dans vos préférences."),
             ("Avec ou sans Nebulis", "Sans lui, indiquez vos dossiers : « traite les lights de ~/Astro/NGC7000 » ; rien n'est copié. Avec lui, « quels subs étaient mauvais hier soir sur NGC 6888 ? » n'utilise que le skill nebulis."),
             ("Changer une valeur", "Répondez à une proposition avec une autre valeur (« denoise 0,4 ») ; l'agent la garde pour la suite de la session et la consigne."),
             ("Traiter une mosaïque", "Dites « traite la mosaïque de M 31 ». Des panneaux sans nom dans leurs fichiers ? « Regroupe les panneaux par pointage »."),
@@ -159,8 +159,8 @@ USAGE = {
         "a7": "Guardado en Nebulis: el archivo en Project archives, con el informe por etapas que Nebulis muestra en la página del objeto, y la imagen final con sus 9 noches. La imagen final sigue abierta en PixInsight; el resto de vistas de la sesión están cerradas.",
         "tips_title": "Conviene saber",
         "tips": [
-            ("Retomar más tarde", "Di «continúa Sh2-105»: el agente relee su archivo de sesión y sigue en la primera etapa pendiente."),
-            ("Dejar que una etapa vaya sola", "Di «apila sin preguntarme»: esa etapa ya no espera, solo en esta sesión."),
+            ("Retomar más tarde, o volver atrás", "Di «continúa Sh2-105»: el agente reabre los archivos de la última fase terminada y sigue, incluso después de cerrar PixInsight. «El estirado quedó demasiado fuerte» rehace las etapas desde ahí, sin volver a apilar."),
+            ("Paso a paso o autónomo", "Se elige al empezar cada sesión: cada etapa te espera, o solo la paleta, el estirado, el acabado, el encuadre y la publicación. «Sigue tú solo» cambia de modo; «guarda un denoise más suave por defecto» va a tus preferencias."),
             ("Con o sin Nebulis", "Sin él, indica tus carpetas: «procesa las lights de ~/Astro/NGC7000»; no se copia nada. Con él, «¿qué tomas salieron mal anoche en NGC 6888?» solo usa el skill nebulis."),
             ("Cambiar un valor", "Responde a una propuesta con otro valor («denoise 0,4»); el agente lo mantiene el resto de la sesión y lo registra."),
             ("Procesar un mosaico", "Di «procesa el mosaico de M 31». ¿Paneles sin nombre en sus archivos? «Agrupa los paneles por apuntado»."),
@@ -189,8 +189,8 @@ USAGE = {
         "a7": "Salvato in Nebulis: l'archivio in Project archives, con il report per fasi che Nebulis mostra nella pagina dell'oggetto, e l'immagine finale con le sue 9 notti. L'immagine finale resta aperta in PixInsight; tutte le altre viste della sessione sono chiuse.",
         "tips_title": "Da sapere",
         "tips": [
-            ("Riprendere più tardi", "Di' «continua Sh2-105»: l'agente rilegge il suo file di sessione e riparte dalla prima fase non conclusa."),
-            ("Lasciare andare da sola una fase", "Di' «integra senza chiedermi»: quella fase non aspetta più, solo per questa sessione."),
+            ("Riprendere più tardi, o tornare indietro", "Di' «continua Sh2-105»: l'agente riapre i file dell'ultima fase conclusa e riparte, anche dopo la chiusura di PixInsight. «Lo stretch era troppo forte» rifà le fasi da lì, senza integrare di nuovo."),
+            ("Passo passo o autonomo", "Si sceglie all'inizio di ogni sessione: ogni fase ti aspetta, oppure solo palette, stretch, rifinitura, ritaglio e pubblicazione. «Continua da solo» cambia modalità; «tieni un denoise più leggero come predefinito» va nelle tue preferenze."),
             ("Con o senza Nebulis", "Senza, indica le tue cartelle: «elabora le light di ~/Astro/NGC7000»; non si copia nulla. Con Nebulis, «quali sub erano cattivi ieri sera su NGC 6888?» usa solo la skill nebulis."),
             ("Cambiare un valore", "Rispondi a una proposta con un altro valore («denoise 0,4»); l'agente lo tiene per il resto della sessione e lo registra."),
             ("Elaborare un mosaico", "Di «elabora il mosaico di M 31». Pannelli senza nome nei file? «Raggruppa i pannelli per puntamento»."),

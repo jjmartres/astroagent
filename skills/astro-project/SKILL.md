@@ -73,7 +73,7 @@ Start from `agentic/work/nebulis/object.json` when there is one (Nebulis already
 
 Called from Stage 12 of astro-processing, after `PROCESSING.md` is written.
 
-1. **report.json.** Write `output/report.json` from the session file and the call log, following `reference/report.md`: one entry per stage with its status, what was measured, the proposal, the reason, the user's decision, the parameters applied and the gates with their values. Facts only, from the session: no stage or value that did not happen.
+1. **report.json** is derived from `output/recipe.json` each time `recipe <WS> add` or `set` writes it (`reference/report.md`): nothing to write. Check that every stage run is in it. A stage missing from the recipe is added with `recipe <WS> add`, facts only: no stage or value that did not happen. Sessions started before 0.7 have no recipe: write `report.json` by hand from their session file, as before.
 2. **Pages.** `astro_project.py report <WS>`, then `astro_project.py doc <WS>` (the doc page links to the session report and shows `output/final/*_web.jpg` when present). Open each in a browser or describe them; check that numbers match PROCESSING.md.
 3. **Process icons.** `astro_project.py icons <WS> [--from-seq N] [--exclude-view REGEX]` reads the pixinsight-connector call logs (`agentic/**/*.jsonl`), keeps the processing calls that succeeded and the process instances they ran, and writes `agentic/work/icons.js`. Leave out an abandoned attempt (`--from-seq`) and rejected candidates or diagnostic views (`--exclude-view`), and check the printed list against PROCESSING.md. Run `agentic/work/icons.js` with `run_pjsr_file` (it writes `agentic/work/icons-result.json` itself and returns a summary); then `astro_project.py xpsm <WS>`. PixInsight itself serializes each instance (`toSource("XPSM 1.0")`), so parameter names and values are exactly what ran. Report the icons that could not be converted. Details and limits: `reference/process-icons.md`.
 4. **project.json** again (step 3), so it carries the palette.
@@ -85,12 +85,12 @@ Called from Stage 12 of astro-processing, after `PROCESSING.md` is written.
 ```text
 <NAME>_processing.zip
 ├── PROCESSING.md
-├── rig.json  research.json  report.json  project.json  [astrobin.json]  [reddit.json]
+├── rig.json  research.json  inputs.json  recipe.json  report.json  project.json  [astrobin.json]  [reddit.json]
 ├── <NAME>.xpsm
 ├── doc/            index.html, session-report.html, previews/
 ├── final/          <NAME>.xisf, <NAME>.tif, <NAME>.jpg, <NAME>_web.jpg
 ├── pixinsight/     <NAME>.pxiproject/   (when saved)
-├── session/        astro-session.md, call-log.md, ss_flagged.txt, subframeselector*.csv
+├── session/        ss_flagged.txt, subframeselector*.csv (astro-session.md, call-log.md from older sessions)
 └── nebulis/        report.json   (what Nebulis shows; the root report.json is astroagent's own)
 ```
 

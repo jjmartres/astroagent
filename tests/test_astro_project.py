@@ -7,6 +7,7 @@ telescopes, site), the agent's research.json and report.json, and a pixinsight-c
 Run: python3 -m unittest discover -s tests
 """
 import json
+import os
 import math
 import shutil
 import subprocess
@@ -607,6 +608,142 @@ class PanelsTest(unittest.TestCase):
         r = self.run_cli("panels", ws2)
         self.assertIn("not a mosaic", r.stdout)
         self.assertFalse(json.loads((ws2 / "agentic" / "work" / "panels.json").read_text())["mosaic"])
+
+
+class SessionTest(unittest.TestCase):
+    """inputs, recipe, status, log and prefs: the files that make a session deterministic."""
+
+    def setUp(self):
+        base = Path(tempfile.mkdtemp())
+        self.raw, self.ws, self.root = base / "raw", base / "Sh2-105", base
+        (self.ws / "output").mkdir(parents=True)
+        write_raw(self.raw, d2_flats=True)
+        r = self.run_cli("local", self.ws, "--lights", self.raw / "Light", "--calibration", self.raw / "Dark", self.raw / "Flat", self.raw / "Bias")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def run_cli(self, *args, stdin=None):
+        env = dict(os.environ, ASTROAGENT_ROOT=str(self.root))
+        return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True, timeout=60,
+                              input=stdin, env=env)
+
+    def out(self, name):
+        return json.loads((self.ws / "output" / name).read_text())
+
+    def add(self, step):
+        r = self.run_cli("recipe", self.ws, "add", stdin=json.dumps(step))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return r
+
+    def test_prefs(self):
+        r = self.run_cli("prefs")
+        self.assertIn('"mode": "step"', r.stdout)
+        self.assertIn("defaults", r.stdout)
+        r = self.run_cli("prefs", "--set", "mode=autonomous", "palettes=Foraxx,HOO", "stretch.target_median=0.15", "checkpoints=palette,publish")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        p = json.loads((self.root / "preferences.json").read_text())
+        self.assertEqual((p["mode"], p["palettes"], p["stretch"]["target_median"], p["checkpoints"]),
+                         ("autonomous", ["Foraxx", "HOO"], 0.15, ["palette", "publish"]))
+        r = self.run_cli("prefs", "--set", "mode=fast")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("mode: must be one of", r.stderr)
+        self.assertEqual(json.loads((self.root / "preferences.json").read_text())["mode"], "autonomous")
+
+    def test_inputs_lock_and_check(self):
+        r = self.run_cli("inputs", self.ws)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("inputs locked:", r.stdout)
+        inp = self.out("inputs.json")
+        lights = [f for f in inp["frames"] if f["type"] == "light"]
+        self.assertEqual(inp["totals"]["lights"], len(lights))
+        self.assertTrue(all(f["night"] and f["filter"] and len(f["digest"]) == 64 for f in lights))
+        self.assertEqual({f["type"] for f in inp["frames"]} - {"light"}, {"dark", "flat", "bias"})
+        self.assertEqual(self.run_cli("validate", self.ws / "output" / "inputs.json").returncode, 0)
+        # the same files: the same fingerprint, check passes, a rebuild is allowed
+        self.assertEqual(self.run_cli("inputs", self.ws, "--check").returncode, 0)
+        self.assertEqual(self.run_cli("inputs", self.ws).returncode, 0)
+        self.assertEqual(self.out("inputs.json")["fingerprint"], inp["fingerprint"])
+        # a light left out: check says so, a new lock needs --force
+        rej = self.ws / "agentic" / "work" / "rejected.txt"
+        rej.parent.mkdir(parents=True, exist_ok=True)
+        rej.write_text(Path(lights[0]["path"]).name + "\n")
+        r = self.run_cli("inputs", self.ws, "--reject", rej)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("locked", r.stderr)
+        self.assertEqual(self.run_cli("inputs", self.ws, "--reject", rej, "--force").returncode, 0)
+        self.assertEqual(self.out("inputs.json")["totals"]["rejected"], 1)
+        r = self.run_cli("inputs", self.ws, "--check")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("added: 1", r.stdout)
+
+    def test_recipe_phases_status_and_rerun(self):
+        (self.root / "preferences.json").write_text(json.dumps({"mode": "autonomous", "checkpoints": ["stretch", "publish"]}))
+        r = self.run_cli("recipe", self.ws, "init")
+        self.assertIn("mode autonomous", r.stdout)
+        self.add({"n": 1, "decision": "9 nights, narrowband"})
+        # later stages need the inputs locked
+        r = self.run_cli("recipe", self.ws, "add", stdin=json.dumps({"n": 5}))
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("lock the inputs", r.stderr)
+        for n in (0, 2, 3, 4, "4b"):
+            self.add({"n": n, "status": "skipped" if n == 4 else "done"})
+        self.assertEqual(self.run_cli("inputs", self.ws).returncode, 0)
+        self.assertEqual(self.out("recipe.json")["inputs"]["fingerprint"], self.out("inputs.json")["fingerprint"])
+        self.assertEqual(self.run_cli("recipe", self.ws, "phase", "prepare").returncode, 0)
+        masters = self.ws / "output" / "wbpp" / "master"
+        masters.mkdir(parents=True)
+        (masters / "masterLight_D1.xisf").write_bytes(b"x" * 10)
+        self.add({"n": 5, "params": {"run_wbpp": {"reference": "auto"}}, "gates": [{"id": "G2", "value": "SNR 212", "pass": True}]})
+        r = self.run_cli("recipe", self.ws, "phase", "stack")
+        self.assertEqual(r.returncode, 2)  # no outputs
+        self.assertEqual(self.run_cli("recipe", self.ws, "phase", "stack", "--outputs", "output/wbpp/master/masterLight_D1.xisf").returncode, 0)
+        linear = self.ws / "agentic" / "work" / "linear"
+        linear.mkdir(parents=True)
+        (linear / "Ha.xisf").write_bytes(b"x"); (linear / "OIII.xisf").write_bytes(b"x")
+        for n in (6, 7, 8):
+            self.add({"n": n})
+        self.run_cli("recipe", self.ws, "phase", "linear", "--outputs", "agentic/work/linear/Ha.xisf", "agentic/work/linear/OIII.xisf")
+        self.add({"n": 9, "decision": "s2", "rule": {"target_median": 0.18}, "params": {"run_stretch": {"target_median": 0.18}},
+                  "auto": False})
+        rec = self.out("recipe.json")
+        self.assertTrue(next(s for s in rec["steps"] if s["n"] == "8")["auto"])
+        self.assertFalse(next(s for s in rec["steps"] if s["n"] == "9")["auto"])
+        # report.json is derived, in stage order, with integer stage numbers
+        rep = self.out("report.json")
+        self.assertEqual([s["n"] for s in rep["stages"]][:7], [0, 1, 2, 3, 4, "4b", 5])
+        self.assertEqual(rep["stages"][-1]["decision"], "s2")
+        r = self.run_cli("status", self.ws)
+        self.assertIn("next: stage 10 (Composition and finishing)", r.stdout)
+        self.assertIn("Linear", r.stdout)
+        # re-run from the stretch: 9 goes stale, the look phase restarts from the linear files
+        r = self.run_cli("recipe", self.ws, "rerun-from", "9")
+        self.assertIn("1 later decision(s) marked stale", r.stdout)
+        self.assertIn("agentic/work/linear/Ha.xisf", r.stdout)
+        self.assertNotIn(9, [s["n"] for s in self.out("report.json")["stages"]])
+        r = self.run_cli("status", self.ws)
+        self.assertIn("next: stage 9", r.stdout)
+        self.assertIn("resume from:", r.stdout)
+        self.assertIn("checkpoint at this stage: stretch", r.stdout)
+        self.add({"n": 9, "decision": "s1", "params": {"run_stretch": {"target_median": 0.12}}})
+        s9 = next(s for s in self.out("recipe.json")["steps"] if s["n"] == "9")
+        self.assertEqual((s9["status"], s9["decision"], s9["previous"][0]["decision"]), ("done", "s1", "s2"))
+        # mode switch mid-session
+        r = self.run_cli("recipe", self.ws, "mode", "step")
+        self.assertIn("mode: step from stage 10", r.stdout)
+        self.assertEqual(self.out("recipe.json")["modeChanges"][0]["to"], "step")
+        self.assertEqual(self.run_cli("recipe", self.ws, "set", "palette=Foraxx", "path=narrowband").returncode, 0)
+        self.assertEqual(self.out("report.json")["palette"], "Foraxx")
+        self.assertEqual(self.run_cli("recipe", self.ws, "set", "steps=[]").returncode, 2)
+        self.assertEqual(self.run_cli("validate", self.ws / "output" / "recipe.json").returncode, 0)
+        # PROCESSING.md from the recipe and the inputs
+        r = self.run_cli("log", self.ws)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        md = (self.ws / "output" / "PROCESSING.md").read_text()
+        for text in ("# Sh2-105 · Foraxx", "## Data", "## Prepare", "## Stack", "| 9 Stars out, stretch | s1 |", "Phase output: `agentic/work/linear/Ha.xisf`",
+                     "Mode: step (changed: autonomous → step at stage 10)"):
+            self.assertIn(text, md)
+        # an unknown stage is refused
+        r = self.run_cli("recipe", self.ws, "add", stdin=json.dumps({"n": 13}))
+        self.assertEqual(r.returncode, 2)
 
 
 if __name__ == "__main__":

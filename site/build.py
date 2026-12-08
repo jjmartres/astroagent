@@ -158,14 +158,14 @@ def page(lang):
     switch = "".join(
         f'<a href="{pre}{"" if l == "en" else l + "/"}" hreflang="{l}" lang="{l}"'
         f'{CURRENT if l == lang else ""}>{l.upper()}</a>' for l in ORDER)
-    phases = [("ph1", [1, 2, 3, 4]), ("ph2", [5, 6]), ("ph3", [7, 8, 9, 10]), ("ph4", [11, 12])]
+    phases = [("ph1", [1, 2, 3, 4]), ("ph2", [5]), ("ph3", [6, 7, 8]), ("ph4", [9, 10, 11, 12])]
     stages = "".join(
         f'<li><h4>{esc(t[pk])}</h4><ol start="{steps[0]}">'
         + "".join(f'<li><span class="num">{n:02d}</span>{esc(t[f"s{n}"])}</li>' for n in steps)
         + "</ol></li>" for pk, steps in phases)
     gains = "".join(f'<article class="gain">{icon(f"g{i}")}<h3>{esc(t[f"g{i}"])}</h3><p>{esc(t[f"g{i}d"])}</p></article>'
                     for i in range(1, 7))
-    know = "".join(f'<li><h4>{esc(t[f"f{i}"])}</h4><p>{esc(t[f"f{i}d"])}</p></li>' for i in (1, 2, 3, 7, 8))
+    know = "".join(f'<li><h4>{esc(t[f"f{i}"])}</h4><p>{esc(t[f"f{i}d"])}</p></li>' for i in (1, 2, 3, 7, 8, 9))
     loop = "".join(f'<li><span class="step">{i}</span><h3>{esc(t[f"l{i}"])}</h3><p>{esc(t[f"l{i}d"])}</p></li>' for i in range(1, 4))
     chat = render_session(u)
     def result(i, img, w, h, alt):

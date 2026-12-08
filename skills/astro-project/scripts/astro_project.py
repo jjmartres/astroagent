@@ -42,7 +42,19 @@ Commands:
         --from fills what is still empty from a previous project's rig.json; --set fills or corrects a field
         (dotted path, e.g. capture_location.elevation_m=750, filters.D1="Askar D1, Ha + OIII, 6 nm").
         Prints what is still missing. Exit 0 when rig.json is valid, 2 when fields are missing.
-  validate FILE                   check a rig.json against reference/rig.schema.json
+  validate FILE                   check rig.json, inputs.json, recipe.json or preferences.json against its schema
+  inputs WS [--reject FILE] [--check] [--force]
+        lock the frames of phase 1 in output/inputs.json (path, size, header digest of every light and calibration
+        file, rejects, a fingerprint); --check compares the files on disk with it; a different set needs --force
+  recipe WS init [--mode step|autonomous] [--object NAME] [--root DIR] [--force]
+  recipe WS add [--file STEP.json]  (stdin by default) record a stage's decision; replaces an earlier one
+  recipe WS phase prepare|stack|linear|look [--outputs FILE ...]   close a phase on the files the next one reads
+  recipe WS mode step|autonomous | set KEY=VALUE ... | rerun-from STAGE
+        output/recipe.json, every decision of the session; output/report.json is derived from it on every write
+  status WS                       mode, phases, next stage and the files to reopen to resume
+  log WS                          write output/PROCESSING.md from inputs.json, recipe.json and the call logs
+  prefs [--root DIR] [--set KEY=VALUE ...] [--unset KEY ...]
+        $ASTROAGENT_ROOT/preferences.json, the user's taste for every project
   project WS                      write output/project.json (needs rig.json; uses research.json, report.json)
   doc WS                          write output/doc/index.html
   report WS                       write output/doc/session-report.html (needs report.json)
@@ -1220,6 +1232,516 @@ def cmd_panels(args) -> int:
     return 0
 
 
+# ─── deterministic sessions: inputs.json, recipe.json, preferences.json ─────
+#
+# The files are the contract of a processing session. inputs.json fixes the frames (locked at the end of phase 1),
+# recipe.json records every decision as it is taken (report.json is derived from it), preferences.json holds the
+# user's taste for every project. Same inputs and same recipe, same image.
+
+PHASES = [("prepare", "Prepare", ["0", "1", "2", "3", "4", "4b"]), ("stack", "Stack", ["5"]),
+          ("linear", "Linear", ["6", "7", "7b", "8"]), ("look", "Look and deliver", ["9", "10", "11", "12"])]
+STAGE_NAMES = {"0": "Setup", "1": "Target and nights", "2": "Sub review", "3": "Calibration plan", "4": "Download",
+               "4b": "Subframe selection", "5": "Stack (WBPP)", "6": "Masters: open, crop, correct, solve", "7": "Gradient",
+               "7b": "Join the panels", "8": "Linear processing", "9": "Stars out, stretch",
+               "10": "Composition and finishing", "11": "Export", "12": "Log and publish"}
+CHECKPOINTS = {"palette": "10", "stretch": "9", "finish": "10", "crop": "10", "publish": "12"}
+DEFAULT_PREFS = {"mode": "step", "checkpoints": ["palette", "stretch", "finish", "crop", "publish"], "teach": True}
+INPUTS_SCHEMA = SKILL / "reference" / "inputs.schema.json"
+RECIPE_SCHEMA = SKILL / "reference" / "recipe.schema.json"
+PREFS_SCHEMA = SKILL / "reference" / "preferences.schema.json"
+
+
+def utc_now() -> str:
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def stage_id(n) -> str:
+    s = str(n).strip().lower()
+    if s not in STAGE_NAMES:
+        die(f"unknown stage {n!r}: one of {', '.join(STAGE_NAMES)}", 2)
+    return s
+
+
+def stage_order(n) -> tuple:
+    m = re.match(r"^(\d+)([a-z]?)$", str(n).strip().lower())
+    return (int(m[1]), m[2]) if m else (99, str(n))
+
+
+def phase_of(n) -> str:
+    s = str(n).strip().lower()
+    return next(p for p, _, stages in PHASES if s in stages) if any(s in st for _, _, st in PHASES) else "look"
+
+
+def header_digest(path: Path) -> str:
+    """sha256 of a frame's FITS header (it carries DATE-OBS, so it tells frames apart without reading the pixels), or
+    of the first 64 KiB of a file that is not FITS (an XISF master)."""
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        first = fh.read(2880)
+        if first[:6] != b"SIMPLE":
+            h.update(first + fh.read(65536 - 2880))
+            return h.hexdigest()
+        block = first
+        while len(block) == 2880:
+            h.update(block)
+            if any(block[i:i + 8] == b"END     " for i in range(0, 2880, 80)):
+                break
+            block = fh.read(2880)
+    return h.hexdigest()
+
+
+def schema_check(data, schema_path: Path, what: str) -> None:
+    errs = schema_errors(data, json.loads(schema_path.read_text(encoding="utf-8")))
+    if errs:
+        die(f"{what} does not follow {schema_path.name}:\n  " + "\n  ".join(errs[:20]), 2)
+
+
+def gather_inputs(ws: "Workspace", export: Path, rejected: set) -> tuple[list, list]:
+    frames, dropped = [], []
+    cal_types = {v: k for k, v in CAL_DIRS.items()}
+    for root in light_roots(export):
+        for p in files_under(root):
+            rel = p.relative_to(root).parts
+            if str(p.resolve()) in rejected or p.name in rejected or str(p) in rejected:
+                dropped.append(os.path.relpath(p, ws.root))
+                continue
+            frames.append(("light", p, rel))
+    cal_roots = [export / "calibrations"] + sorted(export.glob("RIG_*/calibrations"))
+    for root in cal_roots:
+        if root.is_dir():
+            for p in files_under(root):
+                rel = p.relative_to(root).parts
+                frames.append((cal_types.get(rel[0], rel[0]), p, rel))
+    out = []
+    for kind, p, rel in frames:
+        try:
+            h = read_fits_header(p) if p.suffix.lower() in (".fit", ".fits", ".fts") else {}
+        except OSError:
+            h = {}
+        e = {"path": os.path.relpath(p, ws.root).replace(os.sep, "/"), "type": kind, "size": p.stat().st_size,
+             "digest": header_digest(p)}
+        if kind == "light":
+            e["night"] = rel[0] if len(rel) >= 3 else None
+            e["filter"] = rel[1] if len(rel) >= 3 else (h.get("FILTER") or None)
+            e["panel"] = panel_of(h.get("OBJECT"), p.name)[1]
+            e["exposure"] = fnum(h.get("EXPTIME")) or fnum(h.get("EXPOSURE"))
+            e["gain"] = fnum(h.get("GAIN"))
+            e["temp"] = fnum(h.get("CCD-TEMP"))
+        else:
+            e["set"] = rel[1] if len(rel) >= 2 else None
+        out.append(e)
+    out.sort(key=lambda e: e["path"])
+    return out, sorted(dropped)
+
+
+def fingerprint(frames: list) -> str:
+    import hashlib
+    return hashlib.sha256(json.dumps([[f["path"], f["size"], f["digest"]] for f in frames]).encode()).hexdigest()
+
+
+def cmd_inputs(args) -> int:
+    ws = Workspace(args.workspace)
+    exports = [Path(args.export).expanduser().resolve()] if args.export else ws.exports()
+    if not exports:
+        die(f"no folder with a manifest.json under {ws.root / 'data'}: download the data or run `local` first", 2)
+    export = exports[-1]
+    manifest = json.loads((export / "manifest.json").read_text(encoding="utf-8")) if (export / "manifest.json").is_file() else {}
+    frames, dropped = gather_inputs(ws, export, read_list(args.reject))
+    if not any(f["type"] == "light" for f in frames):
+        die(f"no light under {export}", 2)
+    fp = fingerprint(frames)
+    old = ws.load("inputs.json")
+    if args.check:
+        if not old:
+            die("no output/inputs.json yet: run `inputs` at the end of phase 1", 2)
+        before = {f["path"]: f for f in old["frames"]}
+        now = {f["path"]: f for f in frames}
+        added = sorted(set(now) - set(before)); gone = sorted(set(before) - set(now))
+        changed = sorted(k for k in set(now) & set(before) if (now[k]["size"], now[k]["digest"]) != (before[k]["size"], before[k]["digest"]))
+        if fp == old["fingerprint"]:
+            print(f"inputs unchanged: {len(frames)} files match output/inputs.json ({old['lockedAt']})")
+            return 0
+        for label, lst in (("added", added), ("missing", gone), ("changed", changed)):
+            if lst:
+                print(f"{label}: {len(lst)}" + "".join(f"\n  {x}" for x in lst[:10]) + ("\n  …" if len(lst) > 10 else ""))
+        print("inputs differ from output/inputs.json: the result would not be the same")
+        return 1
+    if old and old.get("fingerprint") != fp and not args.force:
+        die("output/inputs.json is locked and these files differ from it (`inputs --check` lists how). Changing the inputs "
+            "means phase 1 again and a new stack: pass --force to lock the new set.", 2)
+    panels_file = ws.work / "panels.json"
+    panels = json.loads(panels_file.read_text(encoding="utf-8")) if panels_file.is_file() else {}
+    lights = [f for f in frames if f["type"] == "light"]
+    per_filter: dict = {}
+    for f in lights:
+        d = per_filter.setdefault(f["filter"] or "none", {"frames": 0, "hours": 0.0})
+        d["frames"] += 1; d["hours"] += (f["exposure"] or 0) / 3600
+    rig = ws.out("rig.json")
+    data = {
+        "version": 1, "object": manifest.get("objectId") or manifest.get("object") or export.name,
+        "source": manifest.get("source") or "nebulis", "lockedAt": utc_now(),
+        "export": os.path.relpath(export, ws.root).replace(os.sep, "/"),
+        "rig": {"path": "output/rig.json", "digest": header_digest(rig)} if rig.is_file() else None,
+        "mosaic": {"panels": [p["id"] for p in panels["panels"]], "layout": panels.get("layout")} if panels.get("mosaic") else None,
+        "totals": {"lights": len(lights), "calibration": len(frames) - len(lights), "rejected": len(dropped),
+                   "filters": {k: {"frames": v["frames"], "hours": round(v["hours"], 2)} for k, v in sorted(per_filter.items())}},
+        "fingerprint": fp, "rejected": dropped, "frames": frames,
+    }
+    schema_check(data, INPUTS_SCHEMA, "inputs.json")
+    ws.save("inputs.json", data)
+    recipe = ws.load("recipe.json")
+    if recipe is not None:
+        recipe["inputs"] = {"fingerprint": fp, "lockedAt": data["lockedAt"], "mosaic": bool(data["mosaic"])}
+        save_recipe(ws, recipe)
+    print(f"inputs locked: {len(lights)} lights, {data['totals']['calibration']} calibration files, {len(dropped)} rejected · "
+          + ", ".join(f"{k} {v['frames']} ({v['hours']:.2f} h)" for k, v in data["totals"]["filters"].items())
+          + (f" · mosaic of {len(data['mosaic']['panels'])} panels" if data["mosaic"] else ""))
+    print(f"inputs: {ws.out('inputs.json')} (fingerprint {fp[:12]})")
+    return 0
+
+
+# preferences.json, shared by every project
+
+def prefs_path(root: str | None) -> Path:
+    base = Path(root or os.environ.get("ASTROAGENT_ROOT") or "~/Astro/Processing").expanduser()
+    return base / "preferences.json"
+
+
+def load_prefs(root: str | None = None) -> dict:
+    p = prefs_path(root)
+    data = dict(DEFAULT_PREFS)
+    if p.is_file():
+        try:
+            data.update(json.loads(p.read_text(encoding="utf-8")))
+        except ValueError as e:
+            die(f"{p} is not valid JSON: {e}", 2)
+    return data
+
+
+def set_dotted(d: dict, key: str, value) -> None:
+    parts = key.split(".")
+    for k in parts[:-1]:
+        d = d.setdefault(k, {})
+        if not isinstance(d, dict):
+            die(f"{key}: {k} is not an object", 2)
+    if value is None:
+        d.pop(parts[-1], None)
+    else:
+        d[parts[-1]] = value
+
+
+def parse_value(text: str):
+    try:
+        return json.loads(text)
+    except ValueError:
+        if "," in text:
+            return [x.strip() for x in text.split(",") if x.strip()]
+        return text
+
+
+def cmd_prefs(args) -> int:
+    p = prefs_path(args.root)
+    data = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
+    if args.set or args.unset:
+        for kv in args.set or []:
+            if "=" not in kv:
+                die(f"--set takes KEY=VALUE, got {kv!r}", 2)
+            k, v = kv.split("=", 1)
+            set_dotted(data, k.strip(), parse_value(v.strip()))
+        for k in args.unset or []:
+            set_dotted(data, k, None)
+        schema_check(data, PREFS_SCHEMA, "preferences.json")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"preferences: {p}")
+    merged = dict(DEFAULT_PREFS); merged.update(data)
+    print(json.dumps(merged, ensure_ascii=False, indent=2))
+    if not p.is_file():
+        print(f"(defaults: no {p} yet)")
+    return 0
+
+
+# recipe.json, written at each decision
+
+def save_recipe(ws: "Workspace", recipe: dict) -> None:
+    recipe["updatedAt"] = utc_now()
+    schema_check(recipe, RECIPE_SCHEMA, "recipe.json")
+    ws.save("recipe.json", recipe)
+    ws.save("report.json", report_from_recipe(recipe))
+
+
+def report_from_recipe(r: dict) -> dict:
+    """report.json (reference/report.md) from recipe.json: the stages as they stand, stale ones left out."""
+    keys = ("n", "name", "status", "auto", "summary", "measured", "proposal", "why", "decision", "outcome", "params", "gates", "preview")
+    stages = [{k: s[k] for k in keys if s.get(k) is not None} for s in sorted(r.get("steps", []), key=lambda s: stage_order(s["n"]))
+              if s.get("status") != "stale"]
+    for s in stages:
+        if re.match(r"^\d+$", str(s["n"])):
+            s["n"] = int(s["n"])
+    out = {k: r[k] for k in ("target", "date", "palette", "path", "summary", "integration", "outputs", "environment", "notes") if r.get(k) is not None}
+    out["stages"] = stages
+    out["mode"] = r.get("mode")
+    return out
+
+
+def load_recipe(ws: "Workspace") -> dict:
+    r = ws.load("recipe.json")
+    if r is None:
+        die("no output/recipe.json: run `recipe WS init` at Stage 0", 2)
+    return r
+
+
+def cmd_recipe(args) -> int:
+    ws = Workspace(args.workspace)
+    if args.action == "init":
+        old = ws.load("recipe.json")
+        if old and not args.force:
+            print(f"recipe.json exists ({len(old.get('steps', []))} steps, mode {old.get('mode')}): kept; --force starts a new one")
+            return 0
+        prefs = load_prefs(args.root)
+        inputs = ws.load("inputs.json")
+        recipe = {"version": 1, "target": args.object or ws.root.name, "date": dt.date.today().isoformat(),
+                  "mode": args.mode or prefs["mode"], "checkpoints": prefs.get("checkpoints") or [],
+                  "preferences": {k: v for k, v in prefs.items() if k not in ("mode", "checkpoints")},
+                  "inputs": {"fingerprint": inputs["fingerprint"], "lockedAt": inputs["lockedAt"], "mosaic": bool(inputs.get("mosaic"))}
+                  if inputs else None,
+                  "phases": {p: {"status": "todo"} for p, _, _ in PHASES}, "steps": [], "modeChanges": [],
+                  "createdAt": utc_now()}
+        save_recipe(ws, recipe)
+        print(f"recipe: {ws.out('recipe.json')} · mode {recipe['mode']} · checkpoints: {', '.join(recipe['checkpoints']) or 'none'}")
+        return 0
+    recipe = load_recipe(ws)
+    if args.action == "mode":
+        if args.value not in ("step", "autonomous"):
+            die("mode is step or autonomous", 2)
+        recipe["modeChanges"].append({"at": utc_now(), "from": recipe["mode"], "to": args.value,
+                                       "stage": next_stage(recipe)})
+        recipe["mode"] = args.value
+        save_recipe(ws, recipe)
+        print(f"mode: {args.value} from stage {next_stage(recipe)}")
+        return 0
+    if args.action == "set":
+        for kv in ([args.value] if args.value else []) + (args.value_list or []):
+            if "=" not in kv:
+                die(f"set takes KEY=VALUE, got {kv!r}", 2)
+            k, v = kv.split("=", 1)
+            if k.split(".")[0] in ("steps", "phases", "inputs", "version"):
+                die(f"{k}: use add, phase or inputs for that", 2)
+            set_dotted(recipe, k, parse_value(v))
+        save_recipe(ws, recipe)
+        print("recipe updated")
+        return 0
+    if args.action == "add":
+        text = sys.stdin.read() if args.file in (None, "-") else Path(args.file).read_text(encoding="utf-8")
+        try:
+            step = json.loads(text)
+        except ValueError as e:
+            die(f"the step is not valid JSON: {e}", 2)
+        if not isinstance(step, dict):
+            die("the step is a JSON object", 2)
+        sid = stage_id(step.get("n", ""))
+        step["n"] = sid
+        step.setdefault("name", STAGE_NAMES[sid])
+        step.setdefault("status", "done")
+        step["phase"] = phase_of(sid)
+        step["at"] = utc_now()
+        if recipe["mode"] == "autonomous" and "auto" not in step:  # a checkpoint stage waited for the user
+            step["auto"] = sid not in {CHECKPOINTS[c] for c in recipe.get("checkpoints") or [] if c in CHECKPOINTS}
+        if step["phase"] != "prepare" and not recipe.get("inputs"):
+            die("phase 1 is not closed: lock the inputs (`inputs WS`) before recording later stages", 2)
+        steps = recipe["steps"]
+        prev = next((s for s in steps if s["n"] == sid), None)
+        if prev:
+            history = prev.pop("previous", [])
+            if prev.get("status") != "stale" or prev.get("decision"):
+                history.append({k: prev.get(k) for k in ("decision", "params", "at") if prev.get(k) is not None})
+            step["previous"] = history[-5:]
+            steps.remove(prev)
+        steps.append(step)
+        steps.sort(key=lambda s: stage_order(s["n"]))
+        ph = recipe["phases"][step["phase"]]
+        if ph["status"] in ("todo", "stale"):
+            ph["status"] = "running"
+        save_recipe(ws, recipe)
+        print(f"stage {sid} ({step['name']}): {step['status']}" + (f" · {step.get('decision')}" if step.get("decision") else "")
+              + (" · replaces the earlier decision" if prev else "") + f" · next: {next_stage(recipe) or 'nothing left'}")
+        return 0
+    if args.action == "phase":
+        name = args.value
+        if name not in recipe["phases"]:
+            die(f"phase is one of {', '.join(recipe['phases'])}", 2)
+        if name == "prepare" and not recipe.get("inputs"):
+            die("lock the inputs first (`inputs WS`): they are what phase 1 produces", 2)
+        outs = []
+        for f in args.outputs or []:
+            p = (ws.root / f).resolve() if not Path(f).is_absolute() else Path(f)
+            if not p.exists():
+                die(f"{f}: not found; a phase ends on files that exist", 2)
+            outs.append({"path": os.path.relpath(p, ws.root).replace(os.sep, "/"), "size": p.stat().st_size if p.is_file() else None})
+        if name != "prepare" and not outs:
+            die(f"phase {name} ends on files (masters, linear views saved as .xisf, finals): pass --outputs", 2)
+        recipe["phases"][name] = {"status": "done", "at": utc_now(), "outputs": outs}
+        save_recipe(ws, recipe)
+        print(f"phase {name} done" + (f": {len(outs)} file(s)" if outs else "") + f" · next: {next_stage(recipe) or 'nothing left'}")
+        return 0
+    if args.action == "rerun-from":
+        sid = stage_id(args.value)
+        ph = phase_of(sid)
+        names = [p for p, _, _ in PHASES]
+        stale = 0
+        for s in recipe["steps"]:
+            if stage_order(s["n"]) >= stage_order(sid) and s["status"] != "stale":
+                s["status"] = "stale"; stale += 1
+        for p in names[names.index(ph):]:
+            if recipe["phases"][p]["status"] != "todo":
+                recipe["phases"][p]["status"] = "stale"
+        save_recipe(ws, recipe)
+        before = names[names.index(ph) - 1] if names.index(ph) else None
+        files = recipe["phases"][before].get("outputs", []) if before else []
+        print(f"re-run from stage {sid} ({STAGE_NAMES[sid]}, phase {ph}): {stale} later decision(s) marked stale; their "
+              "rules stay in recipe.json as the proposals to make again")
+        if files:
+            print(f"start from the files of phase {before}:" + "".join(f"\n  {f['path']}" for f in files))
+        elif before:
+            print(f"phase {before} has no recorded outputs: rebuild them first")
+        return 0
+    die(f"unknown action {args.action}", 2)
+
+
+def next_stage(recipe: dict) -> str | None:
+    done = {s["n"] for s in recipe.get("steps", []) if s.get("status") in ("done", "skipped")}
+    mosaic = (recipe.get("inputs") or {}).get("mosaic")
+    return next((s for _, _, stages in PHASES for s in stages if s not in done and (s != "7b" or mosaic)), None)
+
+
+def cmd_status(args) -> int:
+    ws = Workspace(args.workspace)
+    recipe, inputs = ws.load("recipe.json"), ws.load("inputs.json")
+    rig = ws.load("rig.json")
+    print(f"{ws.root.name} · {ws.root}")
+    if not recipe:
+        print("no recipe.json: the session has not started (Stage 0: `recipe WS init`)")
+        if ws.exports():
+            print(f"data: {', '.join(str(p.relative_to(ws.root)) for p in ws.exports())}")
+        return 0
+    print(f"mode: {recipe['mode']} · checkpoints: {', '.join(recipe.get('checkpoints') or []) or 'none'}")
+    print("inputs: " + (f"locked {inputs['lockedAt']} · {inputs['totals']['lights']} lights · "
+                         + ", ".join(f"{k} {v['hours']:g} h" for k, v in inputs["totals"]["filters"].items())
+                         if inputs else "not locked yet (end of phase 1)")
+          + (" · rig.json" if rig else ""))
+    if inputs and recipe.get("inputs") and recipe["inputs"]["fingerprint"] != inputs["fingerprint"]:
+        print("warning: recipe.json was made on other inputs than inputs.json: the later stages need running again")
+    by_stage = {s["n"]: s for s in recipe["steps"]}
+    for p, label, stages in PHASES:
+        ph = recipe["phases"][p]
+        marks = []
+        for st in stages:
+            s = by_stage.get(st)
+            if s:
+                marks.append(f"{st}{'✓' if s['status'] == 'done' else '–' if s['status'] == 'skipped' else '↺' if s['status'] == 'stale' else '·'}")
+        print(f"  {label:<17} {ph['status']:<8} {' '.join(marks)}")
+        for f in ph.get("outputs", []) if ph["status"] == "done" else []:
+            print(f"      {f['path']}")
+    nxt = next_stage(recipe)
+    print(f"next: stage {nxt} ({STAGE_NAMES[nxt]})" if nxt else "next: nothing left; the session is complete")
+    if nxt:
+        names = [p for p, _, _ in PHASES]
+        i = names.index(phase_of(nxt))
+        prev = recipe["phases"][names[i - 1]] if i else None
+        if prev and prev.get("outputs") and recipe["phases"][names[i]]["status"] in ("todo", "stale"):
+            print("resume from:" + "".join(f"\n  {f['path']}" for f in prev["outputs"]))
+        cp = [k for k, v in CHECKPOINTS.items() if v == nxt and k in (recipe.get("checkpoints") or [])]
+        if recipe["mode"] == "autonomous" and cp:
+            print(f"checkpoint at this stage: {', '.join(cp)} (waits for the user)")
+    return 0
+
+
+# PROCESSING.md from recipe.json, inputs.json and the call log
+
+def read_call_logs(ws: "Workspace", paths=None) -> list[dict]:
+    logs = [Path(p) for p in paths] if paths else sorted((ws.root / "agentic").rglob("*.jsonl"))
+    calls: dict = {}
+    for log in logs:
+        for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            key = (log.name, r.get("seq"))
+            if r.get("type") == "call_start":
+                calls[key] = {"seq": r.get("seq"), "log": log.name, "tool": r.get("tool"), "input": r.get("input") or {},
+                              "codes": [], "ok": True, "ts": r.get("ts"), "text": ""}
+            elif r.get("type") == "bridge" and key in calls and isinstance(r.get("code"), str):
+                calls[key]["codes"].append(r["code"])
+            elif r.get("type") == "call_end" and key in calls:
+                res = r.get("result") or {}
+                text = json.dumps(res)[:4000]
+                calls[key]["ok"] = not (r.get("error") or res.get("isError") or re.search(r"FAILED|REFUSED|BLOCKED|STOPPED BY USER", text))
+                calls[key]["text"] = " ".join(c.get("text", "") for c in res.get("content", []) if isinstance(c, dict))[:300] \
+                    if isinstance(res.get("content"), list) else str(r.get("error") or "")[:300]
+    return [c for _, c in sorted(calls.items(), key=lambda kv: (kv[1].get("ts") or "", kv[0][1] or 0))]
+
+
+def md_cell(v) -> str:
+    if isinstance(v, (dict, list)):
+        v = json.dumps(v, ensure_ascii=False)
+    return str("" if v is None else v).replace("|", "\\|").replace("\n", " ")
+
+
+def cmd_log(args) -> int:
+    ws = Workspace(args.workspace)
+    recipe, inputs = load_recipe(ws), ws.load("inputs.json")
+    lines = [f"# {recipe.get('target')} · {recipe.get('palette') or recipe.get('path') or 'processing'} · {recipe.get('date')}", "",
+             f"Mode: {recipe['mode']}" + (" (changed: " + "; ".join(f"{m['from']} → {m['to']} at stage {m.get('stage')}" for m in recipe['modeChanges']) + ")"
+                                          if recipe.get("modeChanges") else "") + f" · astroagent {VERSION}", ""]
+    if inputs:
+        lines += ["## Data", "", "| Night | Filter | Panel | Exposure | Gain | Temp | Lights |", "|---|---|---|---|---|---|---|"]
+        groups: dict = {}
+        for f in inputs["frames"]:
+            if f["type"] == "light":
+                k = (f.get("night") or "", f.get("filter") or "", f.get("panel") or "", f.get("exposure"), f.get("gain"), f.get("temp"))
+                groups[k] = groups.get(k, 0) + 1
+        for (night, flt, panel, exp, gain, temp), n in sorted(groups.items(), key=lambda kv: tuple(str(x) for x in kv[0])):
+            lines.append(f"| {night} | {flt} | {panel or '–'} | {fmt_num(exp)} s | {fmt_num(gain)} | {fmt_num(temp)} °C | {n} |")
+        lines += ["", "Total per filter: " + ", ".join(f"{k} {v['hours']:g} h ({v['frames']} lights)" for k, v in inputs["totals"]["filters"].items()) + ".",
+                  f"Calibration files: {inputs['totals']['calibration']}. Lights rejected: {inputs['totals']['rejected']}"
+                  + (" (listed in output/inputs.json)." if inputs["totals"]["rejected"] else "."),
+                  f"Inputs locked {inputs['lockedAt']}, fingerprint `{inputs['fingerprint'][:16]}`.", ""]
+    for p, label, stages in PHASES:
+        steps = [s for s in recipe["steps"] if s.get("phase") == p and s.get("status") != "stale"]
+        if not steps:
+            continue
+        lines += [f"## {label}", "", "| Stage | Decision | Parameters | Gates | Measured |", "|---|---|---|---|---|"]
+        for s in steps:
+            gates = "; ".join(f"{g.get('id')} {g.get('value')} {'pass' if g.get('pass') else 'FAIL'}" for g in s.get("gates") or [])
+            dec = s.get("decision") or s["status"]
+            if s.get("auto"):
+                dec += " (auto)"
+            lines.append(f"| {s['n']} {md_cell(s['name'])} | {md_cell(dec)} | {md_cell(s.get('params'))} | {md_cell(gates)} | {md_cell(s.get('measured'))} |")
+        outs = recipe["phases"][p].get("outputs") or []
+        if outs:
+            lines += ["", "Phase output: " + ", ".join(f"`{o['path']}`" for o in outs)]
+        lines.append("")
+    if recipe.get("outputs"):
+        lines += ["## Outputs", ""] + [f"- `{o}`" for o in recipe["outputs"]] + [""]
+    if recipe.get("environment"):
+        lines += ["## Environment", "", ", ".join(f"{k} {v}" for k, v in recipe["environment"].items()), ""]
+    calls = read_call_logs(ws)
+    if calls:
+        lines += ["## Appendix: call log", "", "| # | Tool | Parameters | Outcome |", "|---|---|---|---|"]
+        for i, c in enumerate(calls, 1):
+            params = {k: v for k, v in c["input"].items() if k not in ("code", "include")}
+            if "code" in c["input"]:
+                params["code"] = f"{len(c['input']['code'])} chars"
+            lines.append(f"| {i} | {md_cell(c['tool'])} | {md_cell(params)[:300]} | {'ok' if c['ok'] else 'FAILED'}: {md_cell(c['text'])[:160]} |")
+        lines.append("")
+    out = ws.out("PROCESSING.md")
+    out.write_text("\n".join(lines), encoding="utf-8")
+    print(f"PROCESSING.md: {out} ({len(recipe['steps'])} stages, {len(calls)} calls)")
+    return 0
+
+
 # ─── a small JSON Schema validator (the draft-07 subset rig.schema.json uses) ─
 
 def schema_errors(data, schema: dict | None = None, root: dict | None = None, path: str = "") -> list[str]:
@@ -1288,10 +1810,12 @@ def cmd_validate(args) -> int:
         data = json.loads(Path(args.file).read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         die(f"cannot read {args.file}: {e}", 2)
-    errs = schema_errors(data)
+    name = Path(args.file).name
+    schema = {"inputs.json": INPUTS_SCHEMA, "recipe.json": RECIPE_SCHEMA, "preferences.json": PREFS_SCHEMA}.get(name, SCHEMA)
+    errs = schema_errors(data, json.loads(schema.read_text(encoding="utf-8")))
     for e in errs:
         print(f"  - {e}")
-    print("rig.json OK" if not errs else f"{len(errs)} problem(s)")
+    print(f"{name if schema != SCHEMA else 'rig.json'} OK" if not errs else f"{len(errs)} problem(s)")
     return 0 if not errs else 2
 
 
@@ -1552,7 +2076,7 @@ def cmd_reddit(args) -> int:
              f"astroagent {env.get('astroagent') or VERSION} (an agent that runs each step in PixInsight)"]
     proc = [f"- Software: {', '.join(soft)}"]
     steps = []
-    for s in sorted(report.get("stages") or [], key=lambda s: s.get("n", 0)):
+    for s in sorted(report.get("stages") or [], key=lambda s: stage_order(s.get("n", 0))):
         if s.get("status") != "done" or re.search(r"\b(log|push)\b", s.get("name", ""), re.I):
             continue
         text = s.get("summary") or s.get("proposal") or s.get("decision") or ""
@@ -1691,28 +2215,12 @@ def instances_in(code: str) -> list[dict]:
 
 def cmd_icons(args) -> int:
     ws = Workspace(args.workspace)
-    logs = [Path(p) for p in args.log] if args.log else sorted((ws.root / "agentic").rglob("*.jsonl"))
-    if not logs:
+    if not args.log and not sorted((ws.root / "agentic").rglob("*.jsonl")):
         die(f"no pixinsight-connector call log (*.jsonl) under {ws.root / 'agentic'}; pass --log FILE", 2)
-    calls: dict = {}
-    for log in logs:
-        for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
-            try:
-                r = json.loads(line)
-            except ValueError:
-                continue
-            key = (log.name, r.get("seq"))
-            if r.get("type") == "call_start":
-                calls[key] = {"tool": r.get("tool"), "input": r.get("input") or {}, "codes": [], "ok": True, "ts": r.get("ts")}
-            elif r.get("type") == "bridge" and key in calls and isinstance(r.get("code"), str):
-                calls[key]["codes"].append(r["code"])
-            elif r.get("type") == "call_end" and key in calls:
-                res = r.get("result") or {}
-                text = json.dumps(res)[:4000]
-                calls[key]["ok"] = not (r.get("error") or res.get("isError") or re.search(r"FAILED|REFUSED|BLOCKED|STOPPED BY USER", text))
+    calls = {(c["log"], c["seq"]): c for c in read_call_logs(ws, args.log)}
     icons, skipped = [], []
     exclude_view = re.compile(args.exclude_view) if args.exclude_view else None
-    for (logname, seq), c in sorted(calls.items(), key=lambda kv: (kv[1].get("ts") or "", kv[0][1] or 0)):
+    for (logname, seq), c in calls.items():
         if not c["ok"] or not c["tool"] or SKIP_TOOLS.match(c["tool"]):
             continue
         if args.from_seq and (seq or 0) < args.from_seq:
@@ -1750,7 +2258,7 @@ def cmd_icons(args) -> int:
            "return JSON.stringify(out.map(function (o) { return {id: o.id, ok: !!o.xml, error: o.error || null}; }));",
            "})()"]
     (ws.work / "icons.js").write_text("\n".join(js) + "\n", encoding="utf-8")
-    print(f"{len(icons)} process instance(s) from {len(logs)} log file(s):")
+    print(f"{len(icons)} process instance(s) from {len({c['log'] for c in calls.values()})} log file(s):")
     for ic in icons:
         print(f"  {ic['id']:<40} {ic['tool']}  {len(ic['params'])} parameter(s)")
     for s in skipped:
@@ -1821,7 +2329,7 @@ def cmd_xpsm(args) -> int:
 
 DATE_RE = r"\d{4}-\d{2}-\d{2}"
 SESSION_FILES = ("astro-session.md", "call-log.md", "ss_flagged.txt", "subframeselector*.csv")
-ARCHIVE_JSON = ("rig.json", "research.json", "report.json", "project.json", "astrobin.json", "reddit.json")
+ARCHIVE_JSON = ("rig.json", "research.json", "inputs.json", "recipe.json", "report.json", "project.json", "astrobin.json", "reddit.json")
 
 
 def name_part(text: str) -> str:
@@ -2141,6 +2649,18 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("panels"); s.add_argument("workspace"); s.add_argument("--export"); s.add_argument("--lights", nargs="+", metavar="DIR")
     s.add_argument("--reject", help="lights to leave out, as for local"); s.add_argument("--by-pointing", action="store_true")
     s.add_argument("--link", action="store_true", help="build agentic/work/wbpp_input with PANEL_<id> folders")
+    s = sub.add_parser("inputs"); s.add_argument("workspace"); s.add_argument("--export"); s.add_argument("--reject")
+    s.add_argument("--check", action="store_true", help="compare the files with output/inputs.json"); s.add_argument("--force", action="store_true")
+    s = sub.add_parser("recipe"); s.add_argument("workspace")
+    s.add_argument("action", choices=["init", "add", "phase", "mode", "set", "rerun-from"])
+    s.add_argument("value", nargs="?"); s.add_argument("value_list", nargs="*")
+    s.add_argument("--file", help="add: the step as JSON (default: stdin)"); s.add_argument("--outputs", nargs="+")
+    s.add_argument("--mode", choices=["step", "autonomous"]); s.add_argument("--object"); s.add_argument("--root")
+    s.add_argument("--force", action="store_true")
+    s = sub.add_parser("status"); s.add_argument("workspace")
+    s = sub.add_parser("log"); s.add_argument("workspace")
+    s = sub.add_parser("prefs"); s.add_argument("--root"); s.add_argument("--set", nargs="+", metavar="KEY=VALUE")
+    s.add_argument("--unset", nargs="+", metavar="KEY")
     s = sub.add_parser("validate"); s.add_argument("file")
     for name in ("project", "doc", "report", "astrobin", "reddit"):
         sub.add_parser(name).add_argument("workspace")
@@ -2158,7 +2678,8 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     handlers = {"scan": cmd_scan, "validate": cmd_validate, "project": cmd_project, "doc": cmd_doc, "report": cmd_report,
                 "astrobin": cmd_astrobin, "reddit": cmd_reddit, "icons": cmd_icons, "xpsm": cmd_xpsm,
-                "names": cmd_names, "bundle": cmd_bundle, "local": cmd_local, "panels": cmd_panels}
+                "names": cmd_names, "bundle": cmd_bundle, "local": cmd_local, "panels": cmd_panels,
+                "inputs": cmd_inputs, "recipe": cmd_recipe, "status": cmd_status, "log": cmd_log, "prefs": cmd_prefs}
     return handlers[args.cmd](args)
 
 

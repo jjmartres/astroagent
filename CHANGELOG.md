@@ -22,6 +22,20 @@ astroagent talks to Nebulis only through the Nebulis Connector, the PixInsight s
   - Without Nebulis, the sub review is SubframeSelector (Stage 4b moves to Stage 2), the calibration plan is the local manifest, there is no download, and the archive stays in `output/`.
   - `scan --from <previous rig.json>` fills the rig and site fields still empty, so the user is asked once across projects.
   - README and site in four languages: Nebulis is optional in the requirements, install step 3 and the install prompt.
+- Deterministic sessions (#18):
+  - Two modes, chosen at the start of each processing session and switched whenever the user asks:
+    - step by step, as before;
+    - autonomous: the agent takes its recommendation and the user's preferences, and stops only at the user's checkpoints (palette, stretch, finish, crop, publication), on a failed gate, or when no option is clearly better.
+  - Four phases instead of thirteen stages in a row: Prepare (0–4b), Stack (5), Linear (6–8), Look and deliver (9–12). Each ends on files.
+  - New `astro_project.py` commands:
+    - `inputs` locks the frames in `output/inputs.json` at the end of phase 1: path, size and header digest of every light and calibration file, the rejects, a fingerprint. `--check` compares the files on disk with it.
+    - `recipe` (`init`, `add`, `phase`, `mode`, `set`, `rerun-from`) writes `output/recipe.json`: every decision as it is taken, with its measures, parameters, gates, and the rule behind an adaptive value. `report.json` is derived from it on every write.
+    - `status` prints where a session stands and the files to reopen to resume, even after PixInsight was closed.
+    - `log` writes `PROCESSING.md` from `inputs.json`, `recipe.json` and the connector's call logs.
+    - `prefs` manages `$ASTROAGENT_ROOT/preferences.json`, the user's taste for every project.
+  - JSON Schemas for the three files; `validate` checks any of them.
+  - "Go back to the stretch": `recipe rerun-from` marks the later stages stale and names the files of the phase before, so they run again without stacking again.
+  - The project archive carries `inputs.json` and `recipe.json`. The prose session file and the hand-kept call log are gone.
 - Mosaics (#17):
   - New `astro_project.py panels WS [--link]` finds the panels:
     - from the names (ASIAIR `<target>_<row>-<col>` as Nebulis #92 reads them, NINA `<target> Panel <n>`), or from the pointings;
