@@ -53,7 +53,7 @@ Without Nebulis (data source `local`), `astro_project.py local` builds the plan 
 
 ## What the agent says
 
-List errors first, each with its fix, and stop: errors are fixed in Nebulis (local source: in the folders given to `local`), then the plan is rebuilt. Then list warnings and ask the user to accept each one. Record accepted warnings in the session file and in `PROCESSING.md`.
+List errors first, each with its fix, and stop: errors are fixed in Nebulis (local source: in the folders given to `local`), then the plan is rebuilt. Then list warnings and ask the user to accept each one. Record accepted warnings in the Stage 3 step (`decision`), so they reach `PROCESSING.md`.
 
 ## Pre-calibrated lights
 

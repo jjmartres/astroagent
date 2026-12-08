@@ -1,0 +1,94 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/jjmartres/astroagent/skills/astro-project/reference/recipe.schema.json",
+  "title": "astroagent recipe (recipe.json)",
+  "description": "Every decision of a processing session, written as it is taken by `astro_project.py recipe` (init, add, phase, mode, set, rerun-from). output/report.json is derived from it on every write. Same inputs.json and same recipe, same image.",
+  "type": "object",
+  "required": ["version", "target", "mode", "phases", "steps"],
+  "properties": {
+    "version": { "type": "integer", "enum": [1] },
+    "target": { "type": "string", "minLength": 1 },
+    "date": { "type": "string" },
+    "mode": { "type": "string", "enum": ["step", "autonomous"] },
+    "checkpoints": {
+      "type": "array",
+      "description": "Decisions that wait for the user even in autonomous mode; a failed gate always waits.",
+      "items": { "type": "string", "enum": ["palette", "stretch", "finish", "crop", "publish"] }
+    },
+    "preferences": { "type": "object", "description": "preferences.json as it was at init, apart from mode and checkpoints" },
+    "inputs": {
+      "type": ["object", "null"],
+      "properties": { "fingerprint": { "type": "string" }, "lockedAt": { "type": "string" }, "mosaic": { "type": "boolean" } }
+    },
+    "source": { "type": "string", "enum": ["nebulis", "local"] },
+    "path": { "type": "string", "description": "narrowband, broadband, or as the user named it" },
+    "palette": { "type": "string" },
+    "summary": { "type": "string" },
+    "phases": {
+      "type": "object",
+      "required": ["prepare", "stack", "linear", "look"],
+      "additionalProperties": { "$ref": "#/definitions/phase" }
+    },
+    "steps": { "type": "array", "items": { "$ref": "#/definitions/step" } },
+    "modeChanges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": { "at": { "type": "string" }, "from": { "type": "string" }, "to": { "type": "string" }, "stage": { "type": ["string", "null"] } }
+      }
+    },
+    "integration": { "type": "array" },
+    "outputs": { "type": "array", "items": { "type": "string" } },
+    "environment": { "type": "object" },
+    "notes": { "type": "string" },
+    "createdAt": { "type": "string" },
+    "updatedAt": { "type": "string" }
+  },
+  "definitions": {
+    "phase": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": { "type": "string", "enum": ["todo", "running", "done", "stale"] },
+        "at": { "type": "string" },
+        "outputs": {
+          "type": "array",
+          "description": "The files the next phase starts from, relative to the workspace",
+          "items": { "type": "object", "required": ["path"], "properties": { "path": { "type": "string" }, "size": { "type": ["integer", "null"] } } }
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": ["n", "name", "status", "phase"],
+      "properties": {
+        "n": { "type": "string", "pattern": "^(0|1|2|3|4|4b|5|6|7|7b|8|9|10|11|12)$" },
+        "name": { "type": "string" },
+        "phase": { "type": "string", "enum": ["prepare", "stack", "linear", "look"] },
+        "status": { "type": "string", "enum": ["done", "skipped", "todo", "stale"] },
+        "auto": { "type": "boolean", "description": "run without waiting for the user (autonomous mode, or allowed for this stage)" },
+        "summary": { "type": "string" },
+        "measured": { "type": "string" },
+        "proposal": { "type": "string" },
+        "why": { "type": "string" },
+        "decision": { "type": "string" },
+        "outcome": { "type": "string", "enum": ["accepted", "adjusted", "rejected"] },
+        "rule": { "description": "the adaptive setting behind the values, re-applied when the stage runs again (\"background median 0.12\")" },
+        "params": { "description": "the values applied: tool → parameters" },
+        "gates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "pass"],
+            "properties": { "id": { "type": "string" }, "measure": { "type": "string" }, "value": {}, "threshold": {}, "pass": { "type": "boolean" }, "note": { "type": "string" } }
+          }
+        },
+        "inputs": { "type": "array", "items": { "type": "string" }, "description": "views or files the stage read" },
+        "outputs": { "type": "array", "items": { "type": "string" }, "description": "views or files the stage made" },
+        "preview": { "type": "string" },
+        "at": { "type": "string" },
+        "previous": { "type": "array", "description": "earlier decisions of this stage, the latest last" }
+      }
+    }
+  }
+}

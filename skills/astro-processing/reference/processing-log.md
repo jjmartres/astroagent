@@ -1,47 +1,9 @@
 # Processing log
 
-Write `<workspace>/output/PROCESSING.md` at the end of Stage 12 from this template. Fill it from what happened, never from memory of a previous target. The call log is kept during the session in `<workspace>/agentic/work/call-log.md` and copied in as the appendix.
+`astro_project.py log <workspace>` writes `<workspace>/output/PROCESSING.md` at Stage 12, from three files:
 
-```markdown
-# <Target> · <palette> · <YYYY-MM-DD>
+- `output/inputs.json`: the **Data** table (night, filter, panel, exposure, gain, temperature, lights), integration per filter, calibration files, lights rejected, and the inputs' fingerprint;
+- `output/recipe.json`: one table per **phase** (Prepare, Stack, Linear, Look and deliver), each stage with its decision (`(auto)` when it ran without waiting), the parameters applied, the gates and what was measured, then the files the phase ended on; the mode and any mode change; `outputs` and `environment`;
+- the pixinsight-connector call logs (`agentic/**/*.jsonl`): the **call log** appendix, every PixInsight call in order with its parameters and outcome, failed calls and retries included.
 
-## Data
-| Night | Filter | Exposure | Gain | Temp | Lights kept / total | Integration kept |
-|---|---|---|---|---|---|---|
-(from the Nebulis manifest.json and Stage 2)
-
-Total integration per filter: D1 <h>, D2 <h>, none <h>.
-Frames rejected by review: <n> (list in the appendix).
-
-## Calibration
-(per group, from the Nebulis plan: dark, flat (attached or matched), flat-dark or bias, ΔT, issues and the user's decision on each warning)
-
-## Stacking
-WBPP <version from the console>, parameters passed to run_wbpp, masters produced (file, size, channels).
-
-## Linear processing
-| Step | View | Tool | Parameters | Gate | Result |
-|---|---|---|---|---|---|
-
-## Stretch and palette
-Candidates (medians, clip fractions), the one chosen, palette expressions used.
-
-## Finishing
-| Step | Tool | Parameters | Mask | Gate |
-|---|---|---|---|---|
-
-## Outputs
-Files in output/final/ with sizes.
-
-## Environment
-PixInsight build, pixinsight-connector version, BXT / NXT / SXT versions and AI models, Nebulis version, skill version.
-
-## Appendix: call log
-(every PixInsight call in order: #, tool, parameters, views in, views out, one-line outcome; retries included)
-```
-
-Call log row format, one per call:
-
-```
-| 14 | run_bxt | view_id=Ha, sharpen_stellar=0.5, sharpen_nonstellar=0.5 | Ha | Ha | FWHM 3.1 -> 2.6 px, ringing 0 -> 0 |
-```
+Nothing is written by hand: a fact missing from `PROCESSING.md` is missing from the recipe. Add it there (`recipe <WS> add` again for the stage, or `recipe <WS> set notes=…`) and run `log` again. Check before running it that `recipe.json` has `palette`, `outputs` (the final files) and `environment` (PixInsight build, pixinsight-connector, BXT/NXT/SXT versions and AI models, Nebulis version).

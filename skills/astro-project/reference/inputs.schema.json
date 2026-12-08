@@ -1,0 +1,63 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/jjmartres/astroagent/skills/astro-project/reference/inputs.schema.json",
+  "title": "astroagent locked inputs (inputs.json)",
+  "description": "The exact files a processing session stacks: lights kept, calibration, rejected lights. Written by `astro_project.py inputs` at the end of phase 1 (Prepare), then locked: a different set of files means phase 1 again. `inputs --check` compares the files on disk with it.",
+  "type": "object",
+  "required": ["version", "object", "source", "lockedAt", "fingerprint", "totals", "frames"],
+  "properties": {
+    "version": { "type": "integer", "enum": [1] },
+    "object": { "type": "string", "minLength": 1 },
+    "source": { "type": "string", "enum": ["nebulis", "local"] },
+    "lockedAt": { "type": "string", "description": "UTC, ISO 8601" },
+    "export": { "type": "string", "description": "the data folder, relative to the workspace" },
+    "rig": {
+      "type": ["object", "null"],
+      "properties": { "path": { "type": "string" }, "digest": { "type": "string" } }
+    },
+    "mosaic": {
+      "type": ["object", "null"],
+      "properties": { "panels": { "type": "array", "items": { "type": "string" } }, "layout": { "type": ["string", "null"] } }
+    },
+    "fingerprint": { "type": "string", "description": "sha256 over every frame's path, size and header digest", "pattern": "^[0-9a-f]{64}$" },
+    "totals": {
+      "type": "object",
+      "required": ["lights", "calibration", "rejected", "filters"],
+      "properties": {
+        "lights": { "type": "integer", "minimum": 1 },
+        "calibration": { "type": "integer", "minimum": 0 },
+        "rejected": { "type": "integer", "minimum": 0 },
+        "filters": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["frames", "hours"],
+            "properties": { "frames": { "type": "integer" }, "hours": { "type": "number" } }
+          }
+        }
+      }
+    },
+    "rejected": { "type": "array", "items": { "type": "string" } },
+    "frames": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["path", "type", "size", "digest"],
+        "properties": {
+          "path": { "type": "string", "description": "relative to the workspace" },
+          "type": { "type": "string", "enum": ["light", "dark", "flat", "flatDark", "bias"] },
+          "size": { "type": "integer", "minimum": 0 },
+          "digest": { "type": "string", "description": "sha256 of the FITS header (or of the first 64 KiB of another format)" },
+          "night": { "type": ["string", "null"] },
+          "filter": { "type": ["string", "null"] },
+          "panel": { "type": ["string", "null"] },
+          "exposure": { "type": ["number", "null"] },
+          "gain": { "type": ["number", "null"] },
+          "temp": { "type": ["number", "null"] },
+          "set": { "type": ["string", "null"], "description": "calibration set folder" }
+        }
+      }
+    }
+  }
+}
