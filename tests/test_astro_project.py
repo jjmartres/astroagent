@@ -746,5 +746,133 @@ class SessionTest(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
 
 
+class ProfileTest(unittest.TestCase):
+    """profile: an equipment profile drafted from the headers, completed by the interview, matched and planned."""
+
+    def setUp(self):
+        base = Path(tempfile.mkdtemp())
+        self.raw, self.ws, self.root = base / "raw", base / "Sh2-105", base / "root"
+        (self.ws / "output").mkdir(parents=True)
+        self.root.mkdir()
+
+    def run_cli(self, *args):
+        env = dict(os.environ, ASTROAGENT_ROOT=str(self.root))
+        return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True, timeout=60, env=env)
+
+    def interview(self, name="refractor"):
+        r = self.run_cli("profile", "detect", self.raw / "Light", "--name", name)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return r
+
+    def answer(self, name="refractor", *extra):
+        return self.run_cli("profile", "set", name, "optics.aperture_mm=91", "optics.rotator=true", "filters.D1.confirmed=true",
+                            "filters.D2.confirmed=true", "calibration.dark_validity_days=180", "calibration.flats=campaign",
+                            "calibration.flat_calibration=bias", *extra)
+
+    def test_interview_save_match_plan(self):
+        write_raw(self.raw, d2_flats=True)
+        r = self.interview()
+        self.assertIn("camera ZWO ASI585MC Air · osc RGGB · 2.9 µm · 3840×2160 · gains 200 · set to -8 °C", r.stdout)
+        self.assertIn("optics Askar 91F · 609 mm", r.stdout)
+        self.assertIn("D1 (3 lights, looks like Askar Colour Magic D1)", r.stdout)
+        for q in ("optics.aperture_mm", "optics.rotator", "filters.D1: looks like Askar Colour Magic D1 (multiband: Ha 6 nm, OIII 6 nm)",
+                  "calibration.flats"):
+            self.assertIn(q, r.stdout)
+        self.assertNotIn("camera.color", r.stdout)
+        self.assertNotIn("camera.cooled", r.stdout)
+        # incomplete: refused
+        r = self.run_cli("profile", "save", "refractor")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("not complete", r.stderr)
+        r = self.answer()
+        self.assertIn("0 question(s) left", r.stdout)
+        self.assertEqual(self.run_cli("profile", "save", "refractor").returncode, 0)
+        p = json.loads((self.root / "profiles" / "refractor.json").read_text())
+        self.assertNotIn("draft", p)
+        self.assertEqual([l["line"] for l in p["filters"][0]["lines"]], ["Ha", "OIII"])
+        self.assertEqual(p["sites"][0]["latitude"], 45.5)
+        r = self.run_cli("profile", "list")
+        self.assertIn("refractor", r.stdout)
+        self.assertIn("askar91f-asi585mc", r.stdout)  # the example
+        # match: the camera, the focal length and the filters
+        self.assertEqual(self.run_cli("local", self.ws, "--lights", self.raw / "Light", "--calibration", self.raw / "Dark",
+                                      self.raw / "Flat", self.raw / "Bias").returncode, 0)
+        r = self.run_cli("profile", "match", self.ws)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("profile: refractor", r.stdout)
+        # inputs records it; plan derives the channels from the lines
+        r = self.run_cli("inputs", self.ws)
+        self.assertIn("profile refractor", r.stdout)
+        self.assertEqual(json.loads((self.ws / "output" / "inputs.json").read_text())["profile"]["name"], "refractor")
+        r = self.run_cli("profile", "plan", self.ws)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        plan = json.loads((self.ws / "agentic" / "work" / "channels.json").read_text())
+        self.assertEqual(plan["path"], "narrowband")
+        self.assertEqual({k: [s["expression"] for s in v] for k, v in plan["channels"].items()},
+                         {"Ha": ["D1[0]"], "OIII": ["(D1[1] + D1[2]) / 2", "(D2[1] + D2[2]) / 2"], "SII": ["D2[0]"]})
+        self.assertIn("SHO, Foraxx-style dynamic", plan["palettes"])
+        # scan fills rig.json from the profile
+        self.run_cli("scan", self.ws, "--profile", "refractor", "--set", "capture_location.site=Backyard", "capture_location.bortle=4")
+        rig = json.loads((self.ws / "output" / "rig.json").read_text())
+        self.assertEqual((rig["telescope"]["aperture_mm"], rig["provenance"]["telescope.aperture_mm"]), (91, "profile"))
+        self.assertEqual(rig["filters"]["D1"], "Ha + OIII, 6 nm")
+        # another camera: no match
+        other = json.loads((self.root / "profiles" / "refractor.json").read_text()) | {"name": "mono"}
+        other["camera"] = other["camera"] | {"model": "ZWO ASI2600MM Pro"}
+        (self.root / "profiles" / "mono.json").write_text(json.dumps(other))
+        self.assertIn("camera zwoasi585mcair is not zwoasi2600mmpro", self.run_cli("profile", "match", self.ws).stdout.replace("-", ""))
+
+    def test_set_lines_and_example(self):
+        write_raw(self.raw)
+        self.interview("rig")
+        r = self.run_cli("profile", "set", "rig", "filters.D1.lines=Ha/7,OIII/7", "filters.Ha.kind=line", "filters.Ha.lines=Ha/3")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        p = json.loads((self.root / "profiles" / "rig.json").read_text())
+        d1 = next(f for f in p["filters"] if f["name"] == "D1")
+        self.assertEqual(d1["lines"], [{"line": "Ha", "nm": 656.3, "bandwidth_nm": 7.0}, {"line": "OIII", "nm": 500.7, "bandwidth_nm": 7.0}])
+        self.assertNotIn("suggested", d1)
+        self.assertEqual(next(f for f in p["filters"] if f["name"] == "Ha")["lines"][0]["bandwidth_nm"], 3.0)
+        self.assertEqual(self.run_cli("profile", "set", "rig", "filters.D1.lines=Xy/3").returncode, 2)
+        # the example ships complete and read-only; saved under a name it becomes the user's
+        self.assertEqual(self.run_cli("profile", "set", "askar91f-asi585mc", "optics.aperture_mm=90").returncode, 2)
+        ex = SCRIPT.parent.parent / "reference" / "profiles" / "askar91f-asi585mc.json"
+        self.assertEqual(self.run_cli("profile", "save", "mine", "--file", ex).returncode, 0)
+        self.assertEqual(self.run_cli("validate", self.root / "profiles" / "mine.json").returncode, 0)
+        # detect does not overwrite a profile
+        self.assertEqual(self.run_cli("profile", "detect", self.raw / "Light", "--name", "rig").returncode, 2)
+
+    def test_uncooled_camera_matches_darks_without_temperature(self):
+        write_raw(self.raw, d2_flats=True, dark_temp=-1.0)
+        args = ["local", self.ws, "--lights", self.raw / "Light", "--calibration", self.raw / "Dark", self.raw / "Flat", self.raw / "Bias"]
+        r = self.run_cli(*args)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("dark_temp_far", r.stdout + r.stderr)
+        self.interview("dslr")
+        self.answer("dslr", "camera.cooled=false")
+        self.assertEqual(self.run_cli("profile", "save", "dslr").returncode, 0)
+        r = self.run_cli(*args, "--profile", "dslr")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("camera not cooled", r.stdout)
+
+    def test_channel_plans(self):
+        sys.path.insert(0, str(SCRIPT.parent))
+        import astro_project as ap
+        def plan(color, names):
+            p = {"camera": {"color": color}, "filters": [dict(name=n, **ap.suggest_filter(n)) for n in names]}
+            return ap.channel_plan(p, {n: {"hours": 1} for n in names})
+        mono = plan("mono", ["Ha", "OIII", "SII", "L", "R", "G", "B"])
+        self.assertEqual(mono["path"], "mixed")
+        self.assertEqual(set(mono["channels"]), {"Ha", "OIII", "SII", "L", "R", "G", "B"})
+        self.assertTrue({"SHO", "LRGB", "HaRGB"} <= set(mono["palettes"]))
+        quad = plan("osc", ["Triad Ultra"])
+        self.assertIn("Ha+SII", quad["channels"])
+        self.assertIn("HOO with Ha+SII as red", quad["palettes"])
+        self.assertEqual(plan("mono", ["L-eXtreme"])["path"], "narrowband")
+        self.assertEqual(plan("osc", ["L-Pro"])["path"], "broadband")
+        self.assertEqual(plan("osc", ["Mystery"])["unknown_filters"], ["Mystery"])
+        # IDAS LPS-D1 is a broadband filter, not the Askar D1
+        self.assertEqual(ap.suggest_filter("IDAS LPS-D1")["kind"], "broadband")
+
+
 if __name__ == "__main__":
     unittest.main()

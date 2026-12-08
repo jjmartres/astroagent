@@ -1,0 +1,93 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/jjmartres/astroagent/skills/astro-project/reference/profile.schema.json",
+  "title": "astroagent equipment profile ($ASTROAGENT_ROOT/profiles/<name>.json)",
+  "description": "One rig: optics, camera, filters and the lines they pass, capture software, sites, calibration habits. Drafted from FITS headers by `astro_project.py profile detect`, completed by the interview (`profile set`), checked by `profile save`. A session picks one (`profile match`), and the processing path follows its sensor and lines (`profile plan`).",
+  "type": "object",
+  "required": ["name", "optics", "camera", "filters", "calibration"],
+  "properties": {
+    "name": { "type": "string", "minLength": 1 },
+    "draft": { "type": "boolean" },
+    "created": { "type": "string" },
+    "updated": { "type": "string" },
+    "optics": {
+      "type": "object",
+      "required": ["telescope", "focal_length_mm", "rotator"],
+      "properties": {
+        "telescope": { "type": "string", "minLength": 1 },
+        "aperture_mm": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "focal_length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "reducers": {
+          "type": "array",
+          "description": "reducers, flatteners or barlows that change the focal length",
+          "items": { "type": "object", "required": ["focal_length_mm"], "properties": { "name": { "type": ["string", "null"] }, "focal_length_mm": { "type": "number", "exclusiveMinimum": 0 } } }
+        },
+        "rotator": { "type": "boolean" }
+      }
+    },
+    "camera": {
+      "type": "object",
+      "required": ["model", "color", "cooled", "pixel_um"],
+      "properties": {
+        "model": { "type": "string", "minLength": 1, "description": "as INSTRUME writes it" },
+        "sensor": { "type": ["string", "null"], "description": "IMX585, IMX571…: finds the QE curve for SPCC" },
+        "pixel_um": { "type": "number", "exclusiveMinimum": 0, "description": "unbinned" },
+        "width": { "type": ["integer", "null"] },
+        "height": { "type": ["integer", "null"] },
+        "color": { "type": "string", "enum": ["osc", "mono"] },
+        "bayer": { "type": ["string", "null"], "description": "read from BAYERPAT on each master anyway" },
+        "cooled": { "type": "boolean" },
+        "setpoint_c": { "type": ["number", "null"] },
+        "gains": { "type": "array", "items": { "type": ["integer", "null"] } }
+      }
+    },
+    "filters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "kind"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "description": "as the FILTER header writes it" },
+          "aliases": { "type": "array", "items": { "type": "string" } },
+          "kind": { "type": "string", "enum": ["broadband", "luminance", "red", "green", "blue", "line", "multiband", "dark"] },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["line"],
+              "properties": {
+                "line": { "type": "string", "enum": ["Ha", "Hb", "OIII", "SII", "NII"] },
+                "nm": { "type": "number" },
+                "bandwidth_nm": { "type": ["number", "null"] }
+              }
+            }
+          },
+          "model": { "type": ["string", "null"], "description": "brand and model, for the documentation" }
+        }
+      }
+    },
+    "capture": { "type": "object", "properties": { "software": { "type": ["string", "null"] } } },
+    "sites": {
+      "type": "array",
+      "description": "kept on this computer; never written into anything shared",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": ["string", "null"] }, "latitude": { "type": ["number", "null"] }, "longitude": { "type": ["number", "null"] },
+          "elevation_m": { "type": ["number", "null"] }, "bortle": { "type": ["integer", "null"], "minimum": 1, "maximum": 9 }
+        }
+      }
+    },
+    "calibration": {
+      "type": "object",
+      "required": ["dark_validity_days", "flats", "flat_calibration"],
+      "properties": {
+        "dark_validity_days": { "type": "integer", "minimum": 1 },
+        "dark_temp_tolerance_c": { "type": ["number", "null"], "minimum": 0, "description": "cooled cameras; null when the camera is not cooled" },
+        "flats": { "type": "string", "enum": ["session", "campaign", "angle"], "description": "shot every session, once per campaign while the train stays put, or per camera angle" },
+        "flat_calibration": { "type": "string", "enum": ["flat_darks", "bias"] }
+      }
+    },
+    "notes": { "type": "string" }
+  }
+}

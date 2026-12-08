@@ -1,6 +1,6 @@
 # Reference setup
 
-Facts the processing relies on. If a FITS header disagrees with this page, trust the header and tell the user.
+The reference rig in full: astroagent was built and tested on it, and it ships as the example equipment profile `askar91f-asi585mc` (`astro-project` `reference/profiles/`). With another rig, the session's own profile replaces this page; the examples in the other references still use this rig. If a FITS header disagrees with this page, trust the header and tell the user.
 
 ## Optics and camera
 

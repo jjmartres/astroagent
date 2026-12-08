@@ -55,6 +55,12 @@ Commands:
   log WS                          write output/PROCESSING.md from inputs.json, recipe.json and the call logs
   prefs [--root DIR] [--set KEY=VALUE ...] [--unset KEY ...]
         $ASTROAGENT_ROOT/preferences.json, the user's taste for every project
+  profile detect DIR ... --name NAME [--force]   draft an equipment profile from FITS headers, print the questions left
+  profile set NAME KEY=VALUE ...  record answers (filters by name: filters.D1.lines=Ha/6,OIII/6, filters.D1.confirmed=true)
+  profile save NAME [--file F]    check and save $ASTROAGENT_ROOT/profiles/NAME.json (--file: start from an example)
+  profile list | show NAME        the user's profiles and the shipped examples
+  profile match WS|DIR            the profile that fits these lights (camera, focal length, filter names)
+  profile plan WS [--profile NAME]   agentic/work/channels.json: path, channels per filter, palettes, from the lines
   project WS                      write output/project.json (needs rig.json; uses research.json, report.json)
   doc WS                          write output/doc/index.html
   report WS                       write output/doc/session-report.html (needs report.json)
@@ -524,6 +530,28 @@ def cmd_scan(args) -> int:
         for key in ("tec_setpoint_c", "binning"):
             fill(key, prev.get(key))
 
+    # the equipment profile fills the rig fields still empty, and describes each filter from its lines
+    if getattr(args, "profile", None):
+        prof = load_profile(args.profile, getattr(args, "root", None))
+        o, c = prof.get("optics") or {}, prof.get("camera") or {}
+        def pfill(key, value):
+            if value not in (None, "", []) and get_path(rig, key) in (None, "", []):
+                set_path(rig, key, value)
+                prov[key] = "profile"
+        pfill("telescope.model", o.get("telescope"))
+        pfill("telescope.aperture_mm", o.get("aperture_mm"))
+        pfill("camera.model", c.get("model"))
+        pfill("camera.sensor", c.get("sensor"))
+        pfill("camera.sensor_type", {"osc": "color", "mono": "mono"}.get(c.get("color")))
+        for f in prof.get("filters") or []:
+            for n in [f["name"]] + list(f.get("aliases") or []):
+                if n in (rig.get("filters") or {}) and not rig["filters"][n]:
+                    lines = " + ".join(f"{l['line']}" for l in f.get("lines") or [])
+                    bws = {l.get("bandwidth_nm") for l in f.get("lines") or []} - {None}
+                    rig["filters"][n] = ", ".join(x for x in (f.get("model"), lines, f"{min(bws):g} nm" if len(bws) == 1 else None,
+                                                              None if lines else f["kind"]) if x)
+                    prov[f"filters.{n}"] = "profile"
+
     for item in args.set or []:
         if "=" not in item:
             die(f"--set expects KEY=VALUE, got {item!r}")
@@ -872,8 +900,26 @@ def safe_part(text) -> str:
     return re.sub(r"[^\w.+-]", "_", str(text or "none")).strip("_") or "none"
 
 
+def apply_profile_calibration(profile: dict | None) -> str | None:
+    """The profile's calibration habits replace the reference rig's (R4 temperature, dark and bias validity)."""
+    global EXPIRY_DAYS, DARK_TEMP_TOLERANCE
+    if not profile:
+        return None
+    cal, cam = profile.get("calibration") or {}, profile.get("camera") or {}
+    EXPIRY_DAYS = cal.get("dark_validity_days") or EXPIRY_DAYS
+    if cam.get("cooled") is False:
+        DARK_TEMP_TOLERANCE = float("inf")
+        return "camera not cooled: darks matched by camera, gain, binning and exposure only"
+    if cal.get("dark_temp_tolerance_c") is not None:
+        DARK_TEMP_TOLERANCE = float(cal["dark_temp_tolerance_c"])
+    return f"darks within {DARK_TEMP_TOLERANCE:g} °C, dark and bias sets valid {EXPIRY_DAYS} days"
+
+
 def cmd_local(args) -> int:
     ws = Workspace(args.workspace)
+    if args.profile:
+        note = apply_profile_calibration(load_profile(args.profile, args.root))
+        print(f"profile {args.profile}: {note}")
     light_dirs = [Path(d).expanduser().resolve() for d in args.lights]
     cal_dirs = [Path(d).expanduser().resolve() for d in args.calibration or []]
     for d in light_dirs + cal_dirs:
@@ -1378,11 +1424,26 @@ def cmd_inputs(args) -> int:
         d = per_filter.setdefault(f["filter"] or "none", {"frames": 0, "hours": 0.0})
         d["frames"] += 1; d["hours"] += (f["exposure"] or 0) / 3600
     rig = ws.out("rig.json")
+    prof = None
+    if getattr(args, "profile", None):
+        prof = args.profile
+    else:
+        d = profiles_dir(getattr(args, "root", None))
+        hs = header_sample(light_roots(export), 100)
+        scored = sorted(((profile_score(json.loads(q.read_text(encoding="utf-8")), hs)[0], q.stem)
+                         for q in (sorted(d.glob("*.json")) if d.is_dir() else []) if not json.loads(q.read_text(encoding="utf-8")).get("draft")), reverse=True)
+        if scored and scored[0][0] >= 3 and (len(scored) == 1 or scored[0][0] > scored[1][0]):
+            prof = scored[0][1]
+    profile_ref = None
+    if prof:
+        pf = profile_file(prof, getattr(args, "root", None))
+        profile_ref = {"name": pf.stem, "digest": header_digest(pf)}
     data = {
         "version": 1, "object": manifest.get("objectId") or manifest.get("object") or export.name,
         "source": manifest.get("source") or "nebulis", "lockedAt": utc_now(),
         "export": os.path.relpath(export, ws.root).replace(os.sep, "/"),
         "rig": {"path": "output/rig.json", "digest": header_digest(rig)} if rig.is_file() else None,
+        "profile": profile_ref,
         "mosaic": {"panels": [p["id"] for p in panels["panels"]], "layout": panels.get("layout")} if panels.get("mosaic") else None,
         "totals": {"lights": len(lights), "calibration": len(frames) - len(lights), "rejected": len(dropped),
                    "filters": {k: {"frames": v["frames"], "hours": round(v["hours"], 2)} for k, v in sorted(per_filter.items())}},
@@ -1396,7 +1457,8 @@ def cmd_inputs(args) -> int:
         save_recipe(ws, recipe)
     print(f"inputs locked: {len(lights)} lights, {data['totals']['calibration']} calibration files, {len(dropped)} rejected · "
           + ", ".join(f"{k} {v['frames']} ({v['hours']:.2f} h)" for k, v in data["totals"]["filters"].items())
-          + (f" · mosaic of {len(data['mosaic']['panels'])} panels" if data["mosaic"] else ""))
+          + (f" · mosaic of {len(data['mosaic']['panels'])} panels" if data["mosaic"] else "")
+          + (f" · profile {profile_ref['name']}" if profile_ref else " · no profile (profile match, or --profile)"))
     print(f"inputs: {ws.out('inputs.json')} (fingerprint {fp[:12]})")
     return 0
 
@@ -1742,6 +1804,500 @@ def cmd_log(args) -> int:
     return 0
 
 
+# ─── equipment profiles ─────────────────────────────────────────────────────
+#
+# One profile per rig in $ASTROAGENT_ROOT/profiles/<name>.json: optics, camera (colour or mono, cooled or not),
+# filters with the lines they pass, capture software, sites, calibration habits. `profile detect` drafts one from
+# the FITS headers and lists the questions left; `profile set` records the answers; `profile save` checks it.
+# `profile match` picks the profile of a set of lights; `profile plan` derives the channels and palettes from the
+# profile's lines and sensor, so the processing path no longer depends on filter names.
+
+LINES = {"Ha": 656.3, "Hb": 486.1, "OIII": 500.7, "SII": 671.6, "NII": 658.4}
+OSC_CHANNELS = {"Ha": ["R"], "NII": ["R"], "SII": ["R"], "OIII": ["G", "B"], "Hb": ["B", "G"]}
+CHANNEL_INDEX = {"R": 0, "G": 1, "B": 2}
+FILTER_KINDS = ("broadband", "luminance", "red", "green", "blue", "line", "multiband", "dark")
+# Suggestions only, shown during the interview and confirmed by the user: names differ between brands (IDAS LPS-D1
+# is a broadband light-pollution filter, Askar D1 a dual-band one).
+KNOWN_FILTERS = [
+    (r"askar.*(colou?r ?magic)?.*\bd1\b|^d1$", "Askar Colour Magic D1", "multiband", [("Ha", 6), ("OIII", 6)]),
+    (r"askar.*(colou?r ?magic)?.*\bd2\b|^d2$", "Askar Colour Magic D2", "multiband", [("SII", 6), ("OIII", 6)]),
+    (r"l-?extreme", "Optolong L-eXtreme", "multiband", [("Ha", 7), ("OIII", 7)]),
+    (r"l-?ultimate", "Optolong L-Ultimate", "multiband", [("Ha", 3), ("OIII", 3)]),
+    (r"l-?enhance", "Optolong L-eNhance", "multiband", [("Ha", None), ("Hb", None), ("OIII", None)]),
+    (r"l-?synergy", "Optolong L-Synergy", "multiband", [("SII", None), ("OIII", None)]),
+    (r"alp-?t", "Antlia ALP-T", "multiband", [("Ha", None), ("OIII", None)]),
+    (r"duo-?band", "ZWO Duo-Band", "multiband", [("Ha", None), ("OIII", None)]),
+    (r"triad", "Radian Triad Ultra", "multiband", [("Ha", None), ("Hb", None), ("OIII", None), ("SII", None)]),
+    (r"l-?pro|lps|cls|uv-?ir|ir-?cut|^none$|^no ?filter$|^clear$|^l-?quad", "broadband or light-pollution filter", "broadband", []),
+    (r"^(ha|h-?alpha|halpha)\b", "H-alpha", "line", [("Ha", None)]),
+    (r"^(oiii|o3|oxygen)\b", "OIII", "line", [("OIII", None)]),
+    (r"^(sii|s2|sulfur|sulphur)\b", "SII", "line", [("SII", None)]),
+    (r"^(hb|h-?beta)\b", "H-beta", "line", [("Hb", None)]),
+    (r"^(l|lum|luminance)$", "Luminance", "luminance", []),
+    (r"^(r|red)$", "Red", "red", []), (r"^(g|green)$", "Green", "green", []), (r"^(b|blue)$", "Blue", "blue", []),
+    (r"dark|opaque|blank", "Dark (opaque)", "dark", []),
+]
+PROFILE_SCHEMA = SKILL / "reference" / "profile.schema.json"
+EXAMPLE_PROFILES = SKILL / "reference" / "profiles"
+
+
+def profiles_dir(root: str | None) -> Path:
+    return Path(root or os.environ.get("ASTROAGENT_ROOT") or "~/Astro/Processing").expanduser() / "profiles"
+
+
+def profile_slug(name: str) -> str:
+    s = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    if not s:
+        die(f"{name!r} is not a usable profile name", 2)
+    return s
+
+
+def profile_file(name: str, root: str | None, must_exist: bool = True) -> Path:
+    p = profiles_dir(root) / f"{profile_slug(name)}.json"
+    if must_exist and not p.is_file():
+        ex = EXAMPLE_PROFILES / f"{profile_slug(name)}.json"
+        if ex.is_file():
+            return ex
+        die(f"no profile {name!r} in {profiles_dir(root)} (profile list)", 2)
+    return p
+
+
+def load_profile(name: str, root: str | None) -> dict:
+    return json.loads(profile_file(name, root).read_text(encoding="utf-8"))
+
+
+def suggest_filter(name: str) -> dict:
+    k = (name or "").strip().lower()
+    for pattern, label, kind, lines in KNOWN_FILTERS:
+        if re.search(pattern, k):
+            return {"kind": kind, "lines": [{"line": l, "nm": LINES[l], "bandwidth_nm": bw} for l, bw in lines], "suggested": label}
+    return {"kind": None, "lines": [], "suggested": None}
+
+
+def profile_questions(p: dict) -> list[str]:
+    """What the interview still has to ask: every field the headers could not give."""
+    q = []
+    o, c, cal = p.get("optics") or {}, p.get("camera") or {}, p.get("calibration") or {}
+    if not o.get("telescope"):
+        q.append("optics.telescope: the telescope or lens")
+    if not o.get("aperture_mm"):
+        q.append("optics.aperture_mm: its aperture")
+    if o.get("rotator") is None:
+        q.append("optics.rotator: is there a rotator (true/false)? flats then follow the camera angle")
+    if not c.get("model"):
+        q.append("camera.model: the camera")
+    if c.get("color") not in ("osc", "mono"):
+        q.append("camera.color: osc (colour, Bayer) or mono")
+    if c.get("cooled") is None:
+        q.append("camera.cooled: is the sensor cooled (true/false)? an uncooled camera matches darks by exposure and gain only")
+    if not c.get("pixel_um"):
+        q.append("camera.pixel_um: pixel size in µm")
+    for f in p.get("filters") or []:
+        if f.get("kind") not in FILTER_KINDS:
+            q.append(f"filters.{f['name']}.kind: {', '.join(FILTER_KINDS)}")
+        elif f.get("suggested"):
+            lines = ", ".join(f"{l['line']}" + (f" {l['bandwidth_nm']:g} nm" if l.get("bandwidth_nm") else "") for l in f.get("lines") or [])
+            q.append(f"filters.{f['name']}: looks like {f['suggested']} ({f['kind']}{': ' + lines if lines else ''}); confirm (filters.{f['name']}.confirmed=true) or correct kind and lines")
+        elif f["kind"] in ("line", "multiband") and not f.get("lines"):
+            q.append(f"filters.{f['name']}.lines: the lines it passes, as Ha/6,OIII/6 (bandwidth in nm, optional)")
+    if not p.get("filters"):
+        q.append("filters: none found in the headers; add them as filters.<NAME>.kind=…")
+    if cal.get("dark_validity_days") is None:
+        q.append("calibration.dark_validity_days: how long a dark or bias set stays valid (default 180)")
+    if cal.get("flats") not in ("session", "campaign", "angle"):
+        q.append("calibration.flats: shot every session, once per campaign while the train stays put, or per camera angle")
+    if cal.get("flat_calibration") not in ("flat_darks", "bias"):
+        q.append("calibration.flat_calibration: flat-darks or bias for the flats")
+    return q
+
+
+def cmd_profile_cli(args) -> int:
+    """Maps the CLI's positional arguments onto each action."""
+    if args.action == "detect":
+        args.dirs = ([args.name] if args.name else []) + list(args.values or [])
+        args.name = args.profile_name
+    elif args.action == "plan":
+        args.workspace, args.name = args.name, args.profile
+    elif args.action in ("set", "save", "show") and not args.name:
+        die(f"profile {args.action} takes the profile name", 2)
+    return cmd_profile(args)
+
+
+def cmd_profile(args) -> int:
+    root = args.root
+    act = args.action
+    if act == "list":
+        found = sorted(profiles_dir(root).glob("*.json")) if profiles_dir(root).is_dir() else []
+        for p in found:
+            d = json.loads(p.read_text(encoding="utf-8"))
+            print(f"{p.stem:<28} {'draft' if d.get('draft') else 'saved'}  {d.get('optics', {}).get('telescope') or '?'} · "
+                  f"{d.get('camera', {}).get('model') or '?'} · {', '.join(f['name'] for f in d.get('filters') or [])}")
+        for p in sorted(EXAMPLE_PROFILES.glob("*.json")):
+            if not (profiles_dir(root) / p.name).is_file():
+                print(f"{p.stem:<28} example (copy it with: profile save {p.stem} --file {p})")
+        if not found:
+            print(f"no profile yet in {profiles_dir(root)}: profile detect <folders of lights> --name <name>")
+        return 0
+    if act == "show":
+        print(json.dumps(load_profile(args.name, root), ensure_ascii=False, indent=2))
+        return 0
+    if act == "detect":
+        return profile_detect(args)
+    if act == "set":
+        path = profile_file(args.name, root)
+        if path.parent == EXAMPLE_PROFILES:
+            die("an example profile is read-only: profile save <name> --file " + str(path), 2)
+        p = json.loads(path.read_text(encoding="utf-8"))
+        for kv in args.values or []:
+            if "=" not in kv:
+                die(f"set takes KEY=VALUE, got {kv!r}", 2)
+            k, v = kv.split("=", 1)
+            profile_set(p, k.strip(), v.strip())
+        p["updated"] = utc_now()
+        path.write_text(json.dumps(p, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        q = profile_questions(p)
+        print(f"profile {path.stem}: {len(q)} question(s) left" + "".join(f"\n  - {x}" for x in q))
+        return 0
+    if act == "save":
+        src = Path(args.file).expanduser() if args.file else profile_file(args.name, root)
+        p = json.loads(src.read_text(encoding="utf-8"))
+        q = profile_questions(p)
+        if q:
+            die("the profile is not complete:\n  - " + "\n  - ".join(q), 2)
+        p.pop("draft", None)
+        p["name"] = args.name
+        p["updated"] = utc_now()
+        schema_check(p, PROFILE_SCHEMA, "the profile")
+        dest = profile_file(args.name, root, must_exist=False)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(json.dumps(p, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"profile saved: {dest}")
+        return 0
+    if act == "match":
+        return profile_match(args)
+    if act == "plan":
+        return profile_plan(args)
+    die(f"unknown action {act}", 2)
+
+
+def profile_set(p: dict, key: str, value: str) -> None:
+    parts = key.split(".")
+    if parts[0] == "filters" and len(parts) >= 2:
+        filters = p.setdefault("filters", [])
+        f = next((x for x in filters if folder_key(x["name"]) == folder_key(parts[1])), None)
+        if f is None:
+            f = {"name": parts[1], "aliases": [], "kind": None, "lines": []}
+            filters.append(f)
+        if len(parts) == 2:
+            if value in ("", "null", "none"):
+                filters.remove(f)
+                return
+            die(f"{key}: give a field, as {key}.kind=…", 2)
+        field = parts[2]
+        if field == "lines":
+            lines = []
+            for item in [x for x in re.split(r"[,\s]+", value) if x]:
+                name, _, bw = item.partition("/")
+                ln = next((k for k in LINES if k.lower() == name.lower()), None)
+                if not ln:
+                    die(f"{name}: unknown line ({', '.join(LINES)})", 2)
+                lines.append({"line": ln, "nm": LINES[ln], "bandwidth_nm": float(bw) if bw else None})
+            f["lines"] = lines
+            f.pop("suggested", None)
+        elif field == "confirmed":
+            if parse_value(value) is True:
+                f.pop("suggested", None)
+        elif field == "aliases":
+            f["aliases"] = parse_value(value) if isinstance(parse_value(value), list) else [value]
+        else:
+            f[field] = parse_value(value)
+            if field == "kind":
+                f.pop("suggested", None)
+                if f["kind"] not in ("line", "multiband"):
+                    f["lines"] = []
+        return
+    set_dotted(p, key, parse_value(value))
+
+
+def header_sample(dirs: list[Path], limit: int = 400) -> list[dict]:
+    out = []
+    for d in dirs:
+        for path in files_under(d):
+            if len(out) >= limit:
+                return out
+            try:
+                h = read_fits_header(path)
+            except OSError:
+                continue
+            if frame_type(h, path) in (None, "light"):
+                out.append(h)
+    return out
+
+
+def most_common(values):
+    c = Counter(v for v in values if v not in (None, ""))
+    return c.most_common(1)[0][0] if c else None
+
+
+def profile_detect(args) -> int:
+    dirs = [Path(d).expanduser().resolve() for d in args.dirs or []]
+    if not dirs:
+        die("profile detect takes the folders of a few recent lights", 2)
+    hs = header_sample(dirs)
+    if not hs:
+        die("no FITS light found in " + ", ".join(map(str, dirs)), 2)
+    name = args.name or most_common(str(h.get("INSTRUME") or "").strip() for h in hs) or "my-rig"
+    focals = sorted({round(fnum(h.get("FOCALLEN"))) for h in hs if fnum(h.get("FOCALLEN"))})
+    main_focal = most_common(round(fnum(h.get("FOCALLEN"))) for h in hs if fnum(h.get("FOCALLEN")))
+    bayer = most_common(str(h.get("BAYERPAT") or "").strip() for h in hs)
+    setpoint = most_common(fnum(h.get("SET-TEMP")) for h in hs)
+    filters = Counter(str(h.get("FILTER")).strip() for h in hs if h.get("FILTER") not in (None, ""))
+    lat, lon = most_common(fnum(h.get("SITELAT")) for h in hs), most_common(fnum(h.get("SITELONG")) for h in hs)
+    xb = most_common(fnum(h.get("XBINNING")) for h in hs) or 1
+    p = {
+        "name": name, "draft": True, "created": utc_now(), "updated": utc_now(),
+        "optics": {"telescope": most_common(str(h.get("TELESCOP") or "").strip() for h in hs), "aperture_mm": None,
+                   "focal_length_mm": main_focal,
+                   "reducers": [{"name": None, "focal_length_mm": f} for f in focals if f != main_focal],
+                   "rotator": True if any(h.get("ROTATANG") is not None or h.get("ROTATOR") is not None for h in hs) else None},
+        "camera": {"model": most_common(str(h.get("INSTRUME") or "").strip() for h in hs), "sensor": None,
+                   "pixel_um": (most_common(fnum(h.get("XPIXSZ")) for h in hs) or 0) / xb or None,
+                   "width": most_common(as_int(fnum(h.get("NAXIS1"))) for h in hs), "height": most_common(as_int(fnum(h.get("NAXIS2"))) for h in hs),
+                   "color": "osc" if bayer else None, "bayer": bayer or None,
+                   "cooled": True if setpoint is not None else None, "setpoint_c": setpoint,
+                   "gains": sorted({as_int(fnum(h.get("GAIN"))) for h in hs if fnum(h.get("GAIN")) is not None})},
+        "filters": [{"name": f, "aliases": [], **suggest_filter(f)} for f, _ in filters.most_common()],
+        "capture": {"software": most_common(str(h.get("SWCREATE") or h.get("CREATOR") or h.get("PROGRAM") or "").strip() for h in hs)},
+        "sites": [{"name": None, "latitude": round(lat, 2), "longitude": round(lon, 2), "elevation_m": fnum(most_common(h.get("SITEELEV") for h in hs)), "bortle": None}]
+                 if lat is not None and lon is not None else [],
+        "calibration": {"dark_validity_days": None, "dark_temp_tolerance_c": 2.0 if setpoint is not None else None,
+                        "flats": None, "flat_calibration": None},
+    }
+    for f in p["filters"]:
+        if not f["suggested"]:
+            f.pop("suggested")
+    dest = profile_file(name, args.root, must_exist=False)
+    if dest.is_file() and not args.force:
+        die(f"{dest} exists: profile show {dest.stem}, or detect again with --force", 2)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(json.dumps(p, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    c, o = p["camera"], p["optics"]
+    print(f"draft profile {dest.stem} from {len(hs)} light headers: {dest}")
+    print(f"  camera {c['model'] or '?'} · {c['color'] or 'colour or mono?'}{' ' + c['bayer'] if c['bayer'] else ''} · "
+          f"{c['pixel_um'] or '?'} µm · {c['width']}×{c['height']} · gains {', '.join(map(str, c['gains'])) or '?'}"
+          + (f" · set to {c['setpoint_c']:g} °C" if c["setpoint_c"] is not None else ""))
+    print(f"  optics {o['telescope'] or '?'} · {o['focal_length_mm'] or '?'} mm" + "".join(f" · also {r['focal_length_mm']} mm" for r in o["reducers"]))
+    print("  filters " + ", ".join(f"{f['name']} ({filters[f['name']]} lights" + (f", looks like {f['suggested']}" if f.get("suggested") else "") + ")" for f in p["filters"]))
+    if p["capture"]["software"]:
+        print(f"  capture {p['capture']['software']}")
+    q = profile_questions(p)
+    print(f"{len(q)} question(s) for the user, in one message:" + "".join(f"\n  - {x}" for x in q))
+    print(f"then: profile set {dest.stem} KEY=VALUE …, and profile save {dest.stem}")
+    return 0
+
+
+def light_headers_of(target: str, limit: int = 400) -> list[dict]:
+    t = Path(target).expanduser().resolve()
+    if (t / "data").is_dir() or (t / "output").is_dir():
+        ws = Workspace(str(t))
+        exports = ws.exports()
+        roots = light_roots(exports[-1]) if exports else []
+        return header_sample(roots, limit)
+    return header_sample([t], limit)
+
+
+def profile_score(p: dict, hs: list[dict]) -> tuple[float, list[str]]:
+    why, score = [], 0.0
+    cam = folder_key((p.get("camera") or {}).get("model") or "")
+    instr = most_common(folder_key(str(h.get("INSTRUME") or "")) for h in hs)
+    if instr and cam:
+        if instr == cam or instr in cam or cam in instr:
+            score += 2; why.append("camera")
+        else:
+            return 0.0, [f"camera {instr} is not {cam}"]
+    focal = most_common(fnum(h.get("FOCALLEN")) for h in hs)
+    optics = p.get("optics") or {}
+    fls = [optics.get("focal_length_mm")] + [r.get("focal_length_mm") for r in optics.get("reducers") or []]
+    if focal and any(f and abs(f - focal) / f <= 0.03 for f in fls):
+        score += 1; why.append(f"focal length {focal:g} mm")
+    elif focal:
+        why.append(f"focal length {focal:g} mm not in the profile")
+    names = {filter_key(f["name"]) for f in p.get("filters") or []} | {filter_key(a) for f in p.get("filters") or [] for a in f.get("aliases") or []}
+    data = {filter_key(str(h.get("FILTER") or "none")) for h in hs}
+    known = data & names
+    if data:
+        score += len(known) / len(data)
+        why.append(f"filters {len(known)}/{len(data)} known")
+    return score, why
+
+
+def profile_match(args) -> int:
+    hs = light_headers_of(args.name)
+    if not hs:
+        die(f"no light header under {args.name}", 2)
+    d = profiles_dir(args.root)
+    cands = []
+    for path in (sorted(d.glob("*.json")) if d.is_dir() else []):
+        p = json.loads(path.read_text(encoding="utf-8"))
+        if p.get("draft"):
+            continue
+        s, why = profile_score(p, hs)
+        cands.append((s, path.stem, why))
+    cands.sort(key=lambda x: -x[0])
+    for s, n, why in cands:
+        print(f"  {n:<28} {s:.2f}  {', '.join(why)}")
+    good = [c for c in cands if c[0] >= 3]
+    if len(good) == 1 or (len(good) > 1 and good[0][0] > good[1][0]):
+        print(f"profile: {good[0][1]}")
+        return 0
+    if good:
+        print("several profiles fit: ask the user which one")
+        return 1
+    print("no profile fits these lights: run the interview (profile detect)")
+    return 1
+
+
+def channel_plan(p: dict, data_filters: dict) -> dict:
+    """Channels and palettes from the profile's sensor and lines, for the filters present in the data."""
+    color = (p.get("camera") or {}).get("color")
+    by_name = {}
+    for f in p.get("filters") or []:
+        for n in [f["name"]] + list(f.get("aliases") or []):
+            by_name[filter_key(n)] = f
+    channels: dict = {}
+    notes, unknown = [], []
+    masters: dict = {}
+    def add(ch, source, expr, hours):  # expr: PixelMath on the master's view
+        channels.setdefault(ch, []).append({"filter": source, "master": masters[source], "expression": expr, "hours": hours})
+    for name, info in sorted(data_filters.items()):
+        f = by_name.get(filter_key(name))
+        hours = info.get("hours")
+        view = re.sub(r"\W+", "_", name).strip("_") or "F"
+        if view[0].isdigit():
+            view = "F_" + view
+        if not f or f.get("kind") not in FILTER_KINDS:
+            unknown.append(name)
+            continue
+        kind, lines = f["kind"], [l["line"] for l in f.get("lines") or []]
+        # the master's view: its channel's name when it holds one channel (RGB, L, R, Ha…), else the filter's name
+        one = ("RGB" if color == "osc" and kind in ("broadband", "luminance", "red", "green", "blue") else
+               None if color == "osc" else "L" if kind in ("luminance", "broadband") else kind[0].upper() if kind in ("red", "green", "blue")
+               else lines[0] if len(lines) == 1 else "+".join(lines) if lines else None)
+        if one:
+            view = one if one not in masters.values() else f"{one}_{view}"
+        masters[name] = view
+        if kind == "dark":
+            continue
+        if color == "osc":
+            if kind in ("broadband", "luminance"):
+                add("RGB", name, view, hours)
+                continue
+            if kind in ("red", "green", "blue"):
+                notes.append(f"{name}: a {kind} filter on a colour camera; treated as broadband")
+                add("RGB", name, view, hours)
+                continue
+            by_chan: dict = {}
+            for ln in lines:
+                for c in OSC_CHANNELS[ln][:1]:
+                    by_chan.setdefault(c, []).append(ln)
+            for ln in lines:
+                chans = OSC_CHANNELS[ln]
+                if ln == "Hb" and "OIII" in lines:
+                    notes.append(f"{name}: Hb and OIII share the blue and green pixels; Hb is left in OIII")
+                    continue
+                if ln == "NII" and "Ha" in lines:
+                    continue
+                shared = [o for o in by_chan.get(chans[0], []) if o != ln and not (ln == "Ha" and o == "NII")]
+                if shared:
+                    mix = "+".join(sorted([ln] + shared))
+                    if mix not in channels:
+                        add(mix, name, f"{view}[{CHANNEL_INDEX[chans[0]]}]", hours)
+                        notes.append(f"{name}: {' and '.join(sorted([ln] + shared))} fall in the same {chans[0]} pixels and cannot be separated")
+                    continue
+                if ln == "OIII":
+                    expr = f"({view}[1] + {view}[2]) / 2"
+                else:
+                    expr = f"{view}[{CHANNEL_INDEX[chans[0]]}]"
+                add(ln, name, expr, hours)
+        else:  # mono, one channel per master
+            if kind == "luminance" or kind == "broadband":
+                add("L", name, view, hours)
+            elif kind in ("red", "green", "blue"):
+                add(kind[0].upper(), name, view, hours)
+            elif len(lines) == 1:
+                add(lines[0], name, view, hours)
+            else:
+                mix = "+".join(lines)
+                add(mix, name, view, hours)
+                notes.append(f"{name}: a multi-band filter on a mono camera gives one channel with {' and '.join(lines)} together")
+    has = set(channels)
+    rgb = "RGB" in has or {"R", "G", "B"} <= has
+    palettes = []
+    if {"Ha", "OIII"} <= has:
+        palettes += ["HOO", "HOO, warm green"]
+    if {"SII", "Ha", "OIII"} <= has:
+        palettes += ["SHO", "SHO, Foraxx-style dynamic"]
+    if "Ha+SII" in has and "OIII" in has and "Ha" not in has:
+        palettes.append("HOO with Ha+SII as red")
+    if rgb:
+        palettes.append("RGB")
+        if "L" in has:
+            palettes.append("LRGB")
+        if "Ha" in has:
+            palettes.append("HaRGB")
+        if "OIII" in has and "Ha" in has:
+            palettes.append("HOO blended into RGB")
+    line_ch = {c for c in has if set(c.split("+")) & set(LINES)}
+    path = "narrowband" if line_ch and not rgb else "broadband" if rgb and not line_ch else "mixed" if rgb and line_ch else "unknown"
+    combine = {k: v for k, v in channels.items() if len(v) > 1}
+    for k in combine:
+        notes.append(f"{k} comes from {len(combine[k])} filters ({', '.join(s['filter'] for s in combine[k])}): fit them to one another and combine them with noise weights")
+    if not color:
+        notes.append("the profile does not say whether the camera is colour or mono")
+    return {"camera": color, "path": path, "masters": masters, "channels": channels, "palettes": palettes, "unknown_filters": unknown,
+            "notes": notes}
+
+
+def data_filters_of(ws: "Workspace") -> dict:
+    inputs = ws.load("inputs.json")
+    if inputs:
+        return inputs["totals"]["filters"]
+    exports = ws.exports()
+    if not exports:
+        die("no data in the workspace yet", 2)
+    out: dict = {}
+    for r in light_roots(exports[-1]):
+        for path in files_under(r):
+            parts = path.relative_to(r).parts
+            flt = parts[1] if len(parts) >= 3 else str(read_fits_header(path).get("FILTER") or "none")
+            out.setdefault(flt, {"frames": 0, "hours": None})["frames"] += 1
+    return out
+
+
+def profile_plan(args) -> int:
+    ws = Workspace(args.workspace)
+    inputs = ws.load("inputs.json") or {}
+    name = args.name or (inputs.get("profile") or {}).get("name")
+    if not name:
+        die("which profile? --profile NAME (profile match <workspace> finds it)", 2)
+    p = load_profile(name, args.root)
+    plan = channel_plan(p, data_filters_of(ws))
+    plan["profile"] = name
+    ws.work.mkdir(parents=True, exist_ok=True)
+    (ws.work / "channels.json").write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"profile {name} · {plan['camera'] or '?'} camera · path {plan['path']}")
+    for ch, srcs in plan["channels"].items():
+        print(f"  {ch:<10} " + "; ".join(f"{s['filter']}: {s['expression']}" + (f" ({s['hours']:g} h)" if s.get("hours") else "") for s in srcs))
+    print("palettes: " + (", ".join(plan["palettes"]) or "none from these channels"))
+    for n in plan["notes"]:
+        print(f"note: {n}")
+    if plan["unknown_filters"]:
+        print(f"unknown to the profile: {', '.join(plan['unknown_filters'])}: add them (profile set {name} filters.<NAME>.kind=…)")
+        return 1
+    print(f"channels: {ws.work / 'channels.json'}")
+    return 0
+
+
 # ─── a small JSON Schema validator (the draft-07 subset rig.schema.json uses) ─
 
 def schema_errors(data, schema: dict | None = None, root: dict | None = None, path: str = "") -> list[str]:
@@ -1812,6 +2368,8 @@ def cmd_validate(args) -> int:
         die(f"cannot read {args.file}: {e}", 2)
     name = Path(args.file).name
     schema = {"inputs.json": INPUTS_SCHEMA, "recipe.json": RECIPE_SCHEMA, "preferences.json": PREFS_SCHEMA}.get(name, SCHEMA)
+    if Path(args.file).resolve().parent.name == "profiles":
+        schema, name = PROFILE_SCHEMA, f"profile {Path(args.file).stem}"
     errs = schema_errors(data, json.loads(schema.read_text(encoding="utf-8")))
     for e in errs:
         print(f"  - {e}")
@@ -2641,15 +3199,19 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--lights", nargs="+", metavar="DIR", help="lights folder(s) laid out <night>/<filter>/, when not found")
     s.add_argument("--telescope"); s.add_argument("--site"); s.add_argument("--set", nargs="+", metavar="KEY=VALUE")
     s.add_argument("--from", dest="from_rig", metavar="RIG_JSON", help="a previous project's rig.json: fills the rig and site fields still empty")
+    s.add_argument("--profile", help="equipment profile: fills the rig fields still empty and describes the filters"); s.add_argument("--root")
     s = sub.add_parser("local"); s.add_argument("workspace"); s.add_argument("--lights", nargs="+", required=True)
     s.add_argument("--calibration", nargs="+"); s.add_argument("--object"); s.add_argument("--camera")
     s.add_argument("--longitude", type=float, help="degrees, east positive: where the nights turn (default SITELONG, rig.json)")
     s.add_argument("--reject", help="file of lights to leave out (one path or file name per line, or a JSON list)")
     s.add_argument("--precalibrated", action="store_true"); s.add_argument("--no-links", action="store_true")
+    s.add_argument("--profile", help="equipment profile: its calibration habits (dark validity, temperature tolerance, cooled)")
+    s.add_argument("--root", help="ASTROAGENT_ROOT, where the profiles are")
     s = sub.add_parser("panels"); s.add_argument("workspace"); s.add_argument("--export"); s.add_argument("--lights", nargs="+", metavar="DIR")
     s.add_argument("--reject", help="lights to leave out, as for local"); s.add_argument("--by-pointing", action="store_true")
     s.add_argument("--link", action="store_true", help="build agentic/work/wbpp_input with PANEL_<id> folders")
     s = sub.add_parser("inputs"); s.add_argument("workspace"); s.add_argument("--export"); s.add_argument("--reject")
+    s.add_argument("--profile", help="the equipment profile of these lights (default: the one profile match finds)"); s.add_argument("--root")
     s.add_argument("--check", action="store_true", help="compare the files with output/inputs.json"); s.add_argument("--force", action="store_true")
     s = sub.add_parser("recipe"); s.add_argument("workspace")
     s.add_argument("action", choices=["init", "add", "phase", "mode", "set", "rerun-from"])
@@ -2661,6 +3223,11 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("log"); s.add_argument("workspace")
     s = sub.add_parser("prefs"); s.add_argument("--root"); s.add_argument("--set", nargs="+", metavar="KEY=VALUE")
     s.add_argument("--unset", nargs="+", metavar="KEY")
+    s = sub.add_parser("profile"); s.add_argument("action", choices=["detect", "set", "save", "list", "show", "match", "plan"])
+    s.add_argument("name", nargs="?", help="profile name; for match, a workspace or a folder of lights; for plan, the workspace")
+    s.add_argument("values", nargs="*", help="set: KEY=VALUE ...; detect: folders of lights")
+    s.add_argument("--name", dest="profile_name"); s.add_argument("--profile"); s.add_argument("--file"); s.add_argument("--root")
+    s.add_argument("--force", action="store_true")
     s = sub.add_parser("validate"); s.add_argument("file")
     for name in ("project", "doc", "report", "astrobin", "reddit"):
         sub.add_parser(name).add_argument("workspace")
@@ -2679,7 +3246,7 @@ def main(argv: list[str] | None = None) -> int:
     handlers = {"scan": cmd_scan, "validate": cmd_validate, "project": cmd_project, "doc": cmd_doc, "report": cmd_report,
                 "astrobin": cmd_astrobin, "reddit": cmd_reddit, "icons": cmd_icons, "xpsm": cmd_xpsm,
                 "names": cmd_names, "bundle": cmd_bundle, "local": cmd_local, "panels": cmd_panels,
-                "inputs": cmd_inputs, "recipe": cmd_recipe, "status": cmd_status, "log": cmd_log, "prefs": cmd_prefs}
+                "inputs": cmd_inputs, "recipe": cmd_recipe, "status": cmd_status, "log": cmd_log, "prefs": cmd_prefs, "profile": cmd_profile_cli}
     return handlers[args.cmd](args)
 
 

@@ -4,6 +4,14 @@ Nebulis builds the calibration plan (`NebulisAPI.plan`, the `nebulis` skill): fo
 
 ## Rules of the setup
 
+These are the reference rig's rules. With another equipment profile, its `calibration` and `camera` fields adjust them (`astro_project.py local --profile` applies them to a local plan):
+- R1: `calibration.flats` says when flats are shot: `campaign` (as below), `session` (a flat from another night is a warning to explain), `angle` (one set per camera angle).
+- R3: applies when `optics.rotator` is true, or when the headers carry a camera angle.
+- R4: the temperature tolerance is `calibration.dark_temp_tolerance_c`. An uncooled camera (`camera.cooled: false`, a DSLR) has none: darks match by camera, gain, binning and exposure, and the agent says so.
+- R6: `calibration.flat_calibration` says flat-darks or bias.
+- R8: the validity is `calibration.dark_validity_days`.
+- R2 and R7 hold for every rig; R7's opaque filter is the profile's `dark` filter.
+
 | # | Rule | Why |
 |---|---|---|
 | R1 | A flat set is valid for a whole campaign while the optical train stays assembled (scope, filter wheel, camera) and the CAA rotation angle is unchanged. Refocusing does not invalidate it. | Flats are shot once, at the end of the campaign. |

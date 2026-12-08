@@ -22,6 +22,19 @@ astroagent talks to Nebulis only through the Nebulis Connector, the PixInsight s
   - Without Nebulis, the sub review is SubframeSelector (Stage 4b moves to Stage 2), the calibration plan is the local manifest, there is no download, and the archive stays in `output/`.
   - `scan --from <previous rig.json>` fills the rig and site fields still empty, so the user is asked once across projects.
   - README and site in four languages: Nebulis is optional in the requirements, install step 3 and the install prompt.
+- Equipment profiles (#21):
+  - Any rig, described once: `$ASTROAGENT_ROOT/profiles/<name>.json` holds optics (focal length, reducers, rotator), camera (colour or mono, cooled or not, pixel size, sensor), the filters with the lines each passes, capture software, sites and calibration habits. There can be several, one per rig. Schema `profile.schema.json`. The reference rig ships as the example profile `askar91f-asi585mc`.
+  - New `astro_project.py profile` command:
+    - `detect` drafts a profile from the FITS headers and lists the questions left; filters are suggested from their names (dual, tri and quad-band, single lines, LRGB, light-pollution) for the user to confirm.
+    - `set` records the answers (`filters.D1.lines=Ha/6,OIII/6`); `save` refuses an incomplete profile; `list` and `show`.
+    - `match` picks the profile that fits a set of lights: camera, focal length or reducer, filter names.
+    - `plan` writes `agentic/work/channels.json`: the path (narrowband, broadband or mixed), the master view of each filter, each channel with the PixelMath that extracts it, the palettes possible, and notes such as lines a colour sensor cannot separate.
+  - The processing path follows the sensor and the lines, not the filter names:
+    - the dual-band extraction works for any dual, tri or quad-band filter on a colour camera;
+    - mono line masters are used as they are;
+    - one channel from several filters is combined by noise;
+    - mono R, G, B are combined into RGB, L is fused after the stretch, Ha goes into RGB.
+  - Calibration follows the profile: dark temperature tolerance, none for an uncooled camera, dark and bias validity (`local --profile`). `scan --profile` fills `rig.json` and describes the filters from their lines. `inputs.json` records the profile and a digest of its file.
 - Deterministic sessions (#18):
   - Two modes, chosen at the start of each processing session and switched whenever the user asks:
     - step by step, as before;
