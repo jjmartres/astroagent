@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.0 (2026-12-08)
+## 0.7.0 (2026-12-11)
 
 Five changes in one release. Nebulis is reached through its own PixInsight connector, and becomes optional: local folders work without it. Mosaics are processed panel by panel, then joined. A session is fixed in files, and runs step by step or autonomously. Any rig can be described once in an equipment profile. When Nebulis is used, it needs Nebulis 2.3.3 or later, the first release that ships the connector's script API (version 2).
 
