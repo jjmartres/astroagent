@@ -97,7 +97,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SKILL = HERE.parent
 SCHEMA = SKILL / "reference" / "rig.schema.json"
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 FITS_EXT = (".fit", ".fits", ".fts")
 
 
