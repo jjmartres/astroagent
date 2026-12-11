@@ -78,7 +78,7 @@ Four campaigns processed with astroagent: two from my own backyard in the French
 - macOS (tested; Windows and Linux untested), PixInsight 1.9.5 or later, with BlurXTerminator, NoiseXTerminator and StarXTerminator; GHS optional.
 - Node.js 22 or later (for pixinsight-connector), Python 3.9 or later (for `astro_project.py`, standard library only).
 - Your lights and calibration frames (darks, flats, flat-darks or bias) as FITS files with their headers, as ASIAIR, NINA or other capture software write them.
-- Optional: a Nebulis server whose PixInsight connector has the script API, version 2 or later, installed in PixInsight and set up with an API key from **Settings → API keys → New key**. An **admin** key is needed to record keep/reject decisions and to publish results; a viewer key is read-only.
+- Optional: a Nebulis server, 2.3.3 or later, whose PixInsight connector has the script API, version 2 or later, installed in PixInsight and set up with an API key from **Settings → API keys → New key**. An **admin** key is needed to record keep/reject decisions and to publish results; a viewer key is read-only.
 - Claude Code or OpenCode.
 
 ## Install
