@@ -78,7 +78,7 @@ Four campaigns processed with astroagent: two from my own backyard in the French
 - macOS (tested; Windows and Linux untested), PixInsight 1.9.5 or later, with BlurXTerminator, NoiseXTerminator and StarXTerminator; GHS optional.
 - Node.js 22 or later (for pixinsight-connector), Python 3.9 or later (for `astro_project.py`, standard library only).
 - Your lights and calibration frames (darks, flats, flat-darks or bias) as FITS files with their headers, as ASIAIR, NINA or other capture software write them.
-- Optional: a Nebulis server whose PixInsight connector has the script API, version 2 or later, installed in PixInsight and set up with an API key from **Settings → API keys → New key**. An **admin** key is needed to record keep/reject decisions and to publish results; a viewer key is read-only.
+- Optional: a Nebulis server, 2.3.3 or later, whose PixInsight connector has the script API, version 2 or later, installed in PixInsight and set up with an API key from **Settings → API keys → New key**. An **admin** key is needed to record keep/reject decisions and to publish results; a viewer key is read-only.
 - Claude Code or OpenCode.
 
 ## Install
@@ -334,7 +334,7 @@ The tests run `astro_project.py` on a synthetic workspace (a Nebulis download wi
 
 ## Status
 
-Version 0.6.0 ([releases](https://github.com/jjmartres/astroagent/releases)), run end to end on real data four times: NGC 891 (broadband one-shot colour, 11.5 h), SH2-112 (dual-band D1/D2 on a one-shot colour camera, HOO, 11.8 h), and two Telescope.live data sets, M16 (narrowband mono, SHO and HOO, 24.2 h) and NGC 3521 (LRGB mono, 15.6 h). See `CHANGELOG.md`. To cut a release, bump the version in `.claude-plugin/plugin.json` and add its section to `CHANGELOG.md`: on the push to `main`, `.github/workflows/release.yml` creates the `vX.Y.Z` tag and the GitHub release from the CHANGELOG, and moves the `latest` tag. It can also be run by hand from the Actions tab. Every processing value in the skills is a starting point; tune it on your data and commit the values that work.
+Version 0.7.0 ([releases](https://github.com/jjmartres/astroagent/releases)). Earlier versions ran end to end on real data four times: NGC 891 (broadband one-shot colour, 11.5 h), SH2-112 (dual-band D1/D2 on a one-shot colour camera, HOO, 11.8 h), and two Telescope.live data sets, M16 (narrowband mono, SHO and HOO, 24.2 h) and NGC 3521 (LRGB mono, 15.6 h). The 0.7.0 additions (local folders, mosaics, deterministic sessions, equipment profiles) are tested on synthetic data, and the mosaic join in PixInsight on synthetic panels; they have not yet run on a full real session. See `CHANGELOG.md`. To cut a release, bump the version in `.claude-plugin/plugin.json` and add its section to `CHANGELOG.md`: on the push to `main`, `.github/workflows/release.yml` creates the `vX.Y.Z` tag and the GitHub release from the CHANGELOG, and moves the `latest` tag. It can also be run by hand from the Actions tab. Every processing value in the skills is a starting point; tune it on your data and commit the values that work.
 
 ## Credits
 
