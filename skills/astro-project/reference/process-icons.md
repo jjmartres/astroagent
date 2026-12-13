@@ -14,7 +14,9 @@ Goal: a `.xpsm` file whose icons are the processes this session actually ran, wi
 
    The log holds **every** successful call, including an abandoned first attempt, rejected candidates and diagnostic clones. Keep only what produced the final image:
    - `--from-seq N` ignores calls before connector call N (the `seq` of the first call of the run that was kept; the call log in PROCESSING.md has it);
-   - `--exclude-view REGEX` drops calls on views that were thrown away, e.g. `--exclude-view '^(cand_|diag_|.*_s[0-9]$|.*_h[0-9]$)'`.
+   - `--exclude-view REGEX` drops calls on views that were thrown away, e.g. `--exclude-view '^(cand_|diag_|.*_s[0-9]$|.*_h[0-9]$)'`;
+   - `--exclude-seq N …` drops single calls by their `seq`;
+   - without any option, a call undone by `restore_from_clone` is left out: every call on the restored view between the `clone_image` that saved it and the restore (the printed `left out` line lists them).
    Check the list it prints against PROCESSING.md before going on.
 2. **`run_pjsr_file`** with `agentic/work/icons.js`. It rebuilds each instance in PixInsight and asks PixInsight to serialize it (`ProcessInstance.toSource("XPSM 1.0", id)`), so names, enumerations and tables are PixInsight's own. It writes the full result to `agentic/work/icons-result.json` itself (an SPCC instance carries its filter and QE curves, too large to come back through the call) and returns one line per icon: `ok` or the error.
 3. **`astro_project.py xpsm <WS>`** (or `--pjsr-result FILE` for another file) wraps the instances into `output/<NAME>.xpsm` (`<OBJECT>_<PALETTE>_<YYYY-MM-DD>`, see `astro_project.py names`), one column at `xpos` 2000, 40 px apart, workspace `Workspace01`.

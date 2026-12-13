@@ -43,7 +43,7 @@ Cross the list with the Nebulis grades: `nebulisAnalysisSummary` (the `nebulis` 
 
 ## 3. Exclude without touching the data
 
-Never move or delete files under the raw data folder. Build the WBPP input as a folder of symbolic links:
+Never move or delete files under the raw data folder. Build the WBPP input as a folder of symbolic links (on Windows without Developer Mode symbolic links fail: make hard links, `New-Item -ItemType HardLink` in PowerShell, which need the data and the workspace on the same drive; never copies):
 
 ```
 agentic/work/wbpp_input/light/NIGHT_<date>/<kept lights>   -> links to the raw lights
