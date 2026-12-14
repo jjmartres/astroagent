@@ -249,6 +249,29 @@ class AstroProjectTest(unittest.TestCase):
         icons = json.loads((self.work / "icons.json").read_text())
         self.assertEqual([i["class"] for i in icons], ["StarXTerminator", "CurvesTransformation"])
 
+    def test_icons_leave_out_reverted_calls(self):
+        log = self.ws / "agentic" / "logs" / "20261106-100000-1.jsonl"
+        def call(seq, tool, inp, code=None):
+            rows = [{"v": 1, "type": "call_start", "seq": seq, "tool": tool, "input": inp, "ts": "2026-11-06T11:00:00Z"}]
+            if code:
+                rows.append({"v": 1, "type": "bridge", "seq": seq, "tool": tool, "code": code})
+            rows.append({"v": 1, "type": "call_end", "seq": seq, "tool": tool, "result": {"content": [{"type": "text", "text": "ok"}]}})
+            return "".join(json.dumps(r) + "\n" for r in rows)
+        with log.open("a") as fh:
+            fh.write(call(20, "clone_image", {"source_id": "HOO", "clone_id": "HOO_bak"}))
+            fh.write(call(21, "run_scnr", {"view_id": "HOO"}, "var P = new SCNR;\nP.amount = 0.8;\nP.executeOn(ImageWindow.windowById('HOO').mainView);"))
+            fh.write(call(22, "restore_from_clone", {"target_id": "HOO", "clone_id": "HOO_bak"}))
+            fh.write(call(23, "run_scnr", {"view_id": "HOO"}, "var P = new SCNR;\nP.amount = 0.5;\nP.executeOn(ImageWindow.windowById('HOO').mainView);"))
+        r = self.run_cli("icons", self.ws)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("left out: 1 call(s) undone by restore_from_clone (#21)", r.stdout)
+        icons = json.loads((self.work / "icons.json").read_text())
+        self.assertEqual([i["seq"] for i in icons if i["class"] == "SCNR"], [23])
+        r = self.run_cli("icons", self.ws, "--exclude-seq", "23", "1")
+        icons = json.loads((self.work / "icons.json").read_text())
+        self.assertNotIn("SCNR", [i["class"] for i in icons])
+        self.assertNotIn("BlurXTerminator", [i["class"] for i in icons])
+
     def test_xpsm_default_result_file(self):
         r = self.run_cli("icons", self.ws, "--from-seq", "5", "--exclude-view", "^cand_")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -257,8 +280,10 @@ class AstroProjectTest(unittest.TestCase):
                                              '   <parameter id="overlap" value="0.50"/>\n</instance>'}]
         (self.work / "icons-result.json").write_text(json.dumps(res))   # what icons.js writes itself
         shutil.copy(FIX / "report.json", self.ws / "output" / "report.json")   # the palette names the file
-        r = self.run_cli("xpsm", self.ws)
+        env = dict(os.environ, PYTHONIOENCODING="cp1252")  # a Windows console: → cannot be printed (#25)
+        r = subprocess.run([sys.executable, str(SCRIPT), "xpsm", str(self.ws)], capture_output=True, timeout=60, env=env)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn(b"UnicodeEncodeError", r.stderr)
 
     def test_names(self):
         self.scan("--set", "telescope.aperture_mm=91")
@@ -467,6 +492,33 @@ class LocalTest(unittest.TestCase):
         self.assertTrue((self.raw / "Light" / "Sh2-105" / "Light_Sh2-105_180.0s_D1_late.fit").is_file())
         self.assertFalse(next(f for f in m["frames"] if f["path"].endswith("_late.fit"))["kept"])
 
+    def test_hard_links_when_symbolic_links_fail(self):
+        sys.path.insert(0, str(SCRIPT.parent))
+        import astro_project as ap
+        src = self.ws.parent / "src"
+        src.mkdir()
+        for n in ("a.fit", "b.fit"):
+            (src / n).write_bytes(b"x")
+        dest = self.ws / "data" / "X"
+        links = [("lights/2026-09-05/D1/a.fit", str(src / "a.fit")), ("calibrations/darks/d/b.fit", str(src / "b.fit"))]
+        real = ap.os.symlink
+        def refuse(*a, **k):
+            raise OSError("A required privilege is not held by the client")  # Windows without Developer Mode
+        ap.os.symlink = refuse
+        try:
+            ap.link_tree(dest, links)
+            p = dest / "lights" / "2026-09-05" / "D1" / "a.fit"
+            self.assertTrue(p.is_file() and not p.is_symlink())
+            self.assertEqual(os.stat(p).st_ino, os.stat(src / "a.fit").st_ino)
+            ap.link_tree(dest, links[:1])  # a rebuild removes the hard links it made, listed in .astroagent-links
+            self.assertFalse((dest / "calibrations").exists())
+            self.assertTrue((src / "b.fit").is_file())
+            (dest / "lights" / "own.fit").write_bytes(b"y")  # a file it did not make: left alone
+            with self.assertRaises(SystemExit):
+                ap.link_tree(dest, links)
+        finally:
+            ap.os.symlink = real
+
     def test_dark_temperature_and_guards(self):
         write_raw(self.raw, d2_flats=True, dark_temp=-15.0)
         r = self.local()
@@ -633,6 +685,24 @@ class SessionTest(unittest.TestCase):
         r = self.run_cli("recipe", self.ws, "add", stdin=json.dumps(step))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         return r
+
+    def test_step_outcome_and_preview(self):
+        self.run_cli("recipe", self.ws, "init")
+        r = self.run_cli("recipe", self.ws, "add", stdin=json.dumps({"n": 1, "outcome": "the user kept 9 nights"}))
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("outcome is one of accepted, adjusted, rejected", r.stderr)
+        scratch = self.ws / "agentic" / "scratch"
+        scratch.mkdir(parents=True)
+        (scratch / "candidates.jpg").write_bytes(b"\xff\xd8jpeg")
+        self.add({"n": 1, "outcome": "adjusted", "decision": "kept 9 nights", "preview": str(scratch / "candidates.jpg")})
+        step = self.out("recipe.json")["steps"][0]
+        self.assertEqual(step["preview"], "previews/s1_candidates.jpg")
+        self.assertTrue((self.ws / "output" / "doc" / "previews" / "s1_candidates.jpg").is_file())
+        self.assertEqual(self.out("report.json")["stages"][0]["preview"], "previews/s1_candidates.jpg")
+        self.add({"n": 1, "preview": "previews/s1_candidates.jpg"})  # already under output/doc/: kept as it is
+        self.assertEqual(self.out("recipe.json")["steps"][0]["preview"], "previews/s1_candidates.jpg")
+        r = self.run_cli("recipe", self.ws, "add", stdin=json.dumps({"n": 1, "preview": "nowhere.jpg"}))
+        self.assertEqual(r.returncode, 2)
 
     def test_prefs(self):
         r = self.run_cli("prefs")
@@ -812,10 +882,16 @@ class ProfileTest(unittest.TestCase):
                          {"Ha": ["D1[0]"], "OIII": ["(D1[1] + D1[2]) / 2", "(D2[1] + D2[2]) / 2"], "SII": ["D2[0]"]})
         self.assertIn("SHO, Foraxx-style dynamic", plan["palettes"])
         # scan fills rig.json from the profile
-        self.run_cli("scan", self.ws, "--profile", "refractor", "--set", "capture_location.site=Backyard", "capture_location.bortle=4")
+        r = self.run_cli("scan", self.ws, "--profile", "refractor", "--set", "capture_location.site=Backyard", "capture_location.bortle=4")
+        self.assertNotIn("Traceback", r.stderr)  # #25: the profile's filter loop shadowed the scan counts
+        self.assertIn("light headers read", r.stdout)
         rig = json.loads((self.ws / "output" / "rig.json").read_text())
         self.assertEqual((rig["telescope"]["aperture_mm"], rig["provenance"]["telescope.aperture_mm"]), (91, "profile"))
         self.assertEqual(rig["filters"]["D1"], "Ha + OIII, 6 nm")
+        rig.pop("tec_setpoint_c", None)  # an uncooled camera has no setpoint (#25)
+        (self.ws / "output" / "rig.json").write_text(json.dumps(rig))
+        r = self.run_cli("validate", self.ws / "output" / "rig.json")
+        self.assertNotIn("tec_setpoint_c", r.stdout + r.stderr)
         # another camera: no match
         other = json.loads((self.root / "profiles" / "refractor.json").read_text()) | {"name": "mono"}
         other["camera"] = other["camera"] | {"model": "ZWO ASI2600MM Pro"}

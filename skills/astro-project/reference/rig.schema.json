@@ -4,7 +4,7 @@
   "title": "astroagent campaign description (rig.json)",
   "description": "Target, site, optics, camera, filters and acquisition sequences of one processed campaign. Built by `astro_project.py scan` from the Nebulis export, the FITS headers and Nebulis profiles; gaps filled by the user.",
   "type": "object",
-  "required": ["target", "capture_location", "camera", "telescope", "filters", "tec_setpoint_c", "binning", "sequences"],
+  "required": ["target", "capture_location", "camera", "telescope", "filters", "binning", "sequences"],
   "properties": {
     "target": {
       "type": "object",

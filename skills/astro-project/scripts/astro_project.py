@@ -67,10 +67,11 @@ Commands:
   astrobin WS                     write output/astrobin.json
   reddit WS                       write output/reddit.json: title, image and body for r/astrophotography
                                   (exit 2 when a fact its rules require is missing)
-  icons WS [--log FILE ...] [--from-seq N] [--exclude-view REGEX]
+  icons WS [--log FILE ...] [--from-seq N] [--exclude-view REGEX] [--exclude-seq N ...]
                                   read the pixinsight-connector call logs and write agentic/work/icons.json and
                                   agentic/work/icons.js, the PJSR to run with run_pjsr_file; --from-seq skips an
-                                  earlier attempt, --exclude-view drops rejected candidates and diagnostic views
+                                  earlier attempt, --exclude-view drops rejected candidates and diagnostic views,
+                                  --exclude-seq drops calls by number; calls undone by restore_from_clone are left out
   xpsm WS [--pjsr-result FILE]    wrap what icons.js wrote (agentic/work/icons-result.json) into output/<NAME>.xpsm
   names WS [--date D] [--palette P]  print <NAME> and every file name derived from it (--json for a dict)
   bundle WS [--date D] [--add FILE ...] [--zip-dir DIR] [--no-zip]
@@ -543,14 +544,16 @@ def cmd_scan(args) -> int:
         pfill("camera.model", c.get("model"))
         pfill("camera.sensor", c.get("sensor"))
         pfill("camera.sensor_type", {"osc": "color", "mono": "mono"}.get(c.get("color")))
-        for f in prof.get("filters") or []:
-            for n in [f["name"]] + list(f.get("aliases") or []):
+        for pf in prof.get("filters") or []:  # not f: f holds the scan counts printed below
+            for n in [pf["name"]] + list(pf.get("aliases") or []):
                 if n in (rig.get("filters") or {}) and not rig["filters"][n]:
-                    lines = " + ".join(f"{l['line']}" for l in f.get("lines") or [])
-                    bws = {l.get("bandwidth_nm") for l in f.get("lines") or []} - {None}
-                    rig["filters"][n] = ", ".join(x for x in (f.get("model"), lines, f"{min(bws):g} nm" if len(bws) == 1 else None,
-                                                              None if lines else f["kind"]) if x)
+                    lines = " + ".join(f"{l['line']}" for l in pf.get("lines") or [])
+                    bws = {l.get("bandwidth_nm") for l in pf.get("lines") or []} - {None}
+                    rig["filters"][n] = ", ".join(x for x in (pf.get("model"), lines, f"{min(bws):g} nm" if len(bws) == 1 else None,
+                                                              None if lines else pf["kind"]) if x)
                     prov[f"filters.{n}"] = "profile"
+        if c.get("cooled") and rig.get("tec_setpoint_c") is None:
+            print("note: the profile says the camera is cooled but no SET-TEMP was read: pass --set tec_setpoint_c=<°C>")
 
     for item in args.set or []:
         if "=" not in item:
@@ -858,28 +861,46 @@ def match_group(g: dict, sets: list) -> None:
         issue("no_flat_calibration", "error", set=g["flat"]["name"])
 
 
+LINKS_MANIFEST = ".astroagent-links"
+
+
 def link_tree(dest: Path, links: list) -> None:
-    """Creates dest/<rel> -> source for each (rel, source). An earlier local layout is removed first, links only."""
+    """Creates dest/<rel> -> source for each (rel, source): a symbolic link, or a hard link where symbolic links are
+    not allowed (Windows without Developer Mode). An earlier layout of this command is removed first, links only:
+    hard links look like real files, so dest/.astroagent-links lists what this command made."""
+    manifest = dest / LINKS_MANIFEST
+    made = set(manifest.read_text(encoding="utf-8").split("\n")) - {""} if manifest.exists() else set()
     roots = [dest / sub for sub in ("lights", "calibrations") if (dest / sub).exists()]
     for root in roots:  # check everything before removing anything
         for p in root.rglob("*"):
-            if not p.is_symlink() and not p.is_dir():
+            if not p.is_symlink() and not p.is_dir() and p.relative_to(dest).as_posix() not in made:
                 die(f"{p} is a real file, not a link: not a layout this command made; leaving it alone", 2)
     for root in roots:
         for p in sorted(root.rglob("*"), key=lambda p: len(p.parts), reverse=True):
-            if p.is_symlink():
+            if p.is_symlink() or p.is_file():
                 p.unlink()
             else:
                 p.rmdir()
         root.rmdir()
+    hard, rels = 0, []
     for rel, src in links:
         p = dest / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         try:
             os.symlink(src, p)
         except OSError as e:
-            die(f"cannot create the link {p} ({e}). On Windows, turn on Developer Mode (or run as administrator), "
-                "or pass --no-links and give WBPP the folders themselves", 2)
+            try:
+                os.link(src, p)
+                hard += 1
+            except OSError as e2:
+                die(f"cannot create the link {p} (symbolic: {e}; hard: {e2}). On Windows, turn on Developer Mode "
+                    "(or run as administrator), keep the data on the same drive as the workspace, "
+                    "or pass --no-links and give WBPP the folders themselves", 2)
+        rels.append(Path(rel).as_posix())
+    dest.mkdir(parents=True, exist_ok=True)
+    manifest.write_text("\n".join(sorted(rels)) + "\n", encoding="utf-8")
+    if hard:
+        print(f"note: {hard} hard link(s) instead of symbolic links (not allowed here): same files, no copy")
 
 
 def read_list(path: str | None) -> set:
@@ -1256,7 +1277,7 @@ def cmd_panels(args) -> int:
     print(f"panels: {ws.work / 'panels.json'}")
     if args.link:
         dest = ws.work / "wbpp_input"
-        other = [q.name for q in dest.iterdir() if q.name not in ("lights", "calibrations")] if dest.is_dir() else []
+        other = [q.name for q in dest.iterdir() if q.name not in ("lights", "calibrations", LINKS_MANIFEST)] if dest.is_dir() else []
         if other:
             die(f"{dest} already holds {', '.join(sorted(other))}: an earlier WBPP input; remove it (links only) and run again", 2)
         links = []
@@ -1554,6 +1575,28 @@ def load_recipe(ws: "Workspace") -> dict:
     return r
 
 
+OUTCOMES = ("accepted", "adjusted", "rejected")
+
+
+def import_preview(ws: "Workspace", sid: str, value: str) -> str:
+    """A step's preview as a path relative to output/doc/: a file elsewhere (agentic/scratch/, an absolute path) is
+    copied to output/doc/previews/, so the session report shows it and the archive carries it."""
+    doc = ws.output / "doc"
+    p = Path(value).expanduser()
+    cands = [p] if p.is_absolute() else [doc / p, ws.root / p, Path.cwd() / p]
+    src = next((c.resolve() for c in cands if c.is_file()), None)
+    if src is None:
+        die(f"preview {value} not found (tried {', '.join(str(c) for c in cands)})", 2)
+    try:
+        return src.relative_to(doc.resolve()).as_posix()
+    except ValueError:
+        pass
+    dest = doc / "previews" / (src.name if src.name.startswith(f"s{sid}_") else f"s{sid}_{src.name}")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(src, dest)
+    return dest.relative_to(doc).as_posix()
+
+
 def cmd_recipe(args) -> int:
     ws = Workspace(args.workspace)
     if args.action == "init":
@@ -1605,6 +1648,10 @@ def cmd_recipe(args) -> int:
         sid = stage_id(step.get("n", ""))
         step["n"] = sid
         step.setdefault("name", STAGE_NAMES[sid])
+        if step.get("outcome") is not None and step["outcome"] not in OUTCOMES:
+            die(f"outcome is one of {', '.join(OUTCOMES)} (got {step['outcome']!r}); the user's words go in `decision`", 2)
+        if step.get("preview"):
+            step["preview"] = import_preview(ws, sid, str(step["preview"]))
         step.setdefault("status", "done")
         step["phase"] = phase_of(sid)
         step["at"] = utc_now()
@@ -2771,6 +2818,34 @@ def instances_in(code: str) -> list[dict]:
     return found
 
 
+def view_of(call: dict) -> str:
+    i = call["input"]
+    return i.get("view_id") or i.get("target") or i.get("target_id") or i.get("id") or ""
+
+
+def reverted_calls(calls: dict) -> set:
+    """(log, seq) of the calls undone by a restore_from_clone: those on the restored view between the clone_image
+    that saved it and the restore. They were tried, then thrown away, so they are not part of the result."""
+    out = set()
+    by_log = {}
+    for (log, seq), c in calls.items():
+        by_log.setdefault(log, []).append((seq or 0, c))
+    for log, items in by_log.items():
+        items.sort(key=lambda x: x[0])
+        clones = {}
+        for seq, c in items:
+            if not c["ok"]:
+                continue
+            i = c["input"]
+            if c["tool"] == "clone_image" and i.get("clone_id"):
+                clones[i["clone_id"]] = (i.get("source_id"), seq)
+            elif c["tool"] == "restore_from_clone" and i.get("clone_id") in clones:
+                view, start = clones[i["clone_id"]]
+                if view and view == i.get("target_id"):
+                    out |= {(log, s) for s, x in items if start < s < seq and view_of(x) == view}
+    return out
+
+
 def cmd_icons(args) -> int:
     ws = Workspace(args.workspace)
     if not args.log and not sorted((ws.root / "agentic").rglob("*.jsonl")):
@@ -2778,12 +2853,16 @@ def cmd_icons(args) -> int:
     calls = {(c["log"], c["seq"]): c for c in read_call_logs(ws, args.log)}
     icons, skipped = [], []
     exclude_view = re.compile(args.exclude_view) if args.exclude_view else None
+    exclude_seq = set(args.exclude_seq or [])
+    reverted = reverted_calls(calls)
     for (logname, seq), c in calls.items():
         if not c["ok"] or not c["tool"] or SKIP_TOOLS.match(c["tool"]):
             continue
         if args.from_seq and (seq or 0) < args.from_seq:
             continue
-        view = c["input"].get("view_id") or c["input"].get("target") or c["input"].get("id") or ""
+        if seq in exclude_seq or (logname, seq) in reverted:
+            continue
+        view = view_of(c)
         if exclude_view and view and exclude_view.search(view):
             continue
         for code in c["codes"]:
@@ -2821,6 +2900,9 @@ def cmd_icons(args) -> int:
         print(f"  {ic['id']:<40} {ic['tool']}  {len(ic['params'])} parameter(s)")
     for s in skipped:
         print(f"  note: {s}")
+    if reverted:
+        print(f"  left out: {len(reverted)} call(s) undone by restore_from_clone (#"
+              + ", #".join(str(s) for _, s in sorted(reverted, key=lambda x: (x[0], x[1] or 0))) + ")")
     print(f"next: run_pjsr_file {ws.work / 'icons.js'} (it writes {result_path} and returns a summary),"
           f" then: astro_project.py xpsm {ws.root}")
     return 0
@@ -3021,7 +3103,7 @@ def nebulis_report(n: dict, report: dict, rig: dict, push: Path) -> dict:
         if status == "skipped":
             entry["decision"] = "skipped"
         elif status == "done":
-            entry["decision"] = st.get("outcome") if st.get("outcome") in ("accepted", "adjusted", "rejected") else "accepted"
+            entry["decision"] = st.get("outcome") if st.get("outcome") in OUTCOMES else "accepted"
         note = " ".join(x for x in ("Ran without waiting, as the user allowed." if st.get("auto") else None,
                                      str(st["decision"]) if st.get("decision") else None,
                                      "Not run: the session stopped before it." if status == "todo" else None) if x)
@@ -3192,6 +3274,9 @@ def cmd_report(args) -> int:
 # ─── CLI ────────────────────────────────────────────────────────────────────
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):  # a Windows console (cp1252) cannot print → or °: replace, never fail
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     sys.path.insert(0, str(HERE))
     p = argparse.ArgumentParser(prog="astro_project", description="Describe and document a processed campaign (see the module docstring)")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -3234,6 +3319,7 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("icons"); s.add_argument("workspace"); s.add_argument("--log", nargs="+")
     s.add_argument("--from-seq", type=int, help="ignore calls before this connector call number (an earlier attempt)")
     s.add_argument("--exclude-view", help="regex of view ids to leave out (rejected candidates, diagnostics)")
+    s.add_argument("--exclude-seq", type=int, nargs="+", metavar="N", help="connector call numbers to leave out")
     s = sub.add_parser("xpsm"); s.add_argument("workspace")
     s.add_argument("--pjsr-result", help="default: agentic/work/icons-result.json, written by icons.js")
     s = sub.add_parser("names"); s.add_argument("workspace"); s.add_argument("--date", help="YYYY-MM-DD, default: from output/final or today")

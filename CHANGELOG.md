@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+Fixes from a first session on Windows 11 (#25).
+
+- `astro-project`:
+  - `scan --profile` no longer stops with `KeyError: 'lights_read'` (the loop over the profile's filters reused the variable of the scan counts).
+  - `rig.json`: `tec_setpoint_c` is optional, for uncooled cameras; with a cooled profile and no `SET-TEMP` read, `scan` says to pass it.
+  - The script prints on a console that cannot show `→` or `°` (Windows cp1252): such characters are replaced, the command no longer fails after its files are written.
+  - `recipe add` takes a step's `preview` from anywhere (the JPEG `save_preview` writes under `agentic/scratch/`), copies it to `output/doc/previews/s<stage>_<file>` and records it relative to `output/doc/`, so the session report and the archive show it. An `outcome` other than `accepted`, `adjusted` or `rejected` is refused with a message that says the sentence goes in `decision`; `SKILL.md` and `reference/report.md` say so too (the example in `report.md` had a preview outside `output/doc/`).
+  - `icons` leaves out the calls undone by `restore_from_clone` (on the restored view, between its `clone_image` and the restore) and lists them; `--exclude-seq N …` leaves out single calls.
+  - `local` and `panels --link`: where symbolic links are not allowed (Windows without Developer Mode), hard links instead, listed in `.astroagent-links` so a rebuild removes them and nothing else.
+- `nebulis`: `publish` sends the view's own history as notes; a view created by PixelMath as a new image starts with an empty one. The skill says so, and `stretch-and-finish.md` recombines the stars in place.
+- README and site (four languages): Windows requirement, Developer Mode or the raw data on the same drive as the processing folder.
+
 ## 0.7.0 (2026-12-11)
 
 Five changes in one release. Nebulis is reached through its own PixInsight connector, and becomes optional: local folders work without it. Mosaics are processed panel by panel, then joined. A session is fixed in files, and runs step by step or autonomously. Any rig can be described once in an equipment profile. When Nebulis is used, it needs Nebulis 2.3.3 or later, the first release that ships the connector's script API (version 2).
