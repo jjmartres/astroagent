@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.7.1 (2026-12-14)
 
-Fixes from a first session on Windows 11 (#25).
+Fixes from a first session on Windows 11 (#25), checked on Windows by the tester who reported them (symbolic links refused: hard links made, then rebuilt).
 
 - `astro-project`:
   - `scan --profile` no longer stops with `KeyError: 'lights_read'` (the loop over the profile's filters reused the variable of the scan counts).
