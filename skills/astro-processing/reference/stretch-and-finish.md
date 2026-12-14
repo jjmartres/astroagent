@@ -40,7 +40,7 @@ Before each change: `clone_image` checkpoint. After: before/after preview, Gate 
 ## 4. Stars back
 
 1. Stretch the linear `Stars` view with PixelMath `mtf(m, $T)` (`run_pjsr`, `createNewImage` false, `truncate` true), two candidates such as m = 0.0015 and 0.0005: read the star percentiles first (p99 of a linear star image is around 1e-3). `stretch_stars` with `midtone` 0.2 and 2 iterations leaves most stars invisible on a rich field.
-2. Screen blend into the finished starless image: PixelMath `~((~$T)*(~Stars))` on the starless view. `star_protected_blend` gave hollow, ring-shaped cores on saturated stars (its colour-preserving branch takes the colour of the dark background under the core): use it only if the user wants it, and check the brightest star at 1:1.
+2. Screen blend into the finished starless image: PixelMath `~((~$T)*(~Stars))` on the starless view, in place (`createNewImage` false): a new image starts with an empty history, and `publish` sends that history as the image's notes. `star_protected_blend` gave hollow, ring-shaped cores on saturated stars (its colour-preserving branch takes the colour of the dark background under the core): use it only if the user wants it, and check the brightest star at 1:1.
 3. Star reduction (optional): a third, gentler stretch of the stars (larger m), or a star reduction script; show both crops.
 
 Narrowband: the D1 stars are reddish (Ha) with teal (OIII) halos; if the user wants neutral stars, `run_scnr` or a saturation curve on `Stars` before blending, on request only.

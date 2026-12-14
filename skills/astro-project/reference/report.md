@@ -20,12 +20,13 @@ Derived from `output/recipe.json` by `astro_project.py recipe` on every write (t
       "proposal": "Three robust_median_stretch candidates at target medians 0.12, 0.18, 0.25",
       "why": "Same median per channel balances Ha and OIII before the palette",
       "decision": "s2",
+      "outcome": "accepted",
       "params": { "run_stretch": { "target_median": 0.18 } },
       "gates": [
         { "id": "G7", "measure": "pixels clipped to white", "value": "0.14 %", "threshold": "≤ 0.1 %", "pass": false,
           "note": "s3 rejected, s1 and s2 kept" }
       ],
-      "preview": "../../agentic/previews/s09_candidates.jpg"
+      "preview": "previews/s9_candidates.jpg"
     }
   ],
   "integration": [
@@ -39,8 +40,9 @@ Derived from `output/recipe.json` by `astro_project.py recipe` on every write (t
 
 - `status`: `done`, `skipped` or `todo` (a session stopped early).
 - `auto`: true when the user let the stage run without waiting.
-- `outcome`: optional, for a `done` stage: `accepted` (the proposal as it was, the default), `adjusted` (the user changed it) or `rejected` (the user turned it down and kept the image as it was). `bundle` passes it to Nebulis' processing report, with `decision` as the note.
+- `decision`: free text, what was decided (a sentence is fine).
+- `outcome`: optional, for a `done` stage, one of three words (anything else is refused): `accepted` (the proposal as it was, the default), `adjusted` (the user changed it) or `rejected` (the user turned it down and kept the image as it was). `bundle` passes it to Nebulis' processing report, with `decision` as the note.
 - `params`: an object (tool → parameters, or name → value) or a string; the values that were applied, not the ones proposed and then changed.
 - `gates`: every gate measured in the stage, with the measured value; `note` explains a failed gate that only rejected a candidate.
-- `preview`: optional, a path relative to `output/doc/`, inside it (`previews/<file>.jpg`): a preview outside `output/doc/` is not in the archive, and Nebulis cannot show it.
+- `preview`: optional, a path relative to `output/doc/`, inside it (`previews/<file>.jpg`): a preview outside `output/doc/` is not in the archive, and Nebulis cannot show it. `recipe add` takes any path (the JPEG `save_preview` wrote under `agentic/scratch/`) and copies the file to `output/doc/previews/s<stage>_<file>`.
 - `notes` also goes into `project.json`.
