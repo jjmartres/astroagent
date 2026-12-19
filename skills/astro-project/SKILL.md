@@ -13,7 +13,7 @@ description: >-
 license: MIT
 metadata:
   author: jjmartres
-  version: "0.7.1"
+  version: "0.8.0"
 ---
 
 # Astro project

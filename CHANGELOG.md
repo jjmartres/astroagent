@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 (2026-12-19)
 
 PixInsight 1.9.6 (#29), checked on build 1725. PixInsight 1.9.5 stays supported.
 
