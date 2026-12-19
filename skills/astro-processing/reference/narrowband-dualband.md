@@ -15,6 +15,18 @@ The reference rig (ASI585MC, colour) is the worked example:
 
 Do everything below on the linear masters, after Stage 7 (crop, BXT correction, plate solve, gradient).
 
+## 0. Gradient of a dual-band master: a second candidate (PixInsight 1.9.6)
+
+Stage 7, before the extraction. `MultiscaleGradientCorrection` has a dual narrowband mode for a colour master with Ha in red and OIII in green and blue. `channels.json` lists the masters it fits, with their lines, under `mgc_dual_narrowband`: D1 on the reference rig, never D2 (SII). It has not run on real dual-band data with astroagent yet, so `run_gradient_correction` stays the default and this is a candidate to compare, not a replacement.
+
+Conditions: `mgcFeatures().dualNarrowband` is true (build 1725 or later), MARS covers the field, a Gaia release with spectra is installed, the master is plate-solved and linear. Then, on a clone, with `astro-helpers.js` in `include`:
+
+1. `spfcDualNarrowband("D1_mgc", { ha, oiii, qe })`: `ha` and `oiii` as they are in `channels.json`, `qe` the sensor's exact curve name (`find_filters`, channel `Q`; `Sony IMX585` on the reference rig). `run_spfc` cannot do this for a colour image.
+2. `JSON.stringify(runMgc("D1_mgc", { dualNarrowband: true, showModel: true }))`. A refusal (no valid fit, a scale factor out of range, no MARS data for Ha or OIII) means GradientCorrection: say so and go on.
+3. Gate G4 on both candidates, the model shown next to them. Keep MGC only if it passes and beats GradientCorrection on the numbers.
+
+WBPP 3.4.0 can correct its local normalization reference the same way (`extra_params` `localNormalizationGradientCorrection: true`, `localNormalizationDualNarrowband: true`). Not used by default: only if the user asks. The second option applies to every colour group of the run, so never with D2 in it.
+
 ## 1. Extract the channels (colour camera)
 
 For each channel source in `channels.json` whose expression is not just the master's name, `pixelmath_new_image` (`color: "gray"`, `size_from` the master, `copy_astrometric_solution: true`) with that expression. Name the new view after the channel (a `+` becomes `_`: `Ha_SII`), or `<channel>_<master>` when the channel comes from several masters (combined in § 2). For the reference rig:

@@ -397,3 +397,129 @@ function matchPanels(ids, refId, dryRun) {
   return { reference: refId, order: done, overlaps: ov, steps: steps,
            gate: dryRun ? null : (steps.every(function (s) { return s.pass; }) ? "pass" : "fail") };
 }
+
+// ─── Gaia release, plate solve, SPFC and MGC (PixInsight 1.9.6) ─────────────
+// pixinsight-connector's run_plate_solve is fixed to Gaia DR3/SP (mxcoppell/pixinsight-connector#52), and its
+// run_spfc and run_mgc do not reach the narrowband modes for colour images. These helpers do.
+
+// The Gaia releases with valid database files, best first: [{ release, catalog, spectra, files }].
+// `catalog` is the ImageSolver catalogue id. Releases this PixInsight does not know are left out.
+function gaiaReleases() {
+  var known = [["DR4", "DataRelease_4", "GaiaDR4_XPSD"], ["DR3", "DataRelease_3", "GaiaDR3_XPSD"],
+               ["EDR3", "DataRelease_E3", "GaiaEDR3_XPSD"], ["DR2", "DataRelease_2", "GaiaDR2_XPSD"],
+               ["DR4/SP", "DataRelease_4_SP", "GaiaDR4SP_XPSD"], ["DR3/SP", "DataRelease_3_SP", "GaiaDR3SP_XPSD"]];
+  var out = [];
+  known.forEach(function (k) {
+    var value = Gaia[k[1]] !== undefined ? Gaia[k[1]] : Gaia.prototype[k[1]];
+    if (value === undefined) return;
+    var g = new Gaia;
+    g.command = "get-info"; g.dataRelease = value; g.verbosity = 0; g.generateTextOutput = false;
+    try { g.executeGlobal(); } catch (e) { return; }
+    if (g.isValid) out.push({ release: k[0], catalog: k[2], spectra: !!g.databaseHasMeanSpectrumData, files: g.databaseFilePaths.length });
+  });
+  return out;
+}
+
+// Plate solve against the best local Gaia release. o: { id, ra, dec (degrees), focal (mm), pixel (µm), starsDir
+// (a scratch folder), catalog (optional, an id from gaiaReleases) }. Needs the ImageSolver pixinsight-connector
+// loads in its bridge. Writes the solution to the view; returns { solved, catalog, summary }.
+function solveGaia(o) {
+  if (typeof ImageSolver === "undefined") throw new Error("ImageSolver is not loaded in this bridge");
+  var catalog = o.catalog || (gaiaReleases()[0] || {}).catalog;
+  if (!catalog) throw new Error("no Gaia database is installed: select its files in Process > Gaia > Preferences");
+  var w = __window(o.id), e = new ImageSolver();
+  e.initialize(w, false);
+  var c = e.solverCfg, m = e.metadata, kw = w.keywords, jd = null;
+  c.generateDistortModel = false; c.showStars = false; c.showStarMatches = false;
+  c.showDistortion = false; c.showSimplifiedSurfaces = false; c.generateErrorImg = false;
+  m.ra = o.ra; m.dec = o.dec; m.xpixsz = o.pixel;
+  m.focal = o.focal; m.useFocal = true; m.resolution = m.ResolutionFromFocal(o.focal);
+  for (var i = 0; i < kw.length && jd === null; i++)
+    if (kw[i].name === "DATE-OBS") {
+      var ms = Date.parse(String(kw[i].value).replace(/'/g, "").trim());
+      if (!isNaN(ms)) jd = ms / 86400000 + 2440587.5;
+    }
+  m.observationTime = jd === null ? Date.now() / 86400000 + 2440587.5 : jd;
+  c.catalogMode = CatalogMode.LocalXPSDServer;
+  c.catalog = catalog;
+  var path = ImageSolver.starsCSVFilePath, solved = false;
+  if (o.starsDir) {
+    if (!File.directoryExists(o.starsDir)) File.createDirectory(o.starsDir, true);
+    ImageSolver.starsCSVFilePath = function (target) { return o.starsDir + (target ? "/stars-t.csv" : "/stars-r.csv"); };
+  }
+  try {
+    var r = e.solveImage(w);
+    solved = (r === true || r === undefined) && !!w.hasAstrometricSolution;
+  } finally {
+    ImageSolver.starsCSVFilePath = path;
+  }
+  var res = { solved: solved, catalog: catalog, dateFromHeader: jd !== null };
+  if (solved)
+    res.summary = w.astrometricSolutionSummary().split("\n").filter(function (l) {
+      return /Reference catalog|Resolution|Rotation|Projection origin|Control points|Observation/.test(l);
+    }).map(function (l) { return l.replace(/\s*\.{2,}\s*/, ": ").trim(); });
+  return res;
+}
+
+// A curve of PixInsight's filter database (library/filters.xspd) by its exact name and channel (R, G, B, Q for a
+// sensor QE): SPFC takes the data, a name alone is not looked up. Names: find_filters.
+function filterCurve(name, channel) {
+  var dir = typeof CoreApplication !== "undefined" ? CoreApplication.baseDirPath : getEnvironmentVariable("PXI_BASEDIR");
+  var xml = File.readTextFile(dir + "/library/filters.xspd"), re = /<Filter name="([^"]+)" channel="([^"]+)"[^>]*? data="([^"]*)"/g, m;
+  while ((m = re.exec(xml)) !== null)
+    if (m[1].replace(/&amp;/g, "&") === name && (!channel || m[2] === channel)) return m[3];
+  throw new Error("no curve named " + name + " [" + (channel || "any") + "] in PixInsight's filter database: use find_filters");
+}
+
+// SPFC in narrowband mode for a colour master shot through a dual-band Ha + OIII filter: red = Ha, green and
+// blue = OIII. o: { ha: { nm, bw }, oiii: { nm, bw }, qe (a QE curve name from find_filters) }. The view must be
+// linear and plate-solved. runMgc needs the flux metadata this writes.
+function spfcDualNarrowband(id, o) {
+  var P = new SpectrophotometricFluxCalibration;
+  P.narrowbandMode = true;
+  P.redFilterWavelength = o.ha.nm; P.redFilterBandwidth = o.ha.bw;
+  P.greenFilterWavelength = P.blueFilterWavelength = o.oiii.nm;
+  P.greenFilterBandwidth = P.blueFilterBandwidth = o.oiii.bw;
+  var qe = o.qe || "Ideal QE curve";
+  P.deviceQECurveName = qe; P.deviceQECurve = filterCurve(qe, "Q");
+  P.generateGraphs = false; P.generateTextFiles = false; P.generateStarMaps = false;
+  if (!P.executeOn(__window(id).mainView)) throw new Error("SPFC failed on " + id);
+  return { qe: P.deviceQECurveName, ha: o.ha, oiii: o.oiii };
+}
+
+// What MultiscaleGradientCorrection can do here: { dualNarrowband, autoScale }.
+function mgcFeatures() {
+  var P = new MultiscaleGradientCorrection;
+  return { dualNarrowband: P.dualNarrowbandMode !== undefined, autoScale: P.autoScaleFactors !== undefined };
+}
+
+// MultiscaleGradientCorrection with the options run_mgc does not pass. o: { dualNarrowband (a colour master with Ha
+// in red and OIII in green and blue, after spfcDualNarrowband), filter (a mono view's
+// MARS band, required there: L, R, G, B, Ha, OIII, SII), autoScale (default true), scale (default 1024),
+// marsFiles (default: the configured ones), showModel }. Changes the view: work on a clone, then Gate G4.
+// Returns the scale factor and the correlation with the reference per channel: under about 0.9, do not trust the model.
+function runMgc(id, o) {
+  o = o || {};
+  var P = new MultiscaleGradientCorrection, has = mgcFeatures();
+  if (o.dualNarrowband && !has.dualNarrowband) throw new Error("this MultiscaleGradientCorrection has no dual narrowband mode (PixInsight 1.9.6 build 1725 or later)");
+  var mono = __window(id).mainView.image.numberOfChannels < 3;
+  if (mono && o.dualNarrowband) throw new Error(id + " is mono: the dual narrowband mode is for a colour master");
+  if (mono && !o.filter) throw new Error(id + " is mono: pass filter (L, R, G, B, Ha, OIII or SII), the MARS band to fit against");
+  if (mono) P.grayMARSFilter = o.filter;
+  P.useMARSDatabase = true;
+  if (o.marsFiles) P.marsDatabaseFiles = o.marsFiles.map(function (f) { return [true, f]; });
+  else if (P.marsDatabaseFiles.length === 0 && P.command !== undefined) {
+    P.command = "set-default-database-files"; P.executeGlobal(); P.command = "";
+  }
+  if (P.marsDatabaseFiles.length === 0) throw new Error("no MARS database files are configured");
+  if (o.dualNarrowband) {
+    P.dualNarrowbandMode = true;
+    P.redMARSFilter = "Ha"; P.greenMARSFilter = P.blueMARSFilter = "OIII";
+  }
+  if (has.autoScale) P.autoScaleFactors = o.autoScale !== false;
+  P.gradientScale = o.scale || 1024;
+  P.showGradientModel = !!o.showModel;
+  if (!P.executeOn(__window(id).mainView)) throw new Error("MGC failed on " + id + ": see the console (no MARS data for the field or the filter?)");
+  return { autoScale: has.autoScale && P.autoScaleFactors, dualNarrowband: !!o.dualNarrowband, scale: P.gradientScale,
+           channels: (P.channelData || []).map(function (r) { return { filter: r[0], scaleFactor: r[5], correlation: r[6] }; }) };
+}
