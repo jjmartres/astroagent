@@ -946,6 +946,12 @@ class ProfileTest(unittest.TestCase):
         self.assertEqual(plan("mono", ["L-eXtreme"])["path"], "narrowband")
         self.assertEqual(plan("osc", ["L-Pro"])["path"], "broadband")
         self.assertEqual(plan("osc", ["Mystery"])["unknown_filters"], ["Mystery"])
+        # MGC's dual narrowband mode: a colour master through Ha + OIII only, with known bandwidths
+        p = json.loads((SCRIPT.parent.parent / "reference" / "profiles" / "askar91f-asi585mc.json").read_text())
+        both = ap.channel_plan(p, {"D1": {"hours": 1}, "D2": {"hours": 1}})
+        self.assertEqual(both["mgc_dual_narrowband"], {"D1": {"ha": {"nm": 656.3, "bw": 6}, "oiii": {"nm": 500.7, "bw": 6}}})
+        self.assertEqual(quad["mgc_dual_narrowband"], {})
+        self.assertEqual(plan("mono", ["L-eXtreme"])["mgc_dual_narrowband"], {})
         # IDAS LPS-D1 is a broadband filter, not the Askar D1
         self.assertEqual(ap.suggest_filter("IDAS LPS-D1")["kind"], "broadband")
 
