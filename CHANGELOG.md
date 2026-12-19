@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+PixInsight 1.9.6 (#29), checked on build 1725. PixInsight 1.9.5 stays supported.
+
+- `astro-processing`, new helpers in `astro-helpers.js`:
+  - `gaiaReleases` and `solveGaia`: plate solving against the best Gaia release installed, DR4 included. `run_plate_solve` of pixinsight-connector (up to 2.5.6) is fixed to DR3/SP and fails without it.
+  - `runMgc`: MultiscaleGradientCorrection with automatic scale factors, which `run_mgc` leaves off, and the correlation per channel. On M42 the factors were 3.7 to 5.1: the flux scales did not match.
+  - `spfcDualNarrowband` and `runMgc` with `dualNarrowband`: MGC's dual narrowband mode for a colour master through an Ha + OIII filter, as a second candidate next to GradientCorrection in Stage 7. Not yet run on real dual-band data.
+- `astro-project`: `profile plan` lists the masters that mode fits (`mgc_dual_narrowband` in `channels.json`).
+- README and site (four languages): a local Gaia database (DR3 or DR4) in the requirements, and the Windows Security exclusions PixInsight 1.9.6 advises when folder searches are slow.
+
 ## 0.7.1 (2026-12-14)
 
 Fixes from a first session on Windows 11 (#25), checked on Windows by the tester who reported them (symbolic links refused: hard links made, then rebuilt).

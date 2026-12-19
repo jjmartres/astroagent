@@ -2214,6 +2214,7 @@ def channel_plan(p: dict, data_filters: dict) -> dict:
     channels: dict = {}
     notes, unknown = [], []
     masters: dict = {}
+    dual: dict = {}  # masters MGC can correct in its dual narrowband mode: red = Ha, green and blue = OIII
     def add(ch, source, expr, hours):  # expr: PixelMath on the master's view
         channels.setdefault(ch, []).append({"filter": source, "master": masters[source], "expression": expr, "hours": hours})
     for name, info in sorted(data_filters.items()):
@@ -2243,6 +2244,9 @@ def channel_plan(p: dict, data_filters: dict) -> dict:
                 notes.append(f"{name}: a {kind} filter on a colour camera; treated as broadband")
                 add("RGB", name, view, hours)
                 continue
+            width = {l["line"]: {"nm": l.get("nm") or LINES[l["line"]], "bw": l.get("bandwidth_nm")} for l in f.get("lines") or []}
+            if set(lines) == {"Ha", "OIII"} and all(w["bw"] for w in width.values()):
+                dual[view] = {"ha": width["Ha"], "oiii": width["OIII"]}
             by_chan: dict = {}
             for ln in lines:
                 for c in OSC_CHANNELS[ln][:1]:
@@ -2302,7 +2306,7 @@ def channel_plan(p: dict, data_filters: dict) -> dict:
     if not color:
         notes.append("the profile does not say whether the camera is colour or mono")
     return {"camera": color, "path": path, "masters": masters, "channels": channels, "palettes": palettes, "unknown_filters": unknown,
-            "notes": notes}
+            "mgc_dual_narrowband": dual, "notes": notes}
 
 
 def data_filters_of(ws: "Workspace") -> dict:
@@ -2336,6 +2340,8 @@ def profile_plan(args) -> int:
     for ch, srcs in plan["channels"].items():
         print(f"  {ch:<10} " + "; ".join(f"{s['filter']}: {s['expression']}" + (f" ({s['hours']:g} h)" if s.get("hours") else "") for s in srcs))
     print("palettes: " + (", ".join(plan["palettes"]) or "none from these channels"))
+    if plan["mgc_dual_narrowband"]:
+        print(f"MGC dual narrowband (PixInsight 1.9.6): {', '.join(plan['mgc_dual_narrowband'])}")
     for n in plan["notes"]:
         print(f"note: {n}")
     if plan["unknown_filters"]:

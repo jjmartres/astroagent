@@ -34,7 +34,7 @@ Open every master, `rename_view` to `<filter>_<panel>` (for example `D1_1-2`), a
 
 1. Crop the borders (`commonBorders` over that panel's masters).
 2. `run_bxt` with `correct_only: true`.
-3. `run_plate_solve`, then `verify_astrometry` (G3 for each panel). The panel's centre is in `panels.json`; the user confirms it.
+3. `run_plate_solve` (`solveGaia` when Gaia DR3/SP is not installed, `SKILL.md` Stage 6), then `verify_astrometry` (G3 for each panel). The panel's centre is in `panels.json`; the user confirms it.
 4. Gradient correction (Stage 7, G4) **on each panel before the join**. A gradient does not continue from one panel to the next, and once panels are joined it cannot be modelled.
 
 Do not deconvolve, denoise or stretch before the join: those come once, on the joined image (Stage 8).

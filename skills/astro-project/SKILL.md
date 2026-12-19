@@ -61,6 +61,8 @@ Edit later the same way ("change the filters of my travel profile": `profile set
 
 **In a session**: `profile match <workspace or folder of lights>` scores each saved profile on the camera (`INSTRUME`), the focal length (scope or a reducer, within 3 %) and the filter names; `profile plan <workspace>` gives the channels and palettes (astro-processing Stage 1). `inputs` records the profile with a digest of its file, `local --profile` and `scan --profile` use it (calibration habits; rig.json fields still empty and filter descriptions).
 
+`profile plan` also lists, under `mgc_dual_narrowband`, the masters PixInsight 1.9.6 can correct with MGC's dual narrowband mode: colour camera, Ha and OIII only, both bandwidths known.
+
 ## 1. Bootstrap: rig.json
 
 Run once the lights are in `data/` (Stage 4 of astro-processing, or on its own on an existing workspace).

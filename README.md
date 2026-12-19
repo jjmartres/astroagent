@@ -75,7 +75,7 @@ Four campaigns processed with astroagent: two from my own backyard in the French
 
 # Requirements
 
-- macOS (tested), Windows 11 (a first session, [#25](https://github.com/jjmartres/astroagent/issues/25)), Linux untested. On Windows the data layouts use symbolic links when Developer Mode is on, hard links otherwise (the raw data and the workspace then on the same drive). PixInsight 1.9.5 or later, with BlurXTerminator, NoiseXTerminator and StarXTerminator; GHS optional.
+- macOS (tested), Windows 11 (a first session, [#25](https://github.com/jjmartres/astroagent/issues/25)), Linux untested. On Windows the data layouts use symbolic links when Developer Mode is on, hard links otherwise (the raw data and the workspace then on the same drive). PixInsight 1.9.5 or later, with BlurXTerminator, NoiseXTerminator and StarXTerminator; GHS optional. A local Gaia database, DR3 or DR4, with the SP files for SPFC and SPCC. On Windows 11, if PixInsight 1.9.6 is slow to search folders, exclude `xisf`, `xpsm`, `xdrz` and `xnml` files in Windows Security, as its release notes advise.
 - Node.js 22 or later (for pixinsight-connector), Python 3.9 or later (for `astro_project.py`, standard library only).
 - Your lights and calibration frames (darks, flats, flat-darks or bias) as FITS files with their headers, as ASIAIR, NINA or other capture software write them.
 - Optional: a Nebulis server, 2.3.3 or later, whose PixInsight connector has the script API, version 2 or later, installed in PixInsight and set up with an API key from **Settings → API keys → New key**. An **admin** key is needed to record keep/reject decisions and to publish results; a viewer key is read-only.
