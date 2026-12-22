@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+Images are shown in PixInsight, not in a JPEG viewer: no more back and forth between the chat, a viewer and PixInsight.
+
+- `astro-processing`: new helper `showInPixInsight(ids, o)` in `astro-helpers.js`. It shows the views of a decision (candidates, a before/after pair, the final image) tiled side by side in reading order, zoomed to fit, linear views with one linked auto-STF (or the STF of a given view, so candidates compare fairly), stretched views with none. `crops` puts the same named PixInsight preview on every view for 1:1 detail; `hideOthers` hides the other image windows.
+- The JPEGs from `save_preview` are still written for the session report, but only opened on screen with the new preference `previews: "pixinsight+jpeg"` (default `"pixinsight"`).
+
 ## 0.9.0 (2026-12-22)
 
 A warmer, deeper look by default: images came out flat, grey and cold.

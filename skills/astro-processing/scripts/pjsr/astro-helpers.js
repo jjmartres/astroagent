@@ -666,3 +666,78 @@ function stretchColourPreserving(id, o) {
   P.createNewImage = false; P.truncate = true; P.truncateLower = 0; P.truncateUpper = 1; P.executeOn(v);
   return { median: M, blackPoint: c0, midtones: m, target: target, knee: knee };
 }
+
+// ─── Showing images in PixInsight (SKILL.md § Approval, "Show every image in PixInsight") ───────────────────
+// The user looks at candidates, before/after pairs and crops in PixInsight itself, not as JPEGs.
+
+// Display stretch of a view: identity for a stretched image; for a linear one, a linked auto-STF (median - 2.8 sigma,
+// background to 0.25), or the STF of `from` so several candidates are stretched identically.
+function __stf(v, mode, from) {
+  var I = [[0.5, 0, 1, 0, 1], [0.5, 0, 1, 0, 1], [0.5, 0, 1, 0, 1], [0.5, 0, 1, 0, 1]];
+  if (from) { v.stf = __window(from).mainView.stf; return "copied from " + from; }
+  if (mode == "none") { v.stf = I; return "none"; }
+  var img = v.image, n = img.numberOfChannels, med = 0, c0 = 0;
+  for (var c = 0; c < Math.min(n, 3); c++) {
+    img.selectedChannel = c;
+    var M = img.median(), s = 1.4826 * img.MAD();
+    med += M; c0 += Math.max(0, M - 2.8 * s);
+  }
+  img.resetSelections();
+  med /= Math.min(n, 3); c0 /= Math.min(n, 3);
+  var x = (med - c0) / (1 - c0), t = 0.25, m = x * (t - 1) / (2 * x * t - t - x);
+  var row = [m, c0, 1, 0, 1];
+  v.stf = [row, row, row, I[3]];
+  return "auto m=" + m.toFixed(4) + " c0=" + c0.toFixed(5);
+}
+
+// Shows views side by side in PixInsight: each window is shown, given its display stretch, tiled in a grid over
+// the workspace, zoomed to fit, and the first one is brought to the front. Use it for every set of images put
+// before the user: candidates (A, B, C), a before/after pair, the final image.
+// ids: view ids, in reading order (left to right, then down). o: {
+//   stf: "auto" (linked auto-STF, for linear views), "none" (stretched views) or omitted: "auto" when the view's
+//        median is below 0.05, "none" otherwise;
+//   stfFrom: a view whose STF every view takes (linear candidates compared with one stretch);
+//   crops: [{ name, rect: [x0, y0, x1, y1] }]: the same PixInsight preview (a named region, one tab per window) on
+//        every view, for 1:1 detail; the user clicks its tab;
+//   columns: grid columns (default: 1 for one view, 2 for two to four, 3 above);
+//   area: [x, y, width, height] of the grid in workspace coordinates (default: the screen's available area);
+//   hideOthers: true hides every other image window (they stay open) }.
+// Returns what was shown, for the message: id, size, stf, crops, window geometry.
+function showInPixInsight(ids, o) {
+  o = o || {};
+  if (typeof ids == "string") ids = [ids];
+  var wins = ids.map(__window);
+  if (o.hideOthers) ImageWindow.windows.forEach(function (w) { if (ids.indexOf(w.mainView.id) < 0 && w.visible) w.hide(); });
+  var area = o.area;
+  if (!area) {
+    var d = new Dialog, r = d.availableScreenRect;
+    area = [0, 0, Math.max(800, r.width - 120), Math.max(600, r.height - 160)];
+  }
+  var n = wins.length, cols = o.columns || (n == 1 ? 1 : n <= 4 ? 2 : 3), rows = Math.ceil(n / cols),
+      cw = Math.floor(area[2] / cols), ch = Math.floor(area[3] / rows), out = [];
+  wins.forEach(function (w, i) {
+    var v = w.mainView, img = v.image;
+    var mode = o.stf || (img.median() < 0.05 ? "auto" : "none");
+    var stf = __stf(v, mode, o.stfFrom && o.stfFrom != v.id ? o.stfFrom : null);
+    var crops = [];
+    (o.crops || []).forEach(function (c) {
+      var p = w.previewById(c.name);
+      if (p && !p.isNull) w.deletePreview(p);
+      w.createPreview(new Rect(c.rect[0], c.rect[1], c.rect[2], c.rect[3]), c.name);
+      crops.push(c.name);
+    });
+    w.show();
+    var x = area[0] + (i % cols) * cw, y = area[1] + Math.floor(i / cols) * ch;
+    w.geometry = new Rect(x, y, x + cw, y + ch);
+    // zoomToFit grows the window to the image: set the zoom (-k = 1:k) to the largest that fits the cell instead.
+    // 30 px covers the window's frame and title bar.
+    var k = Math.max(1, Math.ceil(Math.max(img.width / Math.max(1, cw - 30), img.height / Math.max(1, ch - 30))));
+    w.zoomFactor = k == 1 ? 1 : -k;
+    w.geometry = new Rect(x, y, x + cw, y + ch);
+    var g = w.geometry;
+    out.push({ id: v.id, size: [img.width, img.height], stf: stf, crops: crops, zoom: "1:" + k,
+               geometry: [g.x0, g.y0, g.x1, g.y1] });
+  });
+  for (var i = wins.length - 1; i >= 0; i--) wins[i].bringToFront();
+  return { shown: out, area: area, columns: cols };
+}

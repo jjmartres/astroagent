@@ -26,6 +26,11 @@
         "strength": { "type": "number", "minimum": 0, "maximum": 1 }
       }
     },
+    "previews": {
+      "type": "string",
+      "enum": ["pixinsight", "pixinsight+jpeg"],
+      "description": "where the images put before the user are shown: tiled in PixInsight (showInPixInsight in astro-helpers.js), or also as JPEGs opened on the screen"
+    },
     "noise_reduction": {
       "type": "object",
       "properties": { "nxt_denoise": { "type": "number", "minimum": 0, "maximum": 1 }, "nxt_detail": { "type": "number", "minimum": 0, "maximum": 1 } }

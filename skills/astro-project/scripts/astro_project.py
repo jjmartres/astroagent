@@ -1313,7 +1313,7 @@ STAGE_NAMES = {"0": "Setup", "1": "Target and nights", "2": "Sub review", "3": "
                "10": "Composition and finishing", "11": "Export", "12": "Log and publish"}
 CHECKPOINTS = {"palette": "10", "stretch": "9", "finish": "10", "crop": "10", "publish": "12"}
 DEFAULT_PREFS = {"mode": "step", "checkpoints": ["palette", "stretch", "finish", "crop", "publish"], "teach": True,
-                 "look": {"intent": "warm"}}
+                 "look": {"intent": "warm"}, "previews": "pixinsight"}
 INPUTS_SCHEMA = SKILL / "reference" / "inputs.schema.json"
 RECIPE_SCHEMA = SKILL / "reference" / "recipe.schema.json"
 PREFS_SCHEMA = SKILL / "reference" / "preferences.schema.json"

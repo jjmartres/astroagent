@@ -51,7 +51,7 @@ Three files make a session repeatable:
 |---|---|
 | `output/inputs.json` | The exact frames stacked, with a fingerprint, locked at the end of Prepare. |
 | `output/recipe.json` | Every decision as it is taken, with its measures, parameters and gates. |
-| `$ASTROAGENT_ROOT/preferences.json` | Your taste for every project: default mode, checkpoints, the look (natural, warm by default, vivid, or a reference image), palettes, stretch, noise reduction, star size. |
+| `$ASTROAGENT_ROOT/preferences.json` | Your taste for every project: default mode, checkpoints, the look (natural, warm by default, vivid, or a reference image), where images are shown (`previews`: PixInsight only by default, or also as JPEGs), palettes, stretch, noise reduction, star size. |
 
 With the same inputs and the same recipe, the session gives the same image. It resumes from these files even after PixInsight was closed, and it can go back to any stage ("the stretch was too strong") without stacking again. `PROCESSING.md` and the session report are built from them.
 
@@ -312,6 +312,7 @@ Good to know:
 - **Pick up later.** Say *"continue Sh2-105"*: the agent reads `recipe.json`, reopens the files of the last phase done, and resumes at the next stage, even after PixInsight was closed.
 - **Go back.** *"The stretch was too strong"*: the stages from there are run again from the linear images, starting from what you had chosen.
 - **Step by step or autonomous.** Chosen at the start of each session, switched whenever you say so. *"Keep a weaker denoise as my default"* updates your preferences for the next projects.
+- **Look in PixInsight.** The candidates, before/after pairs and the final image open side by side in PixInsight, zoomed to fit and with the right display stretch; for 1:1 detail, click the preview tab the agent names (`core`, `seam`…). No JPEG to open: answer with a letter. Set `previews=pixinsight+jpeg` in your preferences to also get the JPEGs on screen.
 - **Choose the look.** At the start: natural, warm (the default: darker neutral background, warmer dust, more saturation), vivid, or *"like this image"* with the path of an image whose look you like, your own or a professional one. The agent matches its background, contrast, colour per brightness band and saturation, and shows its numbers next to the reference's.
 - **Let a stage run alone.** Say *"run stacking without asking"*: that stage no longer waits, for this session only.
 - **Document a target.** *"Document Sh2-105"* or *"make the process icons for this session"* uses the `astro-project` skill on an existing workspace.

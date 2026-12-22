@@ -626,25 +626,25 @@ for _lang, _lead in {"en": "One prompt, on the computer that runs PixInsight", "
 # Decision frame (0.5.2): options with pros and cons, then a recommendation with its reason.
 APPROVE = {
     "en": {
-        "l2d": "Measured values, options with their pros and cons, a recommendation with its reason, and a preview.",
+        "l2d": "Measured values, options with their pros and cons, a recommendation with its reason, and the images side by side in PixInsight, not in a JPEG viewer.",
         "ap_proposal": "Options", "ap_why": "Recommendation",
         "ap_ex_proposal": "s1, median 0.12: cleanest background, but OIII stays faint. s2, 0.18: OIII shows and noise stays low. s3, 0.25: most faint detail, but the core clips.",
         "ap_ex_why": "s2. The same median per channel balances Ha and OIII before the palette, and it passes G7.",
     },
     "fr": {
-        "l2d": "Des valeurs mesurées, des options avec leurs avantages et inconvénients, une recommandation justifiée et un aperçu.",
+        "l2d": "Des valeurs mesurées, des options avec leurs avantages et inconvénients, une recommandation justifiée, et les images côte à côte dans PixInsight, sans visionneuse JPEG.",
         "ap_proposal": "Options", "ap_why": "Recommandation",
         "ap_ex_proposal": "s1, médiane 0,12 : le fond le plus propre, mais l'OIII reste faible. s2, 0,18 : l'OIII ressort et le bruit reste bas. s3, 0,25 : le plus de détails faibles, mais le cœur sature.",
         "ap_ex_why": "s2. La même médiane par canal équilibre Ha et OIII avant la palette, et il passe G7.",
     },
     "es": {
-        "l2d": "Valores medidos, opciones con sus ventajas e inconvenientes, una recomendación razonada y una vista previa.",
+        "l2d": "Valores medidos, opciones con sus ventajas e inconvenientes, una recomendación razonada, y las imágenes lado a lado en PixInsight, sin visor de JPEG.",
         "ap_proposal": "Opciones", "ap_why": "Recomendación",
         "ap_ex_proposal": "s1, mediana 0,12: el fondo más limpio, pero el OIII queda débil. s2, 0,18: el OIII se ve y el ruido sigue bajo. s3, 0,25: más detalle débil, pero el núcleo satura.",
         "ap_ex_why": "s2. La misma mediana por canal equilibra Ha y OIII antes de la paleta, y pasa G7.",
     },
     "it": {
-        "l2d": "Valori misurati, opzioni con vantaggi e svantaggi, una raccomandazione motivata e un'anteprima.",
+        "l2d": "Valori misurati, opzioni con vantaggi e svantaggi, una raccomandazione motivata, e le immagini affiancate in PixInsight, senza visualizzatore JPEG.",
         "ap_proposal": "Opzioni", "ap_why": "Raccomandazione",
         "ap_ex_proposal": "s1, mediana 0,12: il fondo più pulito, ma l'OIII resta debole. s2, 0,18: l'OIII emerge e il rumore resta basso. s3, 0,25: più dettagli deboli, ma il nucleo satura.",
         "ap_ex_why": "s2. La stessa mediana per canale bilancia Ha e OIII prima della palette, e supera G7.",

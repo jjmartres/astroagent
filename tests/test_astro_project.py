@@ -723,6 +723,10 @@ class SessionTest(unittest.TestCase):
         self.assertEqual(json.loads((self.root / "preferences.json").read_text())["look"],
                          {"intent": "reference", "reference": "~/ref/m78.png", "strength": 0.8})
         self.assertEqual(self.run_cli("prefs", "--set", "look.intent=dramatic").returncode, 2)
+        self.assertIn('"previews": "pixinsight"', self.run_cli("prefs").stdout)  # images shown in PixInsight only
+        self.assertEqual(self.run_cli("prefs", "--set", "previews=pixinsight+jpeg").returncode, 0)
+        self.assertEqual(json.loads((self.root / "preferences.json").read_text())["previews"], "pixinsight+jpeg")
+        self.assertEqual(self.run_cli("prefs", "--set", "previews=browser").returncode, 2)
 
     def test_inputs_lock_and_check(self):
         r = self.run_cli("inputs", self.ws)
