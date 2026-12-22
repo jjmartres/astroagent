@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.0 (2026-12-22)
 
 A warmer, deeper look by default: images came out flat, grey and cold.
 
