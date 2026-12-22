@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.0 (2026-12-22)
 
 Images are shown in PixInsight, not in a JPEG viewer: no more back and forth between the chat, a viewer and PixInsight.
 
