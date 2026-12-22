@@ -717,6 +717,12 @@ class SessionTest(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
         self.assertIn("mode: must be one of", r.stderr)
         self.assertEqual(json.loads((self.root / "preferences.json").read_text())["mode"], "autonomous")
+        self.assertIn('"intent": "warm"', self.run_cli("prefs").stdout)  # the default look
+        r = self.run_cli("prefs", "--set", "look.intent=reference", "look.reference=~/ref/m78.png", "look.strength=0.8")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(json.loads((self.root / "preferences.json").read_text())["look"],
+                         {"intent": "reference", "reference": "~/ref/m78.png", "strength": 0.8})
+        self.assertEqual(self.run_cli("prefs", "--set", "look.intent=dramatic").returncode, 2)
 
     def test_inputs_lock_and_check(self):
         r = self.run_cli("inputs", self.ws)

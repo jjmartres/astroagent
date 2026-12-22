@@ -17,6 +17,15 @@
       "type": "object",
       "properties": { "target_median": { "type": "number", "minimum": 0.05, "maximum": 0.4 } }
     },
+    "look": {
+      "type": "object",
+      "description": "the rendering aimed at in Stage 10 (applyLook in astro-helpers.js): an intent, or the look of a reference image",
+      "properties": {
+        "intent": { "type": "string", "enum": ["natural", "warm", "vivid", "reference"] },
+        "reference": { "type": "string", "description": "path of a reference image (PNG, JPEG, TIFF) whose look is matched, with intent reference" },
+        "strength": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
     "noise_reduction": {
       "type": "object",
       "properties": { "nxt_denoise": { "type": "number", "minimum": 0, "maximum": 1 }, "nxt_detail": { "type": "number", "minimum": 0, "maximum": 1 } }

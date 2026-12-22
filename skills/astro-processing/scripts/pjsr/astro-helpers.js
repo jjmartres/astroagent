@@ -523,3 +523,146 @@ function runMgc(id, o) {
   return { autoScale: has.autoScale && P.autoScaleFactors, dualNarrowband: !!o.dualNarrowband, scale: P.gradientScale,
            channels: (P.channelData || []).map(function (r) { return { filter: r[0], scaleFactor: r[5], correlation: r[6] }; }) };
 }
+
+// The look of a stretched colour view, to compare it with a reference or an intent: luminance percentiles (p5, p50,
+// p95, p99) and, in three luminance bands (shadows p10-p40, mid p40-p80, lit p80-p97), the median R/G and B/G and the
+// median HSV saturation; `v` holds the same percentiles of the brightest channel. Measure a starless view: stars would weigh in the lit band. A reference image (PNG, JPEG,
+// TIFF) can be opened and measured the same way.
+function measureLook(id) {
+  var img = __window(id).mainView.image;
+  if (img.numberOfChannels < 3) throw new Error(id + " is mono: the look is measured on a colour view");
+  var ch = __channels(img), n = ch[0].length, step = Math.max(1, Math.floor(n / 250000)), s = [], vs = [];
+  for (var i = 0; i < n; i += step) {
+    var r = ch[0][i], g = ch[1][i], b = ch[2][i];
+    s.push([0.2126 * r + 0.7152 * g + 0.0722 * b, r, g, b]);
+    vs.push(Math.max(r, g, b));
+  }
+  vs.sort(function (p, q) { return p - q; });
+  function qv(p) { return vs[Math.min(vs.length - 1, vs.length * p | 0)]; }
+  s.sort(function (p, q) { return p[0] - q[0]; });
+  function q(p) { return s[Math.min(s.length - 1, s.length * p | 0)][0]; }
+  function med(a) { a.sort(function (x, y) { return x - y; }); return a.length ? a[a.length >> 1] : NaN; }
+  function band(p0, p1) {
+    var rg = [], bg = [], sat = [];
+    for (var k = s.length * p0 | 0, e = s.length * p1 | 0; k < e; ++k) {
+      var r = s[k][1], g = s[k][2], b = s[k][3], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      if (g > 1e-4) { rg.push(r / g); bg.push(b / g); }
+      if (mx > 1e-4) sat.push((mx - mn) / mx);
+    }
+    return { lum: q((p0 + p1) / 2), rg: med(rg), bg: med(bg), sat: med(sat) };
+  }
+  return { p5: q(0.05), p50: q(0.5), p95: q(0.95), p99: q(0.99), v: { p5: qv(0.05), p50: qv(0.5), p95: qv(0.95), p99: qv(0.99) },
+           shadows: band(0.10, 0.40), mid: band(0.40, 0.80), lit: band(0.80, 0.97) };
+}
+
+// Look intents: where the shadows and the lit parts of the subject go, the warmth added to R (and half of it taken
+// from B) from the shadows to the lit band, and the saturation factor. "natural" keeps the SPCC colour.
+var LOOK_INTENTS = {
+  natural: { p5: 0.08, p95: 0.55, warmth: [0, 0, 0], saturation: 1.1 },
+  warm:    { p5: 0.07, p95: 0.60, warmth: [0.12, 0.14, 0.07], saturation: 1.5 },
+  vivid:   { p5: 0.06, p95: 0.64, warmth: [0.16, 0.20, 0.10], saturation: 1.8 }
+};
+
+// Gives a stretched starless colour view a look, in place: a tone curve that puts p5 and p95 where the target has
+// them (p50 keeps its place between them unless the target gives one; p99 goes to about 0.9), R and B gains per luminance band that fade to
+// none above luminance 0.9 (cores and highlights keep their colour), then a saturation curve with the background
+// (under p10) protected. `look`: an intent name (LOOK_INTENTS), an intent object, or measureLook() of a reference
+// (its tone and band ratios are then matched). o: { strength (0-1, default 1, scales every change), warmth (false:
+// no warmth from an intent, for a narrowband palette whose colours are the palette's), trace (measure after each
+// step) }. Clone first; Gate G13 after. Returns what it measured and applied.
+function applyLook(id, look, o) {
+  o = o || {};
+  var k = o.strength === undefined ? 1 : Math.max(0, Math.min(1, o.strength));
+  var t = typeof look === "string" ? LOOK_INTENTS[look] : look;
+  if (!t) throw new Error("unknown look " + look + ": " + Object.keys(LOOK_INTENTS).join(", ") + ", or a measureLook() result");
+  var v = __window(id).mainView, before = measureLook(id), ref = t.shadows !== undefined;
+  function mix(a, b) { return a + (b - a) * k; }
+  function clamp(x, lo, hi) { return Math.max(lo, Math.min(hi, x)); }
+  // 1. Tone.
+  // The curve runs on the brightest channel (HSV V), colour ratios kept: highlights roll off with no channel clipped,
+  // so a blue or yellow core keeps its colour and its detail. The targets are luminance percentiles: each is moved
+  // by the ratio V/luminance this image has there.
+  function onV(p, lumT) { return lumT * before.v[p] / Math.max(1e-6, before[p]); }
+  var c5 = before.v.p5, c50 = before.v.p50, c95 = before.v.p95, t5 = mix(c5, onV("p5", t.p5)), t95 = mix(c95, onV("p95", t.p95));
+  var t50 = ref && t.p50 !== undefined ? mix(c50, onV("p50", t.p50)) : t5 + (t95 - t5) * (c50 - c5) / Math.max(1e-6, c95 - c5);
+  // p99 of V at most 0.88: the cores keep their gradation.
+  var c99 = before.v.p99, t99 = Math.min(0.88, ref && t.p99 !== undefined ? mix(c99, onV("p99", t.p99)) : t95 + 0.6 * (1 - t95));
+  t95 = Math.min(t95, t99 - 0.05);
+  var pts = [[0, 0], [c5, t5], [c50, t50], [c95, t95], [c99, t99], [1, 1]].filter(function (p, i, a) { return i == 0 || p[0] > a[i - 1][0] + 1e-4; });
+  for (var i = 1; i < pts.length; ++i) pts[i][1] = Math.max(pts[i][1], pts[i - 1][1] + 1e-4);
+  // Never one curve per channel: where it is steep it multiplies the gaps between R, G and B, and the colour explodes.
+  var lum = "max($T[0],$T[1],$T[2])";
+  function gray(newId, expr) {
+    var G = new PixelMath; G.expression = expr; G.useSingleExpression = true; G.createNewImage = true; G.showNewImage = false;
+    G.newImageId = newId; G.newImageColorSpace = PixelMath.Gray; G.executeOn(v); return ImageWindow.windowById(newId);
+  }
+  var l0 = gray(id + "_l0", lum), l1 = gray(id + "_l1", lum);
+  var C = new CurvesTransformation; C.K = pts; C.Kt = CurvesTransformation.AkimaSubsplines; C.executeOn(l1.mainView);
+  var T = new PixelMath; T.expression = "$T*" + id + "_l1/max(1e-6," + id + "_l0)";
+  T.useSingleExpression = true;
+  T.createNewImage = false; T.truncate = true; T.truncateLower = 0; T.truncateUpper = 1; T.executeOn(v);
+  l0.forceClose(); l1.forceClose();
+  var trace = o.trace ? { tone: measureLook(id) } : null;
+  // 2. Colour per band, measured after the tone curve.
+  var mid = measureLook(id), bands = ["shadows", "mid", "lit"], gR = [], gB = [], cx = [];
+  bands.forEach(function (b, j) {
+    var m = mid[b], r, bl;
+    if (ref) { r = t[b].rg / m.rg; bl = t[b].bg / m.bg; }
+    else { var wm = o.warmth === false ? 0 : t.warmth[j]; r = 1 + wm; bl = 1 - wm / 2; }
+    gR.push(clamp(mix(1, r), 0.7, 1.5)); gB.push(clamp(mix(1, bl), 0.7, 1.5)); cx.push(m.lum);
+  });
+  function gain(g) {  // piecewise linear in luminance l: g0 up to the shadows' centre, ..., 1 from 0.9
+    var c = cx.concat([Math.max(cx[2] + 0.05, 0.9)]), y = g.concat([1]), out = "1";
+    for (var j = c.length - 1; j >= 1; --j)
+      out = "iif(l<=" + c[j].toFixed(4) + "," + y[j - 1].toFixed(4) + "+(" + (y[j] - y[j - 1]).toFixed(5) + ")*(l-" + c[j - 1].toFixed(4) + ")/" + (c[j] - c[j - 1]).toFixed(5) + "," + out + ")";
+    return "iif(l<=" + c[0].toFixed(4) + "," + y[0].toFixed(4) + "," + out + ")";
+  }
+  var P = new PixelMath; P.useSingleExpression = false; P.symbols = "l";
+  var L = "l=0.2126*$T[0]+0.7152*$T[1]+0.0722*$T[2];";
+  P.expression = L + "$T[0]*" + gain(gR); P.expression1 = "$T[1]"; P.expression2 = L + "$T[2]*" + gain(gB);
+  P.truncate = true; P.truncateLower = 0; P.truncateUpper = 1; P.createNewImage = false; P.executeOn(v);
+  if (trace) trace.colour = measureLook(id);
+  // 3. Saturation, background protected.
+  var f = ref ? clamp(t.mid.sat / Math.max(1e-3, measureLook(id).mid.sat), 0.8, 1.8) : t.saturation;
+  f = mix(1, f);
+  var S = new CurvesTransformation; S.S = [[0, 0], [0.4, clamp(0.4 * f, 0, 0.9)], [1, 1]];
+  S.St = CurvesTransformation.AkimaSubsplines;
+  var w = __window(id);
+  var M = new PixelMath; M.expression = "max(0,min(1,(0.2126*$T[0]+0.7152*$T[1]+0.0722*$T[2]-" + mid.p5.toFixed(4) + ")/" + Math.max(0.02, mid.shadows.lum - mid.p5).toFixed(4) + "))";
+  M.useSingleExpression = true; M.createNewImage = true; M.showNewImage = false; M.newImageId = id + "_lookmask";
+  M.newImageColorSpace = PixelMath.Gray; M.executeOn(v);
+  var mw = ImageWindow.windowById(id + "_lookmask");
+  w.mask = mw; w.maskVisible = false; S.executeOn(v); w.removeMask(); mw.forceClose();
+  return { before: before, after: measureLook(id), trace: trace, tone: pts, gainR: gR, gainB: gB, bandLum: cx, saturation: f, strength: k };
+}
+
+// Colour-preserving stretch of a linear colour view, in place: the brightest channel of each pixel (HSV V) is stretched
+// as robust_median_stretch does (black point at median - bps x sigma, MTF to `target`, optional highlight knee), and
+// the pixel keeps the colour ratios of its linear data where the result is bright (V above `blendFrom`, fully over
+// `blendWidth`); since V is what is stretched, no channel clips;
+// darker, noisier parts take a linked per-channel stretch, so the background's colour noise is not amplified.
+// A per-channel stretch alone pulls bright cores toward grey (blue reflection cores, galaxy cores); this keeps them.
+// o: { target (0.12), bps (2.8), knee (0.55), mh (0.8), blendFrom (0.30), blendWidth (0.25) }.
+function stretchColourPreserving(id, o) {
+  o = o || {};
+  var v = __window(id).mainView, img = v.image;
+  if (img.numberOfChannels < 3) throw new Error(id + " is mono: use robust_median_stretch");
+  var target = o.target || 0.12, bps = o.bps === undefined ? 2.8 : o.bps, knee = o.knee === undefined ? 0.55 : o.knee,
+      mh = o.mh || 0.8, b0 = o.blendFrom === undefined ? 0.30 : o.blendFrom, bw = o.blendWidth || 0.25;
+  var M = img.median(), s = 1.4826 * img.MAD(), c0 = Math.max(0, M - bps * s), x = (M - c0) / (1 - c0);
+  var m = x * (target - 1) / (2 * x * target - target - x);
+  function f(u) {  // PixelMath text of the stretch of u (0-1)
+    var y = "((" + m + "-1)*" + u + ")/((2*" + m + "-1)*" + u + "-" + m + ")";
+    if (!knee) return y;
+    var z = "((" + y + ")-" + knee + ")/(1-" + knee + ")";
+    return "iif(" + y + ">" + knee + "," + knee + "+(1-" + knee + ")*(((" + mh + "-1)*" + z + ")/((2*" + mh + "-1)*" + z + "-" + mh + ")),(" + y + "))";
+  }
+  var P = new PixelMath; P.useSingleExpression = true; P.symbols = "r,g,b,u,lu,ls,w,c";
+  P.expression =
+    "r=max(0,min(1,($T[0]-" + c0 + ")/(1-" + c0 + ")));g=max(0,min(1,($T[1]-" + c0 + ")/(1-" + c0 + ")));b=max(0,min(1,($T[2]-" + c0 + ")/(1-" + c0 + ")));" +
+    "u=max(0,min(1,($T-" + c0 + ")/(1-" + c0 + ")));lu=max(1e-7,max(r,g,b));ls=" + f("lu") + ";" +
+    "c=u*ls/lu;w=max(0,min(1,(ls-" + b0 + ")/" + bw + "));" +
+    "(1-w)*(" + f("u") + ")+w*c";
+  P.createNewImage = false; P.truncate = true; P.truncateLower = 0; P.truncateUpper = 1; P.executeOn(v);
+  return { median: M, blackPoint: c0, midtones: m, target: target, knee: knee };
+}

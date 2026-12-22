@@ -10,13 +10,13 @@
 
 Clone the starless image(s) three times (`_s1`, `_s2`, `_s3`) and stretch each candidate with one setting:
 
-| Candidate | Narrowband (same value on every channel) | Broadband |
+| Candidate | Narrowband, mono channels (same value on every channel) | Broadband colour: `stretchColourPreserving` |
 |---|---|---|
-| s1, gentle | `robust_median_stretch` `target_median` 0.12 | 0.15 |
-| s2, middle | 0.18 | 0.20 |
-| s3, strong | 0.25 | 0.25 |
+| s1, gentle | `robust_median_stretch` `target_median` 0.12 | `target` 0.10 |
+| s2, middle | 0.18 | 0.12 |
+| s3, strong | 0.25 | 0.15 |
 
-Use `black_point_sigma` 2.8 and `linked: true` for RGB. Narrowband: stretching each channel to the same median balances Ha and OIII before the palette. For broadband, show s1-s3 directly; for narrowband, build the chosen palette (HOO by default) from each candidate set so the user compares colour images.
+Narrowband: `black_point_sigma` 2.8. Broadband colour (an RGB, the RGB of an LRGB): `stretchColourPreserving(id, { target, knee: 0.55, mh: 0.8 })` from `astro-helpers.js`, and the L of an LRGB with `robust_median_stretch` at the same target, `black_point_sigma` 2.8, `highlight_knee` 0.55, `highlight_midtones` 0.8. A per-channel stretch (`robust_median_stretch` `linked: true` on RGB) pulls bright parts toward grey: on M78 its blue core (R:G:B 0.68:0.84:1 linear) came out 0.89:0.93:1, a milky white; the colour-preserving stretch kept 0.56:0.73:0.95. It stretches each pixel's brightest channel, so no channel clips, and keeps the linear colour ratios above V 0.30, blended in over 0.25; darker parts take the per-channel stretch, so the background's colour noise is not amplified. The targets are lower than the old 0.15–0.25: a background stretched that high is the grey veil that makes an image look flat; the look (§ 3) sets the final background. Narrowband: stretching each channel to the same median balances Ha and OIII before the palette. For broadband, show s1-s3 directly; for narrowband, build the chosen palette (HOO by default) from each candidate set so the user compares colour images.
 
 **Bright compact subject (galaxy core, planetary nebula), broadband:** `robust_median_stretch` alone lifts the background to its target median and pushes the core close to 1 (it passes the clip test and still looks flat and milky). Use `MultiscaleAdaptiveStretch` instead, through `run_pjsr` (`describe_process MultiscaleAdaptiveStretch` for the names): `targetBackground` 0.10, `dynamicRangeCompression` 0.40 / 0.25 as two candidates, `contrastRecovery` true, `contrastRecoveryIntensity` 1.0, `saturationEnabled` true, `saturationAmount` 0.75, `saturationBoost` 0.5, `saturationLightnessMask` true; and as a third candidate `robust_median_stretch` with `target_median` 0.10 and `highlight_knee` 0.40–0.60 / `highlight_midtones` 0.75–0.85. Compare the subject percentiles (Gate G7) and 1:1 crops.
 
@@ -28,14 +28,18 @@ For each candidate report per channel: median, MAD, `clampFractions` (from `get_
 
 Before each change: `clone_image` checkpoint. After: before/after preview, Gate G8, approval. Masks: `create_luminance_mask` from the image (`clip_low` 0.10, `blur` 5), `apply_mask`, then `remove_mask` after the change.
 
+The order below is the default; the look (row 3) is where the image gets its colour and its depth, so it is never skipped: with no preference, `warm`.
+
 | Order | Change | Tool and starting values |
 |---|---|---|
 | 0 | Background noise and colour mottling (optional) | Under the luminance mask **inverted** (the subject protected): NoiseXTerminator through `run_pjsr` with `enable_frequency_separation` true, `frequency_scale` 5, low-frequency 0.70, high-frequency 0.20, `enable_color_separation` true, colour low-frequency 0.90, 1 iteration; then, for colour blotches of 50–300 px, blur only the chrominance (RGB − luminance, Gaussian σ ≈ 25 px) and recombine with the luminance, blended outside the mask. A plain second NXT at 0.35 on the stretched starless smears the faint halo into a blotchy texture |
 | 1 | Green cast (SHO, HOO) | `run_scnr` `amount` 0.6 (SHO up to 1.0), `protection: "AverageNeutral"`; state the amount used |
-| 2 | Saturation, background protected | luminance mask, `run_curves` `channel: "S"`, `points: [[0,0],[0.5,0.58],[1,1]]` |
-| 3 | Contrast | luminance mask, `run_curves` `channel: "L"` gentle S-curve `[[0,0],[0.25,0.22],[0.75,0.80],[1,1]]` |
-| 4 | Local contrast (optional) | luminance mask, `run_lhe` `radius` 64, `slope_limit` 1.5, `amount` 0.3; or `run_hdrmt` `layers` 6, `inverted: true` |
+| 2 | Local contrast and contrast | luminance mask (`clip_low` 0.10, `blur` 5); `run_lhe` three times: `radius` 16, `amount` 0.35, `slope_limit` 2.0; 48, 0.5, 2.0; 128, 0.5, 1.6; then `run_curves` `channel: "L"` gentle S-curve `[[0,0],[0.25,0.22],[0.75,0.80],[1,1]]`. Or `run_hdrmt` `layers` 6, `inverted: true` for a bright core |
+| 3 | **Look** | `applyLook(id, look)` from `astro-helpers.js` on the starless image, with `look` from `preferences.look`: an intent (`"natural"`, `"warm"`, `"vivid"`) or, for `reference`, `measureLook` of the reference image opened in PixInsight (close it after). Narrowband palette: pass `{ warmth: false }`, the palette sets the colours. It sets the background and the lit parts (p5, p95 of the luminance, p99 at most 0.88 on the brightest channel), warms the mid-tones (R up, B down by half as much, fading out above luminance 0.9) and raises the saturation with the background protected. Report `measureLook` before and after, and with a reference, the reference's numbers next to them. **Gate G13**. Too much or too little: run it again on the checkpoint with `strength` 0.5–0.8, or the next intent |
+| 4 | Saturation (optional) | luminance mask, `run_curves` `channel: "S"`, `points: [[0,0],[0.5,0.58],[1,1]]`, only when the user wants more than the look gave |
 | 5 | Colour tweaks (optional) | `run_curves` on `R`, `G` or `B`, only on request |
+
+What made images flat and cold, measured on M78 (Telescope.live, LRGB, 2026-12-21): the old defaults (per-channel stretch to 0.20, saturation 0.5 → 0.58, gentle S-curve) gave a background at 0.14 (p5), grey dust (R/G 0.98 in the mid-tones), a milky white core and a mid-tone saturation of 0.15. The session reached a warm image only after six rounds of feedback ("dull", "more pop", "a bit red", a reference image). The colour-preserving stretch and `warm`, in one pass: background 0.07, dust R/G 1.20, a blue core, saturation 0.30; matched to the ESO image of M78 the user had picked: background 0.08 against 0.075, median 0.16 against 0.155, dust R/G 1.30 against 1.21. The finished image of that session still had more structure inside the core: local contrast stays a proposal to make.
 
 ## 4. Stars back
 

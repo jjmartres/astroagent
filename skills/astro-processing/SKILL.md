@@ -96,7 +96,7 @@ The files are the contract of a session: the same inputs and the same decisions 
    - The user can ask for `local` anyway (data not in Nebulis): then do not load the connector.
 
    Record it with `recipe <WS> set source=nebulis|local` (after step 5). Each stage below says what it does in each case.
-5. **Mode.** `astro_project.py prefs` shows the user's preferences (defaults when there is no file). In one message, with the data source, ask: step by step or autonomous (the preference first), and in autonomous mode which checkpoints wait for them (the preference's list). Then `astro_project.py recipe <WS> init --mode <mode> --object <OBJECT>`. With an existing `recipe.json`, `init` keeps it: resume instead (§ Session files).
+5. **Mode.** `astro_project.py prefs` shows the user's preferences (defaults when there is no file). In one message, with the data source, ask: step by step or autonomous (the preference first), in autonomous mode which checkpoints wait for them (the preference's list), and the look to aim for (`look` in the preferences, `warm` by default): `natural` (SPCC colour, a darker background), `warm` (darker neutral background, warmer mid-tones and dust, more saturation), `vivid` (more of both), or a reference image whose look they like (their own best image, a professional image of the object: `intent` `reference` and its path). A different look for this session only: `recipe <WS> set preferences.look.intent=<intent>` after `init`. Then `astro_project.py recipe <WS> init --mode <mode> --object <OBJECT>`. With an existing `recipe.json`, `init` keeps it: resume instead (§ Session files).
 
 ### Stage 1 — Target and nights
 
@@ -188,11 +188,11 @@ Show 1:1 before/after crops for deconvolution and for noise reduction. Approval 
 
 ### Stage 9 — Stars out, stretch
 
-Follow `reference/stretch-and-finish.md`: StarXTerminator on linear data, stars kept as a separate view; then check the **starless** background again (`bgBlocks`, `colProfile`): without stars, residual gradients and flat bands are easy to model and to see, and every one of them grows with the stretch. Fix them on the linear starless (`reference/broadband.md` § 3) before stretching. Then three stretch candidates side by side with their numbers; **Gate G7** rejects a candidate that clips or flattens the subject. The user picks one; discard the other two.
+Follow `reference/stretch-and-finish.md`: StarXTerminator on linear data, stars kept as a separate view; then check the **starless** background again (`bgBlocks`, `colProfile`): without stars, residual gradients and flat bands are easy to model and to see, and every one of them grows with the stretch. Fix them on the linear starless (`reference/broadband.md` § 3) before stretching. Then three stretch candidates side by side with their numbers (a colour image: the colour-preserving stretch, so bright cores keep their colour); **Gate G7** rejects a candidate that clips or flattens the subject. The user picks one; discard the other two.
 
 ### Stage 10 — Composition and finishing
 
-Narrowband: build the palettes the user wants among those `channels.json` allows (HOO, SHO, Foraxx-style…) from `reference/narrowband-dualband.md`, show them side by side, keep one. LRGB, HaRGB: `reference/broadband.md` § 3b and § 4. Then finishing and star recombination from `reference/stretch-and-finish.md`: each change under a mask, with a before/after preview and a checkpoint. **Gate G8**.
+Narrowband: build the palettes the user wants among those `channels.json` allows (HOO, SHO, Foraxx-style…) from `reference/narrowband-dualband.md`, show them side by side, keep one. LRGB, HaRGB: `reference/broadband.md` § 3b and § 4. Then finishing and star recombination from `reference/stretch-and-finish.md`: local contrast, then the **look** of `preferences.look` (`applyLook`, § 3), then each further change under a mask, with a before/after preview and a checkpoint. **Gates G13, G8**.
 
 ### Stage 11 — Export
 

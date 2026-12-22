@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+A warmer, deeper look by default: images came out flat, grey and cold.
+
+- `astro-processing`, new helpers in `astro-helpers.js`:
+  - `stretchColourPreserving`: the default stretch for colour images. It stretches each pixel's brightest channel and keeps the linear colour ratios in the bright parts, so cores keep their colour and no channel clips. On M78 the blue core stayed blue (R:G:B 0.56:0.73:0.95) where the per-channel stretch made it milky white (0.89:0.93:1).
+  - `measureLook` and `applyLook`: a look applied in Stage 10, chosen at the start of the session. Intents `natural`, `warm` (the default) and `vivid`, or the look of a reference image (background, contrast, colour per brightness band, saturation). The tone curve runs on the brightest channel, colour ratios kept.
+  - Stretch targets lowered (broadband 0.10 / 0.12 / 0.15, from 0.15 / 0.20 / 0.25); local contrast on three scales is now a default step; Gate G13 checks the look (background 0.05 to 0.10, no clipped core).
+  - Measured on M78 (Telescope.live, LRGB): the old defaults gave a background at 0.14 and a mid-tone saturation of 0.15. `warm`, in one pass, gave 0.07 and 0.30. Matched to the ESO image of M78, background 0.08 against 0.075 and dust R/G 1.30 against 1.21. The session that made that image had needed six rounds of feedback to get there.
+  - `broadband.md`: SPCC's background neutralisation greys the dust when a nebula fills the field.
+- `astro-project`: `look` in `preferences.json` (`intent`, `reference`, `strength`), `warm` by default.
+- README and site (four languages): the look, the colour-preserving stretch, thirteen gates.
+
 ## 0.8.0 (2026-12-19)
 
 PixInsight 1.9.6 (#29), checked on build 1725. PixInsight 1.9.5 stays supported.

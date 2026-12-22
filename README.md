@@ -17,7 +17,7 @@ Nothing here modifies PixInsight or the connector: PixInsight is operated throug
 
 | Skill | What it does |
 |---|---|
-| `skills/astro-processing` | The workflow: sub review, calibration plan, WBPP stacking, narrowband channels from the filters' lines (dual-band extraction on a colour camera, or mono masters) and HOO/SHO palettes, or the broadband path (colour camera or mono LRGB), starless stretch with three candidates, finishing, export, `PROCESSING.md`, publish back to Nebulis. Rig facts, calibration rules and quality gates are in its `reference/` folder. |
+| `skills/astro-processing` | The workflow: sub review, calibration plan, WBPP stacking, narrowband channels from the filters' lines (dual-band extraction on a colour camera, or mono masters) and HOO/SHO palettes, or the broadband path (colour camera or mono LRGB), starless stretch with three candidates (colour-preserving for colour images), a look you choose (natural, warm, vivid, or matched to a reference image), finishing, export, `PROCESSING.md`, publish back to Nebulis. Rig facts, calibration rules and quality gates are in its `reference/` folder. |
 | `skills/astro-project` | Describes and documents each processed campaign: `rig.json` (target, site, optics, camera, filters, per-night sequences) read from the Nebulis download and the FITS headers, the PixInsight project description, a documentation page, a session report of every stage, process icons with the parameters actually applied, the project archive with a report Nebulis shows on the object page, and AstroBin form fields or an r/astrophotography post on request. Script: `scripts/astro_project.py`. |
 | `skills/nebulis` | How to drive Nebulis through the Nebulis Connector's script API (`NebulisAPI`, called with `run_pjsr` inside PixInsight): objects, nights, signal-to-noise per filter, Frame Analysis and keep/reject review, stacking plan, resumable download of lights and matched calibration, publish of the final image, upload of the project archive. PJSR helpers: `scripts/nebulis-io.js`. Usable on its own. |
 
@@ -51,7 +51,7 @@ Three files make a session repeatable:
 |---|---|
 | `output/inputs.json` | The exact frames stacked, with a fingerprint, locked at the end of Prepare. |
 | `output/recipe.json` | Every decision as it is taken, with its measures, parameters and gates. |
-| `$ASTROAGENT_ROOT/preferences.json` | Your taste for every project: default mode, checkpoints, palettes, stretch, noise reduction, star size. |
+| `$ASTROAGENT_ROOT/preferences.json` | Your taste for every project: default mode, checkpoints, the look (natural, warm by default, vivid, or a reference image), palettes, stretch, noise reduction, star size. |
 
 With the same inputs and the same recipe, the session gives the same image. It resumes from these files even after PixInsight was closed, and it can go back to any stage ("the stretch was too strong") without stacking again. `PROCESSING.md` and the session report are built from them.
 
@@ -312,6 +312,7 @@ Good to know:
 - **Pick up later.** Say *"continue Sh2-105"*: the agent reads `recipe.json`, reopens the files of the last phase done, and resumes at the next stage, even after PixInsight was closed.
 - **Go back.** *"The stretch was too strong"*: the stages from there are run again from the linear images, starting from what you had chosen.
 - **Step by step or autonomous.** Chosen at the start of each session, switched whenever you say so. *"Keep a weaker denoise as my default"* updates your preferences for the next projects.
+- **Choose the look.** At the start: natural, warm (the default: darker neutral background, warmer dust, more saturation), vivid, or *"like this image"* with the path of an image whose look you like, your own or a professional one. The agent matches its background, contrast, colour per brightness band and saturation, and shows its numbers next to the reference's.
 - **Let a stage run alone.** Say *"run stacking without asking"*: that stage no longer waits, for this session only.
 - **Document a target.** *"Document Sh2-105"* or *"make the process icons for this session"* uses the `astro-project` skill on an existing workspace.
 - **Without Nebulis.** *"Process the lights in ~/Astro/NGC7000 with the darks and flats in ~/Astro/Calibration"*: the agent reads the headers, groups the nights (turning at local noon), matches the calibration with the same rules, and links the files into `data/` without copying or touching them.
