@@ -2145,7 +2145,7 @@ var AA = (function () {
     });
 
   def("nebulis_publish",
-    "Send a finished PixInsight view to the user's Nebulis library as a processed image of the object (admin key), always as a job. format jpeg (default) or tiff (16-bit); nights files it under them; mark_processed marks those nights processed. Check nebulis_object's images first so it is not sent twice. The user approves it in the panel.",
+    "Send a finished PixInsight view to the user's Nebulis library as a processed image of the object (admin key), always as a job. format jpeg (default) or tiff (16-bit); nights files it under them; mark_processed marks those nights processed. Check nebulis_object's images first so it is not sent twice. title and history in the object's publish_language (ask the user first when it is not set and the conversation is not in English). The user approves it in the panel.",
     { type: "object", properties: {
         view_id: { type: "string" }, object: { type: "string" },
         title: { type: "string" }, nights: { type: "array", items: { type: "string" }, description: "YYYY-MM-DD." },
@@ -2166,10 +2166,10 @@ var AA = (function () {
     });
 
   def("nebulis_upload_project",
-    "Store a project archive (.zip from archive_project, .xpsm or .pxiproject) under the object's Project archives in Nebulis (admin key), always as a job; large files go in parts, a stopped upload resumes when the same call runs again. Only files under the panel's output or working folder. Check nebulis_object's projects first. The user approves it in the panel.",
+    "Store a project archive (.zip from archive_project, .xpsm or .pxiproject) under the object's Project archives in Nebulis (admin key), always as a job; large files go in parts, a stopped upload resumes when the same call runs again. Only files under the panel's output or working folder. Check nebulis_object's projects first. title and notes in the object's publish_language. The user approves it in the panel.",
     { type: "object", properties: {
         path: { type: "string" }, object: { type: "string" }, title: { type: "string" },
-        notes: { type: "string", description: "Default: Processed in PixInsight with the Astroagent module." } },
+        notes: { type: "string", description: "Default (English): Processed in PixInsight with the Astroagent module." } },
       required: ["path", "object", "title"] },
     function (a, env) {
       var path = resolveWritable(a.path, env, "path");

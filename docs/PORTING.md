@@ -240,6 +240,9 @@ C++ stays for what PJSR cannot do well: the MCP/ACP plumbing, long jobs, images 
    undone except the Nebulis approvals and read_text: run_pjsr is offered again (approved per call or per
    conversation with tools only), no consent box, previews always sent; the Settings *Let the agent write scripts*
    and *Send image previews* are gone. solve_image takes `distortion` (false for a mosaic's central panel).
+28. **Publishing language, 1.0.4** (done, 2026-12-26). What Nebulis shows (the image's title and history, the archive's
+    title and notes) follows the object's `publish_language` decision: the agent asks once per object (English, or the
+    conversation's language) and records it; the state, and so the description and report, stay in English.
 7. **Help** (done). The footer's *Help* link shows a help page over the conversation (Close or Escape): the
    current agent, tools-only state, workspace and agents.json path, then how to talk to the agent, the stop
    button, Settings, setting up an agent and troubleshooting.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.4 (2026-12-26)
+
+- **Publishing language**: what Nebulis shows (the image's title and history, the archive's title and notes) is in English, or in the conversation's language if you choose it. The agent asks once per object, before the first publication, and records the answer (`publish_language`) in the object's state. The state itself, and so the project's description, documentation page and Nebulis report, stay in English.
+
 ## 1.0.3 (2026-12-26)
 
 Back to the panel of 25 December evening, without the changes made for PixInsight's CPD rules.
