@@ -242,8 +242,8 @@ img.preview { display:block; max-width:100%; max-height:420px; margin:0 0 12px 1
     <li><b>Program</b>: the agent's program when it is not the default one (your own build, or one outside the PATH).</li>
     <li><b>Astroagent's tools only</b> (recommended): the agent acts only through Astroagent's tools in PixInsight,
       with no shell and no access to your files. Unchecked, it keeps its own tools too. Every stage of a processing
-      has its own tool (environment check, Nebulis reading and download, local folders, plate solving, PixelMath,
-      stretches, masks, gates...). What changes your Nebulis library (sub verdicts, publishing, the project archive)
+      has its own tool (environment check, Nebulis reading and download, local folders, plate solving, mosaics,
+      PixelMath, stretches, masks, gates...). What changes your Nebulis library (sub verdicts, publishing, the project archive)
       always waits for your <i>Approve</i>. Some agents (Codex) cannot be kept to Astroagent's tools yet: Settings
       and the conversation say so.</li>
     <li><b>Let the agent write scripts</b> (off by default): the agent may also send JavaScript it wrote

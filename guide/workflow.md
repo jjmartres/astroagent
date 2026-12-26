@@ -58,7 +58,8 @@ These topics come from the astroagent skills, written for the pixinsight-connect
 | facts from the web | `fetch_url` (when you have no web tools of your own) |
 | what PixInsight shows | `pixinsight_context` (also put at the top of each user message) |
 | the panel's own files (WBPP logs, saved JSON) | `read_text` (whole, `tail` or `grep`) |
-| mosaic helpers (`mosaicCanvas`, `overlapFit`, `matchPanels`), anything else of astro-helpers | `run_pjsr` with `include: ["astro-helpers"]`, only if the user turned scripts on |
+| mosaics (topic `mosaic`) | `mosaic_panels` (panels, overlaps, warnings; `link` builds the WBPP input per panel), `mosaic_canvas`, `reproject_to_reference`, `mosaic_level` (G10, G11), `mosaic_merge` (GradientMergeMosaic) |
+| anything else of astro-helpers | `run_pjsr` with `include: ["astro-helpers"]`, only if the user turned scripts on |
 | WBPP | `run_wbpp` (always a job in this PixInsight; the panel sends you its result), `wbpp_status` |
 | where a processing stands | `get_project_state` (the object's state: last stage done, each stage's status and decisions; without object, the objects that have one), `update_project_state` (records a stage; no approval) — kept in `{state}/work/<OBJECT>/state.json` |
 | session files (`recipe.json`, `inputs.json`), `astro_project.py` commands, documentation pages, archives | **not yet in the panel**: the project state above and the conversation are the record (see "Record") |
@@ -75,6 +76,7 @@ These topics come from the astroagent skills, written for the pixinsight-connect
 ### Stage 1 — Target and nights
 - Nebulis: `nebulis_object` with `object` and `dest: "{workspace}/data/<OBJECT>"` (the object, its nights, the signal-to-noise per filter, the telescopes). Propose the nights and the path: narrowband when every filter passes emission lines, broadband for colour or luminance, mixed when both. Give each filter's signal-to-noise and hours left.
 - Local: `scan_local` with the folders and `object` (`async: true` for thousands of files): nights, filters, exposures, lights per group, integration per filter, and the calibration groups.
+- Several panels (OBJECT `<target>_<row>-<col>` or `<target> Panel <n>`, a Nebulis object `<target>_mosaic`, or pointings far apart): a mosaic. Topic `mosaic`, from `mosaic_panels` on; it changes Stages 5 to 7.
 - The rig: camera and filters from the headers; ask the user what each filter passes (lines or colours) when the name does not say it. Approval.
 
 ### Stage 2 — Sub review
