@@ -95,6 +95,12 @@ h3.minor { font-size: 15px; font-family: var(--font-mono); font-weight: 500; col
 .stages ol li { font-size: 14.5px; color: var(--muted); }
 .num { font: 500 12px var(--font-mono); color: var(--oiii-text); margin-right: 8px; font-variant-numeric: tabular-nums; }
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+/* The two columns share their rows: each pair of cards gets the height of the taller one. */
+@supports (grid-template-rows: subgrid) {
+  .duo { grid-template-rows: auto repeat(6, auto); row-gap: 12px; }
+  .duo > div { display: grid; grid-row: 1 / -1; grid-template-rows: subgrid; }
+  .duo .cards { grid-row: 2 / -1; grid-template-rows: subgrid; }
+}
 .cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .cards li { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: var(--sky); }
 .cards h4 { font-size: 15.5px; }
@@ -137,6 +143,8 @@ h3.minor { font-size: 15px; font-family: var(--font-mono); font-weight: 500; col
 
 @media (max-width: 960px) {
   .how, .duo { grid-template-columns: 1fr; }
+  .duo, .duo > div, .duo .cards { grid-template-rows: none; }
+  .duo > div, .duo .cards { grid-row: auto; }
   .gains, .stages { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 640px) {
