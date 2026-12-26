@@ -132,7 +132,6 @@ private:
    void UpdateApproval() { m_confirmPjsr = m_settings.toolsOnly && !m_pjsrAllowed; }
    void ResetApproval();                     // a new conversation: ask again, decline what waits
    void PublishTools();                      // the tool list the agents see (Settings: scripts)
-   bool AskDataConsent();                    // once: what goes to the agent; false when declined
    std::string      m_toolsJS;               // tools.js's list, asked of PixInsight once
    bool LoadAgents();                    // reads agents.json (writes the defaults first if missing)
    void SelectAgent();                   // m_agent from m_settings.agent

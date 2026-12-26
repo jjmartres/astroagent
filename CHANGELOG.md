@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.3 (2026-12-26)
+
+Back to the panel of 25 December evening, without the changes made for PixInsight's CPD rules.
+
+- **`run_pjsr` is offered again**, as before: the agent writes a script when no tool does what is needed. With *Astroagent's tools only*, the first one waits for your approval (*Run once*, *Allow for this conversation*, *Decline*). The *Let the agent write scripts* setting is gone.
+- **No consent box** before the first conversation, and previews always go to the agent (the *Send image previews* setting is gone). What changes your Nebulis library still waits for your *Approve*.
+- **`solve_image` `distortion`**: `false` solves without a distortion model, needed for a mosaic's central panel, since the canvas extends it; `mosaic_canvas` says so when the canvas loses its solution.
+
 ## 1.0.2 (2026-12-26)
 
 - **Linear views are stretched on screen again.** Every view a tool opens, creates or changes gets PixInsight's auto-STF while it is linear (shadows clipping −2.8 σ, background 0.25, linked, zero borders left out), and none once a stretch tool has run or for a mask; the pixels never change. An STF you set yourself, or one saved in the file, is kept. `save_preview` previews a view with its own STF by default (`raw` for the pixels as they are).

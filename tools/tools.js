@@ -1972,7 +1972,7 @@ var AA = (function () {
     });
 
   def("mosaic_canvas",
-    "Mosaic, Stage 7b step 1: the canvas every panel is reprojected onto. Copies the central panel (with its astrometric solution) to canvas_id, grows it so that every listed panel fits plus margin pixels, and sets it to 0; its solution follows. Build it once, from the deepest filter, and use it for every filter so the joined masters share one grid. Every panel needs a solution (solve_image).",
+    "Mosaic, Stage 7b step 1: the canvas every panel is reprojected onto. Copies the central panel (with its astrometric solution) to canvas_id, grows it so that every listed panel fits plus margin pixels, and sets it to 0; its solution follows. Build it once, from the deepest filter, and use it for every filter so the joined masters share one grid. Every panel needs a solution (solve_image); the central one without a distortion model (solve_image with distortion false), since the canvas extends it.",
     { type: "object", properties: {
         central_id: { type: "string", description: "The central panel's master: the one that overlaps the most others (panels.json), or the user's choice." },
         panel_ids: { type: "array", items: { type: "string" }, description: "Every panel's master of this filter, the central one included." },
@@ -1989,6 +1989,9 @@ var AA = (function () {
       var c = copyWindow(src, cid);
       c.show();
       var r = mosaicCanvas(cid, a.panel_ids, given(a, "margin") ? int(a.margin, 16, "margin") : 16);
+      if (!r.solved)
+        return { isError: true, text: "Canvas " + cid + " (" + r.width + "x" + r.height + ") lost its astrometric solution when it was extended: " + a.central_id +
+                 "'s solution has a distortion model, which cannot reach beyond the image. Solve " + a.central_id + " again with solve_image and distortion false, then run mosaic_canvas again." };
       var big = Math.max(r.width, r.height) > 20000;
       return { text: "Canvas " + cid + ": " + r.width + "x" + r.height + " px (margins left " + r.margins.left + ", top " + r.margins.top + ", right " + r.margins.right +
                ", bottom " + r.margins.bottom + "), astrometric solution " + (r.solved ? "kept" : "LOST") + "." +

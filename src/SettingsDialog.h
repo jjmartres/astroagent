@@ -29,9 +29,6 @@ struct PanelSettings
    bool                               toolsOnly = true;
    bool                               webAccess = true;   // with toolsOnly: the agent's web tools (agents.json webTools)
    std::string                        npx;         // a folder searched first for the adapter and Node.js, empty: the usual ones
-   bool                               allowScripts = false;   // run_pjsr offered to the agent (each call approved)
-   bool                               sendPreviews = true;    // save_preview's image goes to the agent too
-   int                                dataConsent = 0;        // 1: the user agreed to what goes to the agent
    std::string                        workspace;   // where the tools write, empty: <home>/Astroagent
    std::string                        author;      // the PixInsight projects' author, empty: none
    bool                               soundWhenWaiting = true;   // a chime when the agent waits for the user
@@ -105,10 +102,6 @@ private:
          CheckBox        Tidy_CheckBox;
       HorizontalSizer Sound_Sizer;
          CheckBox        Sound_CheckBox;
-      HorizontalSizer Scripts_Sizer;
-         CheckBox        Scripts_CheckBox;
-      HorizontalSizer Previews_Sizer;
-         CheckBox        Previews_CheckBox;
       HorizontalSizer Buttons_Sizer;
          PushButton      EditAgents_PushButton;
          PushButton      OK_PushButton;

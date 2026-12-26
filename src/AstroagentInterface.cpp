@@ -85,8 +85,8 @@ static const char* PANEL_INSTRUCTIONS =
    "it has started, then end your turn: when the job has ended, the panel sends you its result as a message. For a job "
    "of a few seconds you may instead call job_status with wait_seconds (up to 45); cancel_job stops a job. "
    "Use async for anything that may take more than a few seconds. "
-   "run_pjsr is offered only when the user lets the agent write scripts, and each call may wait for their approval (they "
-   "read the code): use the dedicated tools, keep run_pjsr for what they cannot do; the tools that change the user's Nebulis "
+   "Each run_pjsr call may wait for the user's approval (they read the code): prefer the dedicated tools, keep run_pjsr "
+   "for what they cannot do; the tools that change the user's Nebulis "
    "library (nebulis_review, nebulis_publish, nebulis_upload_project) always wait for their approval, and never use it to read or write files outside PixInsight's images and the workspace, to "
    "run programs or to reach the network. For facts from the web (a remote telescope's page, filter or sensor curves, "
    "an object's data), use your own web tools if you have them, else fetch_url; when neither finds it, ask the user "
@@ -103,14 +103,14 @@ static const char* PANEL_INSTRUCTIONS =
    "workflow and follow it; get_project_state tells where that object's processing stands, and update_project_state "
    "records each stage, so a processing resumes in any conversation.";
 
-// run_pjsr, offered only when the user lets the agent write scripts (Settings), each call approved.
+// run_pjsr: JavaScript the agent writes, run in PixInsight (approved per call or per conversation with tools only).
 static const char* RUN_PJSR_TOOL_JSON = R"({"name":"run_pjsr","description":"Run JavaScript (PJSR, V8 engine) in PixInsight. Returns the value of the last expression; objects come back as JSON. No #include, no top-level return; include loads Astroagent's PJSR libraries first.","inputSchema":{"type":"object","properties":{"code":{"type":"string","description":"The script; its last expression is the result."},"include":{"type":"array","items":{"type":"string","enum":["astro-helpers","nebulis"]},"description":"Libraries loaded before the code: astro-helpers (radialProfile, bgBlocks, colProfile, commonBorders, gaiaReleases, mosaic helpers; plate solving is solve_image), nebulis (the Nebulis connector's NebulisAPI, then nebulisHooks, nebulisWriteJSON, nebulisFeatures, nebulisError, nebulisAnalysisSummary)."},"async":{"type":"boolean","description":"Run as a job: the call returns a job id at once; end your turn and the panel sends you the result when it has ended (job_status returns it too); cancel_job stops it. In the code, mcpProgress(text) reports progress (and ends the script with MCP_CANCELLED once the job is cancelled), mcpCancelRequested() tells whether it was."}},"required":["code"]}})";
 
 // The tools the module implements in C++; the others come from tools/tools.js (AA.list()).
 static const char* NATIVE_TOOLS_JSON = R"([
  {"name":"ask_user","description":"Show the user a choice box in the panel: one to four questions, each with two to six options (and a free-text Other). Use it instead of a numbered list whenever you ask the user to choose (work mode, look, which option to take). Put the recommended option first with recommended: true (the panel marks it and preselects it, so one click on Send accepts it). Use it also to confirm a step (e.g. Run WBPP with these settings / Change something). It returns at once: end your turn then; the user's choices come back as their next message (they may also type something else).","inputSchema":{"type":"object","properties":{"questions":{"type":"array","items":{"type":"object","properties":{"header":{"type":"string","description":"A short label, a word or two"},"question":{"type":"string"},"options":{"type":"array","items":{"type":"object","properties":{"label":{"type":"string"},"description":{"type":"string"},"recommended":{"type":"boolean"}},"required":["label"]}},"multi_select":{"type":"boolean"}},"required":["question","options"]}}},"required":["questions"]}},
  {"name":"get_guide","description":"The processing guide: how to process an astrophotography session in this panel (topic workflow: read it first when the user asks to process, stack or start a session), and the references it points to (quality-gates, calibration-rules, narrowband-dualband, broadband, stretch-and-finish, subframe-selection, mosaic, rig, processing-log, nebulis). Without topic: the list of topics.","inputSchema":{"type":"object","properties":{"topic":{"type":"string","description":"A topic name, e.g. workflow."}}}},
- {"name":"solve_image","description":"Plate-solve an image with PixInsight's ImageSolver (its engine, no dialog): the best local Gaia database, or online when none is installed, with distortion correction as set in ImageSolver. Writes the astrometric solution to the view, then copies it to copy_to (views aligned on it, same geometry: the other masters). Gate G3 reads the result.","inputSchema":{"type":"object","properties":{"id":{"type":"string","description":"The view to solve."},"ra":{"type":"number","description":"Approximate centre, right ascension in degrees (default: from the image's metadata)."},"dec":{"type":"number","description":"Approximate centre, declination in degrees."},"focal":{"type":"number","description":"Focal length in mm (default: from the metadata)."},"pixel":{"type":"number","description":"Pixel size in µm, of the image as it is (binning included)."},"copy_to":{"type":"array","items":{"type":"string"},"description":"Views that receive the same solution."}},"required":["id"]}},
+ {"name":"solve_image","description":"Plate-solve an image with PixInsight's ImageSolver (its engine, no dialog): the best local Gaia database, or online when none is installed, with distortion correction as set in ImageSolver. Writes the astrometric solution to the view, then copies it to copy_to (views aligned on it, same geometry: the other masters). Gate G3 reads the result.","inputSchema":{"type":"object","properties":{"id":{"type":"string","description":"The view to solve."},"ra":{"type":"number","description":"Approximate centre, right ascension in degrees (default: from the image's metadata)."},"dec":{"type":"number","description":"Approximate centre, declination in degrees."},"focal":{"type":"number","description":"Focal length in mm (default: from the metadata)."},"pixel":{"type":"number","description":"Pixel size in µm, of the image as it is (binning included)."},"copy_to":{"type":"array","items":{"type":"string"},"description":"Views that receive the same solution."},"distortion":{"type":"boolean","description":"Distortion correction (a spline model): default as set in ImageSolver. false for a mosaic's central panel before mosaic_canvas: a distortion model cannot be extended beyond the image, so the canvas would lose the solution."}},"required":["id"]}},
  {"name":"fetch_url","description":"Read a web page or a small text file (http or https, GET): a remote telescope's page, a filter's or a sensor's data. HTML comes back as plain text. For agents without their own web tools; never send the user's data in the URL.","inputSchema":{"type":"object","properties":{"url":{"type":"string","description":"The address, http:// or https://."},"max_chars":{"type":"integer","description":"Longest text returned (default 20000, at most 100000)."}},"required":["url"]}},
  {"name":"archive_project","description":"Build the project archive for Nebulis at stage 12: one .zip (files stored as they are, no size limit) in {output}/<object>/ holding the PixInsight project (saved first if images changed), the final files ({output}/<object>/final), the documentation page and the session: the conversation as the panel shows it and the object's state. Returns the archive's path and the NebulisAPI.uploadProject call to send it, as an async run_pjsr job, once the user approved.","inputSchema":{"type":"object","properties":{"object":{"type":"string","description":"The object, as in update_project_state (default: this conversation's object)."},"name":{"type":"string","description":"The archive's name, without _processing.zip: <OBJECT>_<PALETTE>_<YYYY-MM-DD>, e.g. M20_HOG_2026-12-25 (default: the object)."}}}},
  {"name":"arrange_workspace","description":"Arrange PixInsight's workspace for the user: the views in show are brought to the front (the first one on top, the others behind it: they overlap, a module cannot place windows side by side) and zoomed to fit (a hidden view is shown again), the other views are hidden (still open: the View Explorer and pixinsight_context list them), the Process Console is hidden or shown. Display only, never the pixels. After each tool the panel already puts the view being worked on in front (Settings: Tidy the workspace); call this to bring back views the user wants to look at in turn (they overlap: the user switches with the view list), or a view the user asks for; with compare, the views are side by side in one image.","inputSchema":{"type":"object","properties":{"show":{"type":"array","items":{"type":"string"},"description":"View ids, the first one on top."},"hide_others":{"type":"boolean","description":"Hide the other views (default true)."},"fit":{"type":"boolean","description":"Zoom the shown views to fit (default true)."},"console":{"type":"string","enum":["hide","show"],"description":"Hide or show the Process Console."},"compare":{"type":"boolean","description":"Instead, build one image, __aa_compare, holding the views in show side by side (2 to 6, left to right, reduced to one height, each as the user sees it with its screen stretch), and show it alone; the views stay open, hidden. Use it to compare candidates. The panel closes it when a tool next changes an image. Default false."},"labels":{"type":"array","items":{"type":"string"},"description":"With compare: a short label above each view (default its id), e.g. A: arcsinh (recommended)."}},"required":["show"]}},
@@ -713,12 +713,6 @@ void AstroagentInterface::OpenSettings()
    m_settings = d.Settings();
    m_settings.Save();
    UpdateApproval();
-   if ( m_mcp && m_settings.allowScripts != before.allowScripts )
-   {
-      PublishTools();
-      AddNote( m_settings.allowScripts ? "Scripts on: run_pjsr is offered to the agent from the next conversation, each call approved."
-                                       : "Scripts off: run_pjsr is no longer offered to the agent (from the next conversation; refused now)." );
-   }
    Js( std::string( "setSound(" ) + (m_settings.soundWhenWaiting ? "true" : "false") + ")" );
    s_workspace = String::UTF8ToUTF16( m_settings.workspace.c_str() );
    SelectAgent();
@@ -805,47 +799,15 @@ void AstroagentInterface::PublishTools()
    }
    std::string tools = NATIVE_TOOLS_JSON;
    tools = tools.substr( 0, tools.rfind( ']' ) ) + "," + astroagent::WbppToolsJSON() + "," +
-           astroagent::ProjectStateToolsJSON() + (m_settings.allowScripts ? std::string( ",\n " ) + RUN_PJSR_TOOL_JSON : "") +
+           astroagent::ProjectStateToolsJSON() + ",\n " + RUN_PJSR_TOOL_JSON +
            (m_toolsJS.empty() ? "" : "," + m_toolsJS.substr( 1, m_toolsJS.rfind( ']' ) - 1 )) + "\n]";
    m_mcp->SetToolsJSON( tools );
-}
-
-// Asked once, before the first conversation: what goes to the agent and its AI provider. Returns false when the
-// user declines (nothing is started, nothing is sent).
-bool AstroagentInterface::AskDataConsent()
-{
-   if ( m_settings.dataConsent == 1 )
-      return true;
-   MessageBox box( String::UTF8ToUTF16(
-      "<p><b>Before the first conversation</b></p>"
-      "<p>Astroagent sends to the agent you chose, and so to its AI provider (Anthropic for Claude, OpenAI for "
-      "Codex...), under that provider's terms:</p>"
-      "<ul><li>your messages, and the results of the tools the agent calls in PixInsight (measurements, view "
-      "names, file and folder names, the names of your Nebulis objects and nights);</li>"
-      "<li>the PixInsight context: the active view and the open images' names, sizes and files;</li>"
-      "<li>small JPEG previews of your images, so the agent can look at its work, if you allow it.</li></ul>"
-      "<p>Nothing goes to Astroagent's author. Nothing is sent before you agree; Settings changes the previews "
-      "later.</p>"
-      "<p><b>Yes</b>: agree, with previews. <b>No</b>: agree, without previews. <b>Cancel</b>: do not start.</p>" ),
-      "Astroagent", StdIcon::Question, StdButton::Yes, StdButton::No, StdButton::Cancel, 0, 2 );
-   int answer = box.Execute();
-   if ( answer != StdButton::Yes && answer != StdButton::No )
-      return false;
-   m_settings.dataConsent = 1;
-   m_settings.sendPreviews = answer == StdButton::Yes;
-   m_settings.Save();
-   return true;
 }
 
 bool AstroagentInterface::StartAgent()
 {
    if ( m_process->IsRunning() )
       return true;
-   if ( !AskDataConsent() )
-   {
-      AddNote( "Not started: you did not agree to what Astroagent sends to the agent. Send a message to be asked again." );
-      return false;
-   }
    if ( !StartMcp() )
       return false;
    PublishTools();   // Settings may have changed run_pjsr since the last conversation
@@ -1493,6 +1455,7 @@ astroagent::ToolResult AstroagentInterface::RunTool( const std::string& name, co
   c.useActive = true; c.catalogMode = CatalogMode.Automatic;
   c.showStars = false; c.showStarMatches = false; c.showDistortion = false; c.showSimplifiedSurfaces = false;
   c.generateErrorImg = false; c.generateDistortModel = false;
+  if (typeof o.distortion == "boolean") { c.distortionCorrection = o.distortion; if (!o.distortion && w.hasAstrometricSolution) w.clearAstrometricSolution(); }
   if (typeof o.ra == "number" && typeof o.dec == "number") { m.ra = o.ra; m.dec = o.dec; e.userSeed.coordinates = true; }
   if (typeof o.pixel == "number") m.xpixsz = o.pixel;
   if (typeof o.focal == "number") { m.focal = o.focal; m.useFocal = true; e.userSeed.scale = true; }
@@ -1608,9 +1571,6 @@ astroagent::ToolResult AstroagentInterface::RunTool( const std::string& name, co
       return { "Project loaded (if the user agreed to close the images that were open): " + path + "\n" +
                PixInsightContext(), false };
    }
-   if ( name == "run_pjsr" && !m_settings.allowScripts )
-      return { "run_pjsr is off in this panel (Settings: Let the agent write scripts). Use Astroagent's tools; if none "
-               "does what is needed, tell the user what and why, and they may turn scripts on.", true };
    if ( name == "run_pjsr" )
    {
       // Libraries first (named, never a path: the user approves the code, the libraries ship with the module).
@@ -1676,14 +1636,6 @@ astroagent::ToolResult AstroagentInterface::RunTool( const std::string& name, co
        mjson::Quote( "<pre>" + mdlite::Escape( shownArgs ) + "\n\n\u2192 " + mdlite::Escape( shownText ) + "</pre>" ) + "," +
        mjson::Quote( result.imageBase64.empty() ? std::string()
                      : "<img class=\"preview\" alt=\"preview\" src=\"data:image/jpeg;base64," + result.imageBase64 + "\">" ) + ")" );
-   if ( !result.imageBase64.empty() && !m_settings.sendPreviews )
-   {
-      // Shown to the user above; kept out of the conversation (Settings).
-      result.imageBase64.clear();
-      result.imageMime.clear();
-      result.text += "\n(The user sees this preview in PixInsight and in the panel; it was not sent to you, as they "
-                     "chose in Settings. Judge from the measurements, and ask them what they see when it matters.)";
-   }
    if ( result.text.size() > 20000 )
       result.text = result.text.substr( 0, 20000 ) + "... (truncated)";
    return result;

@@ -35,13 +35,13 @@ Open every master, `rename_view` to `<filter>_<panel>` (for example `D1_1_2`: a 
 3. `solve_image` on the panel's deepest master, with `copy_to` its other masters (G3 for each panel). The panel's pointing is in `panels.json`: pass it as `ra` and `dec` when the headers lack it.
 4. Gradient correction (Stage 7, G4) **on each panel before the join**. A gradient does not continue from one panel to the next, and once panels are joined it cannot be modelled.
 
-Do not deconvolve, denoise or stretch before the join: those come once, on the joined image (Stage 8).
+Do not deconvolve, denoise or stretch before the join. When a step has no tool, `run_pjsr` with `include: ["astro-helpers"]` has the mosaic helpers (`mosaicCanvas`, `overlapFit`, `matchPanels`): those come once, on the joined image (Stage 8).
 
 ## 4. Join (Stage 7b)
 
 Per filter:
 
-1. **Canvas.** `mosaic_canvas` with `central_id` (the panel that overlaps the most others in `panels.json`, or the user's choice; its master of the deepest filter) and `panel_ids` (every panel of that filter). It copies the central panel to `mosaic_canvas`, grows it so every panel fits, and sets it to 0; its solution follows. Build it once and use it for every filter, so the joined masters share one grid. Above about 20 000 px on a side, ask before going on: memory and time grow fast.
+1. **Canvas.** First `solve_image` on the central panel's master again with `distortion: false` (and `copy_to` its other masters): a distortion model cannot be extended beyond the image, so the canvas would lose the solution. Then `mosaic_canvas` with `central_id` (the panel that overlaps the most others in `panels.json`, or the user's choice; its master of the deepest filter) and `panel_ids` (every panel of that filter). It copies the central panel to `mosaic_canvas`, grows it so every panel fits, and sets it to 0; its solution follows. Build it once and use it for every filter, so the joined masters share one grid. Above about 20 000 px on a side, ask before going on: memory and time grow fast.
 2. **Reproject.** `reproject_to_reference` of each panel onto `mosaic_canvas` (`async: true` for large panels), output `<filter>_<panel>_r`. Each result is zero outside the panel's footprint. A result reported empty did not overlap the canvas: check that panel's solution.
 3. **Levels.** `mosaic_level` with the `_r` views and `reference_id` the central one's `_r`.
    - Run it with `dry_run: true` first and show the fits: a slope far from 1 (beyond 0.8–1.25) or a large offset means a panel shot through clouds, or a gradient left over. Fix the panel, do not force the match.

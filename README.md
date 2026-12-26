@@ -98,8 +98,6 @@ Open the panel, pick the agent in *Settings*, and write what you want: *"start p
 | Author | Your name, on the saved PixInsight projects |
 | Tidy the workspace | The view being worked on in front after each tool, the console hidden |
 | Sound | A chime when the agent waits for you |
-| Let the agent write scripts | Off by default; each script then waits for your approval |
-| Send image previews | The small JPEGs go to the agent so it can look at its work |
 
 What the panel sends, connects to, runs and writes is listed in [`docs/CONNECTIONS.md`](docs/CONNECTIONS.md).
 
@@ -114,7 +112,7 @@ What the panel sends, connects to, runs and writes is listed in [`docs/CONNECTIO
 
 ## Status
 
-Version 1.0.2. Built and used on macOS (Apple silicon) with PixInsight 1.9.6. M20 (HOG) and NGC 6188 were processed end to end in the panel with Claude. The tools added last (environment, Nebulis, local folders, gates, PixelMath, masks, stretch, registration, subframes, `fetch_url`) and the consent, scripts and previews settings have not all run in a full session yet; the self-test (`astroagent_selftest`) runs most of them on a synthetic image.
+Version 1.0.3. Built and used on macOS (Apple silicon) with PixInsight 1.9.6. M20 (HOG) and NGC 6188 were processed end to end in the panel with Claude. The tools added last (environment, Nebulis, local folders, gates, PixelMath, masks, stretch, registration, subframes, `fetch_url`) and the consent, scripts and previews settings have not all run in a full session yet; the self-test (`astroagent_selftest`) runs most of them on a synthetic image.
 
 ## Credits
 
