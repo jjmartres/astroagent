@@ -1,10 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- **Builds with libstdc++**: the JSON reader no longer needs a type inside its own definition (accepted by macOS's libc++, refused on Linux). The module tests run on Ubuntu in CI.
-- **The agent's adapter is fetched when it is not installed**: with Node.js, the panel runs `npx -y <adapter>` (downloaded on first use, then taken from npm's cache), as before 1.0.0. An adapter you installed (`~/.astroagent/adapters`, `npm install -g`, Settings: *Programs folder*) is still used first.
-
 ## 1.0.0 (2026-12-26)
 
 astroagent becomes a PixInsight module: a panel inside PixInsight where you talk with the AI agent you chose, which processes the session with PixInsight's own processes while PixInsight stays usable. The Claude Code plugin that drove PixInsight through pixinsight-connector (0.1.0 to 0.10.0) is archived as [astroagent-classic](https://github.com/jjmartres/astroagent-classic).
@@ -14,8 +9,9 @@ astroagent becomes a PixInsight module: a panel inside PixInsight where you talk
 - **Long work as jobs**: WBPP, downloads and long processes run as jobs; the panel sends their result to the agent when they end; the stop button cancels them.
 - **Sessions that resume**: a per-object state (stages, decisions, the capture, processing time), the PixInsight project saved with its author, a description and a documentation page, *File → Load Project* detected, and a Sessions page to resume or delete conversations.
 - **Delivery**: the finals, a web JPEG (`long_side`), side-by-side comparison images, and a project archive (ZIP64) with the PixInsight project, the finals, the documentation page, the conversation and a report for Nebulis.
-- **What leaves your computer**: asked once before the first conversation, with or without image previews; scripts written by the agent (`run_pjsr`) are off by default and each one waits for approval when on; nothing is downloaded or installed (you install the agent's adapter). Listed in `docs/CONNECTIONS.md`.
+- **What leaves your computer**: asked once before the first conversation, with or without image previews; scripts written by the agent (`run_pjsr`) are off by default and each one waits for approval when on; the agent's ACP adapter you installed is used first, otherwise it is fetched with `npx -y` (Node.js needed). Listed in `docs/CONNECTIONS.md`.
 - **Built and signed by you**: no binary is published. `docs/BUILD.md` builds PCL and the module and signs it with your local signing identity.
+- **Tests in CI**: the MCP server, jobs, project state and archive are tested on Ubuntu (libstdc++), the PJSR libraries and tools are parsed and loaded, and the site is built.
 - The repository: the module at the root, the processing guide in `guide/`, the PJSR libraries in `lib/`. The skills, `astro_project.py`, `install.sh` and the plugin manifests are in astroagent-classic.
 
 ## 0.10.0 (2026-12-22)
