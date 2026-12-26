@@ -217,6 +217,9 @@ img.preview { display:block; max-width:100%; max-height:420px; margin:0 0 12px 1
       at the end of each turn. At the end, the agent builds one archive, <code>output/&lt;object&gt;/&lt;name&gt;_processing.zip</code>,
       with the PixInsight project, the final files, the documentation page, the session and a report of the stages
       that Nebulis shows, and stores it in Nebulis with your approval.</li>
+    <li>What Nebulis shows (the image's title and history, the archive's title and notes) is in English, or in the
+      conversation's language if you choose it: the agent asks once per object, before the first publication. The
+      project's description and the report stay in English.</li>
     <li>The processing time (the time the agent and PixInsight worked, your reading and choices not counted) is kept
       with the object and shown in the project's description, its documentation page and the Nebulis report.</li>
     <li>When the panel opens, a card offers to resume the conversation of a recent project, or to start a new one.
