@@ -337,9 +337,11 @@ IsoString AstroagentInterface::IconImageSVG() const
 
 InterfaceFeatures AstroagentInterface::Features() const
 {
-   // No control bar (no process to apply), but the title bar's maximize button (PixInsight 1.9.6 build 1720 or later;
-   // ignored before). Interface windows have no iconize button: only image windows do.
-   return InterfaceFeature::MaximizeButton;
+   // The title bar's maximize button (PixInsight 1.9.6 build 1720 or later), and a window that stays opaque when
+   // inactive, so the conversation stays readable while the user works on an image (build 1721 or later; both ignored
+   // before). Any feature brings PixInsight's control bar with its Instance Source Code button, which PCL cannot hide.
+   // Interface windows have no iconize button: only image windows do.
+   return InterfaceFeature::MaximizeButton | InterfaceFeature::OpaqueWindow;
 }
 
 bool AstroagentInterface::Launch( const MetaProcess& P, const ProcessImplementation*, bool& dynamic, unsigned& /*flags*/ )
