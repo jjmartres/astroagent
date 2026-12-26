@@ -1690,13 +1690,15 @@ var AA = (function () {
       required: ["view_id"] },
     function (a) {
       var w = viewWindow(a.view_id), im = w.mainView.image, W = im.width, H = im.height, nw, nh;
-      if (given(a, "scale")) { nw = Math.round(W * num(a.scale)); nh = Math.round(H * a.scale); }
+      if (given(a, "scale")) { nw = Math.round(W * num(a.scale)); nh = Math.round(H * num(a.scale)); }
       else if (given(a, "long_side")) { var k = int(a.long_side) / Math.max(W, H); nw = Math.round(W * k); nh = Math.round(H * k); }
       else if (given(a, "width") && given(a, "height")) { nw = int(a.width); nh = int(a.height); }
       else throw new Error("scale, long_side, or width and height");
       var P = new Resample;
-      P.mode = Resample.prototype.AbsolutePixels; P.absoluteMode = Resample.prototype.ForceWidthAndHeight;
-      P.xSize = nw; P.ySize = nh; P.interpolation = Resample.prototype.Auto;
+      // The process's constants are on the constructor (Resample.AbsolutePixels), not on its prototype.
+      P.mode = Resample.AbsolutePixels; P.absoluteMode = Resample.ForceWidthAndHeight;
+      P.xSize = nw; P.ySize = nh;
+      if (Resample.Auto !== undefined) P.interpolation = Resample.Auto;
       run(P, w.mainView);
       var w2 = viewWindow(a.view_id);
       return { text: a.view_id + " resampled from " + W + "x" + H + " to " + w2.mainView.image.width + "x" + w2.mainView.image.height + "." };
