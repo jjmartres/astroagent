@@ -89,6 +89,7 @@ var AA = (function () {
     c.mainView.endProcess();
     c.keywords = srcW.keywords;
     if (srcW.hasAstrometricSolution) c.copyAstrometricSolution(srcW);
+    c.mainView.stf = srcW.mainView.stf;
     var props = srcW.mainView.properties;
     for (var i = 0; i < props.length; ++i) {
       try {
@@ -240,6 +241,8 @@ var AA = (function () {
       srcW.mainView.beginProcess();
       srcW.mainView.image.assign(clone.mainView.image);
       srcW.mainView.endProcess();
+      setDisplay(srcW.mainView, displayOf(clone.mainView) || "auto");
+      srcW.mainView.stf = clone.mainView.stf;
       return { text: "Restored " + a.target_id + " from " + a.clone_id };
     });
 
@@ -361,13 +364,15 @@ var AA = (function () {
         stf_m: { type: "number", description: "Bake a linked STF with this midtones balance (0 < m < 1) into the JPEG; needs stf_c0" },
         stf_c0: { type: "number", description: "Shadows clipping point of the linked STF given with stf_m (0 <= c0 < 1)" },
         crop: { type: "array", items: { type: "number" }, minItems: 4, maxItems: 4, description: "Region [x0, y0, x1, y1] of the view in pixels (x1, y1 exclusive); the whole view when omitted" },
-        downsample: { type: "number", description: "Divide width and height by this factor (>= 1). Omitted: the preview is scaled down to at most 1600 px on its longer side" } },
+        downsample: { type: "number", description: "Divide width and height by this factor (>= 1). Omitted: the preview is scaled down to at most 1600 px on its longer side" },
+        raw: { type: "boolean", description: "The pixels as they are, without the view's own STF (by default a view with an STF is previewed as the user sees it)" } },
       required: ["view_id", "label"] },
     function (a, env) {
       var label = String(a.label);
       if (!label || label !== baseOf(label) || label === "." || label === ".." || label.indexOf("\\") >= 0)
         throw new Error("save_preview: \"label\" must be a plain filename with no path separators, got " + JSON.stringify(a.label));
       var stf = null;
+      if (a.raw === true && (given(a, "stf_from") || given(a, "stf_m") || given(a, "stf_c0"))) throw new Error("save_preview: raw takes no STF");
       if (given(a, "stf_from") && (given(a, "stf_m") || given(a, "stf_c0"))) throw new Error("save_preview: give stf_from, or stf_m with stf_c0, not both");
       if (given(a, "stf_from")) stf = { from: String(a.stf_from) };
       else if (given(a, "stf_m") || given(a, "stf_c0")) {
@@ -396,6 +401,7 @@ var AA = (function () {
       var srcW = viewWindow(a.view_id);
       var img = srcW.mainView.image;
       if (crop && (crop[2] > img.width || crop[3] > img.height)) throw new Error("crop " + JSON.stringify(crop) + " reaches outside the " + img.width + "x" + img.height + " image");
+      if (!stf && a.raw !== true && !isIdentityStf(srcW.mainView.stf)) stf = { from: String(a.view_id) };
       var stfRows = !stf ? null : stf.from ? viewWindow(stf.from).mainView.stf : [0, 1, 2].map(function () { return [stf.m, stf.c0, 1, 0, 1]; });
       var w = crop ? crop[2] - crop[0] : img.width, h = crop ? crop[3] - crop[1] : img.height;
       var scale = downsample ? 1 / downsample : Math.min(1, 1600 / Math.max(w, h));
@@ -2220,6 +2226,13 @@ var AA = (function () {
         step("robust_median_stretch", function () { return TOOLS.robust_median_stretch.run({ view_id: id, target_median: 0.2, black_point_sigma: 2.8, linked: true }, env); });
         step("median after stretch", function () { var s = stats(id); return { isError: Math.abs(s.median - 0.2) > 0.02, text: "median " + s.median.toFixed(4) }; });
         step("restore_from_clone", function () { return TOOLS.restore_from_clone.run({ target_id: id, clone_id: id + "_clone" }, env); });
+        step("auto STF (linear view)", function () {
+          v.stf = identityStf();
+          refreshDisplays("run_curves", { view_id: id }, openIds(), false);
+          return { isError: isIdentityStf(v.stf) || displayOf(v) !== "auto", text: "m " + v.stf[0][0].toFixed(4) + ", c0 " + v.stf[0][1].toFixed(5) };
+        });
+        step("set_stf", function () { return TOOLS.set_stf.run({ view_id: id, linked: false }, env); });
+        step("set_stf none", function () { var r = TOOLS.set_stf.run({ view_id: id, mode: "none" }, env); return { isError: r.isError || !isIdentityStf(v.stf), text: r.text }; });
         step("save_preview", function () { return TOOLS.save_preview.run({ view_id: id, label: "__aa_selftest", stf_m: 0.25, stf_c0: 0 }, env); });
         step("export_image", function () { return TOOLS.export_image.run({ view_id: id, file_path: env.scratch + "/__aa_selftest.xisf" }, env); });
         step("list_open_images", function () { return TOOLS.list_open_images.run({}, env); });
@@ -2259,6 +2272,159 @@ var AA = (function () {
       return { isError: bad > 0, text: (bad ? bad + " step(s) failed" : "All steps passed") + "\n" + JSON.stringify(steps, null, 1) };
     });
 
+
+  // ---------------------------------------------------------------- display stretch
+  // Every view a tool opens, creates or changes is shown as the user expects: a linear image with PixInsight's
+  // auto-STF (shadows clipping -2.8 sigma, background 0.25, linked), a stretched image or a mask without one. The
+  // pixels never change. Astroagent:Display records the state: "auto" (Astroagent's auto-STF, refreshed after each
+  // tool), "manual" (set_stf with from_view_id or mode none: kept), "stretched" (a stretch tool ran, or a mask).
+  // A view without the property whose STF is not the identity got it from the user or its file: it is kept.
+
+  var IDENTITY_ROW = [0.5, 0, 1, 0, 1], AUTO_CLIP = -2.8, AUTO_TARGET = 0.25, STRETCHED_MEDIAN = 0.1;
+
+  function isIdentityStf(stf) {
+    return stf.every(function (r) { return r[0] === 0.5 && r[1] === 0 && r[2] === 1 && r[3] === 0 && r[4] === 1; });
+  }
+  function identityStf() { return [0, 1, 2, 3].map(function () { return IDENTITY_ROW.slice(); }); }
+  function displayOf(v) {
+    try { var d = v.propertyValue("Astroagent:Display"); return typeof d === "string" ? d : null; } catch (e) { return null; }
+  }
+  function setDisplay(v, d) { try { v.setPropertyValue("Astroagent:Display", d); } catch (e) {} }
+
+  // Median and normalized MAD per channel (3 at most), zero samples left out: the empty borders of a reprojected
+  // panel or a mosaic canvas must not pull the statistics down.
+  function channelStats(img) {
+    var n = Math.min(img.numberOfChannels, 3), out = [], rc = img.rangeClippingEnabled, lo = img.rangeClipLow;
+    try {
+      img.rangeClipLow = 1e-7;
+      img.rangeClippingEnabled = true;
+      for (var c = 0; c < n; ++c) {
+        img.selectedChannel = c;
+        out.push({ median: img.median(), madn: 1.4826 * img.MAD() });
+      }
+    } finally {
+      img.resetSelections();
+      img.rangeClippingEnabled = rc;
+      img.rangeClipLow = lo;
+    }
+    return out;
+  }
+  // An STF row [m, c0, c1, r0, r1] putting the background (median) at target, or null when the statistics give none.
+  function autoRow(median, c0, target) {
+    c0 = Math.max(0, Math.min(1, c0));
+    if (!(median > c0 && c0 < 1)) return null;
+    var x = (median - c0) / (1 - c0), m = (target - 1) * x / ((2 * target - 1) * x - target);
+    return m > 0 && m < 1 ? [m, c0, 1, 0, 1] : null;
+  }
+  // The auto-STF of an image: linked (one row for R, G and B from the mean median and mean clipping point) or per
+  // channel. Returns null when no row can be computed (an empty or constant image).
+  function autoStf(stats, linked, clip, target) {
+    var rows;
+    if (linked || stats.length === 1) {
+      var med = 0, c0 = 0;
+      stats.forEach(function (s) { med += s.median; c0 += s.median + clip * s.madn; });
+      var r = autoRow(med / stats.length, c0 / stats.length, target);
+      if (!r) return null;
+      rows = [r, r.slice(), r.slice()];
+    } else {
+      rows = stats.map(function (s) { return autoRow(s.median, s.median + clip * s.madn, target); });
+      if (rows.every(function (r) { return !r; })) return null;
+      rows = rows.map(function (r) { return r || IDENTITY_ROW.slice(); });
+    }
+    rows.push(IDENTITY_ROW.slice());
+    return rows;
+  }
+  function meanMedian(stats) {
+    return stats.reduce(function (t, s) { return t + s.median; }, 0) / stats.length;
+  }
+
+  // Gives a view the display it should have now (see above). Returns what it did, or null when it left it.
+  function autoDisplay(w) {
+    var v = w.mainView;
+    if (v.isNull) return null;
+    var d = displayOf(v), identity = isIdentityStf(v.stf);
+    if (d === "manual" || (d === null && !identity)) return null;
+    if (d === "stretched") { if (!identity) v.stf = identityStf(); return null; }
+    var stats = channelStats(v.image);
+    if (meanMedian(stats) >= STRETCHED_MEDIAN) {
+      if (d === "auto" && !identity) v.stf = identityStf();
+      return null;
+    }
+    var rows = autoStf(stats, true, AUTO_CLIP, AUTO_TARGET);
+    if (!rows) return null;
+    v.stf = rows;
+    setDisplay(v, "auto");
+    return "auto";
+  }
+
+  // Tools that change no pixels and open no view: no display to refresh after them.
+  var NO_DISPLAY = /^(list_|get_|measure_|nebulis_|check_environment$|save_preview$|export_image$|scan_local$|find_filters$|read_text$|mosaic_panels$|ensure_dir$|close_image$|set_stf$|astroagent_selftest$)/;
+  // Tools whose result is no longer linear (the view they stretch) or is a mask (the view they make).
+  var STRETCHES = { stretch: "view_id", robust_median_stretch: "view_id", luminance_mask: "mask_id", range_mask: "mask_id" };
+
+  function openIds() {
+    var o = {};
+    ImageWindow.windows.forEach(function (w) { o[w.mainView.id] = true; });
+    return o;
+  }
+  // After a tool: the views it opened or created, and the open views its arguments name, get their display.
+  function refreshDisplays(name, args, before, failed) {
+    if (NO_DISPLAY.test(name)) return;
+    if (!failed && STRETCHES[name] && args[STRETCHES[name]] !== undefined) {
+      var sw = ImageWindow.windowById(String(args[STRETCHES[name]]));
+      if (!sw.isNull) setDisplay(sw.mainView, "stretched");
+    }
+    var ids = {};
+    ImageWindow.windows.forEach(function (w) { if (!before[w.mainView.id]) ids[w.mainView.id] = true; });
+    (function collect(x) {
+      if (typeof x === "string") { if (x.length < 128) ids[x] = true; }
+      else if (x instanceof Array) x.forEach(collect);
+      else if (x && typeof x === "object") Object.keys(x).forEach(function (k) { collect(x[k]); });
+    })(args);
+    Object.keys(ids).forEach(function (id) {
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(id)) return;
+      try {
+        var w = ImageWindow.windowById(id);
+        if (!w.isNull) autoDisplay(w);
+      } catch (e) {}
+    });
+  }
+
+  def("set_stf",
+    "Set the display stretch (ScreenTransferFunction) of a view; its pixels do not change. Views are given one automatically: PixInsight's auto-STF while linear (shadows clipping -2.8 sigma, background 0.25, linked), none once stretched, refreshed after each tool. Use set_stf to show several candidates with one stretch (from_view_id), to see a colour image per channel before colour calibration (linked false), or to show the pixels as they are (mode none). from_view_id and mode none stay until the next set_stf; mode auto is refreshed after each tool like the automatic one. Returns the rows [m, c0, c1, r0, r1] for R, G, B and luminance.",
+    { type: "object", properties: {
+        view_id: { type: "string", description: "The view." },
+        from_view_id: { type: "string", description: "Copy this view's STF (the same stretch for several views)." },
+        mode: { type: "string", enum: ["auto", "none"], description: "auto (default): auto-STF from the view's statistics; none: no stretch." },
+        linked: { type: "boolean", description: "auto, colour views: one stretch for R, G and B (default true) or one per channel." },
+        shadows_clipping: { type: "number", description: "auto: clipping point in sigma from the median (default -2.8)." },
+        target_background: { type: "number", description: "auto: background level after the stretch, 0 to 1 (default 0.25)." } },
+      required: ["view_id"] },
+    function (a) {
+      var v = viewWindow(a.view_id).mainView, what;
+      if (given(a, "from_view_id")) {
+        if (given(a, "mode") || given(a, "linked") || given(a, "shadows_clipping") || given(a, "target_background"))
+          throw new Error("from_view_id copies an STF: give no mode, linked, shadows_clipping or target_background with it");
+        v.stf = viewWindow(a.from_view_id).mainView.stf;
+        setDisplay(v, "manual");
+        what = "copied from " + a.from_view_id;
+      } else if (a.mode === "none") {
+        v.stf = identityStf();
+        setDisplay(v, "manual");
+        what = "none";
+      } else {
+        var clip = num(a.shadows_clipping, AUTO_CLIP, "shadows_clipping"), target = num(a.target_background, AUTO_TARGET, "target_background");
+        if (!(target > 0 && target < 1)) throw new Error("target_background: strictly between 0 and 1");
+        var linked = a.linked !== false, rows = autoStf(channelStats(v.image), linked, clip, target);
+        if (!rows) return { isError: true, text: a.view_id + ": no auto-STF (an empty or constant image); its display is unchanged" };
+        v.stf = rows;
+        setDisplay(v, linked && clip === AUTO_CLIP && target === AUTO_TARGET ? "auto" : "manual");
+        what = "auto" + (linked ? "" : ", per channel") + " (clipping " + clip + " sigma, background " + target + ")";
+      }
+      var r = v.stf.map(function (row) { return row.map(function (x) { return +x.toFixed(6); }); });
+      return { text: "STF of " + a.view_id + ": " + what + ". Rows [m, c0, c1, r0, r1] R, G, B, L: " + JSON.stringify(r) };
+    });
+
   // ---------------------------------------------------------------- entry points
 
   function list() {
@@ -2268,12 +2434,14 @@ var AA = (function () {
   function call(name, args, env) {
     var t = TOOLS[name];
     if (!t) return JSON.stringify({ isError: true, text: "Unknown tool: " + name });
-    var r;
+    var r, before = openIds();
+    args = args || {};
     try {
-      r = t.run(args || {}, env);
+      r = t.run(args, env);
     } catch (e) {
       r = { isError: true, text: name + ": " + (e && e.message ? e.message : String(e)) };
     }
+    try { refreshDisplays(name, args, before, !!(r && r.isError)); } catch (e) {}
     return JSON.stringify({ text: String(r && r.text !== undefined ? r.text : ""), isError: !!(r && r.isError), image: r && r.image ? r.image : null });
   }
 
