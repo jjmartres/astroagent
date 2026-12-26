@@ -484,8 +484,7 @@ void AstroagentInterface::SetBusy( bool busy )
 }
 
 // The folders searched for the agent's adapter (the program the user installed) and for Node.js: the one chosen in
-// Settings first (a file there stands for its folder), then where package managers put programs. The panel never
-// downloads or installs anything.
+// Settings first (a file there stands for its folder), then where package managers put programs.
 static StringList ProgramFolders( const std::string& chosen = std::string() )
 {
    String home = File::HomeDirectory();
@@ -511,6 +510,16 @@ static String FindAdapter( const std::string& adapter, const std::string& chosen
    for ( const String& d : ProgramFolders( chosen ) )
       if ( File::Exists( d + '/' + program ) )
          return d + '/' + program;
+   return String();
+}
+
+// npx in those folders, to fetch an adapter that is not installed (npx -y downloads it on first use, then reuses
+// npm's cache); empty when Node.js is in none of them.
+static String FindNpx( const std::string& chosen )
+{
+   for ( const String& d : ProgramFolders( chosen ) )
+      if ( File::Exists( d + "/npx" ) )
+         return d + "/npx";
    return String();
 }
 
@@ -852,21 +861,24 @@ bool AstroagentInterface::StartAgent()
    m_firstPrompt = true;
    try
    {
-      // The adapter the user installed, run as it is: nothing is downloaded. A login shell may still find it on the
-      // user's own PATH.
+      // The adapter the user installed, run as it is. An npm adapter that is not installed is fetched with npx -y
+      // (downloaded on first use, then taken from npm's cache), as long as Node.js is found.
+      std::string program = astroagent::AdapterProgram( a.adapter );
+      bool npmPackage = program != a.adapter || (!program.empty() && program[0] != '/' && program.find( ':' ) != 1);
       String adapter = FindAdapter( a.adapter, m_settings.npx );
-      if ( adapter.IsEmpty() && !a.loginShell )
+      String npx;
+      if ( adapter.IsEmpty() && npmPackage )
+         npx = FindNpx( m_settings.npx );
+      if ( adapter.IsEmpty() && npx.IsEmpty() && !a.loginShell )
       {
-         std::string program = astroagent::AdapterProgram( a.adapter );
-         AddNote( a.label + "'s adapter, " + program + ", is not installed (or not in the folders Astroagent searches). "
-                  "Install it once in a terminal" + (program != a.adapter ? ": npm install --prefix ~/.astroagent/adapters " + a.adapter +
-                  " (or npm install -g " + a.adapter + ")" : std::string()) +
+         AddNote( a.label + "'s adapter, " + program + ", is not installed, and Node.js (npx) was not found to fetch it. "
+                  "Install Node.js, or the adapter once in a terminal" + (npmPackage ? ": npm install --prefix ~/.astroagent/adapters " + a.adapter : std::string()) +
                   ", or give its folder in Settings (Programs folder).", true );
          Status( "error", "error" );
          return false;
       }
-      if ( adapter.IsEmpty() )
-         adapter = String::UTF8ToUTF16( astroagent::AdapterProgram( a.adapter ).c_str() );
+      if ( adapter.IsEmpty() && !npx.IsEmpty() )
+         AddNote( a.label + "'s adapter is not installed: fetching " + a.adapter + " with npx (the first start takes a minute).", false );
       // The token goes through the environment, never the command line (which ps shows to every user).
       StringList env = CleanEnvironment( m_mcp->Token(), m_settings.npx );
       // The agent's program: the one chosen in Settings, else agents.json's command, else the adapter's own.
@@ -892,11 +904,18 @@ bool AstroagentInterface::StartAgent()
       {
          // The login shell gives the agent the user's provider keys (it keeps the variables above); bash then runs
          // the prelude and the adapter, whatever the login shell is (fish, zsh...). The command is single-quoted.
-         String cmd = "exec /bin/bash -c '" + String( a.prelude.c_str() ) + " exec \"" + adapter + "\"'";
+         // Without an installed adapter, the one on the user's PATH, else npx -y.
+         String run = !adapter.IsEmpty() ? "exec \"" + adapter + "\""
+                    : npmPackage ? "command -v " + String( program.c_str() ) + " >/dev/null && exec " + String( program.c_str() ) +
+                                   " || exec npx -y " + String( a.adapter.c_str() )
+                    : "exec \"" + String( program.c_str() ) + "\"";
+         String cmd = "exec /bin/bash -c '" + String( a.prelude.c_str() ) + " " + run + "'";
          m_process->Start( LoginShell(), StringList() << String( "-l" ) << String( "-c" ) << cmd );
       }
-      else
+      else if ( !adapter.IsEmpty() )
          m_process->Start( adapter, StringList() );
+      else
+         m_process->Start( npx, StringList() << String( "-y" ) << String( a.adapter.c_str() ) );
    }
    catch ( const Exception& x )
    {

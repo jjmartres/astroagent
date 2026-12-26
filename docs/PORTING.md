@@ -229,6 +229,8 @@ C++ stays for what PJSR cannot do well: the MCP/ACP plumbing, long jobs, images 
    the Nebulis changes are dedicated tools, `nebulis_review`, `nebulis_publish`, `nebulis_upload_project`, each call
    approved in the panel; `read_text` reads the WBPP logs. CONNECTIONS.md and the Help list every connection,
    program and file (6.1). Still to settle with PTeam: the local MCP server (5.9) and sending previews (5.8).
+   Since PTeam declined certification (2026-12-26), the adapter fetch is back: an adapter that is not installed
+   runs with `npx -y <adapter>`; an installed one is still used first.
 26. **astroagent becomes the module, 1.0.0** (done, 2026-12-26). Pleiades refused certification (no AI agent may
    operate PixInsight in a certified product, no exception), so the module is built and signed by each user with a
    local signing identity (docs/BUILD.md), and nothing is published as a binary. The module moved to the repository's

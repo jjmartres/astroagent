@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **The agent's adapter is fetched when it is not installed**: with Node.js, the panel runs `npx -y <adapter>` (downloaded on first use, then taken from npm's cache), as before 1.0.0. An adapter you installed (`~/.astroagent/adapters`, `npm install -g`, Settings: *Programs folder*) is still used first.
+
 ## 1.0.0 (2026-12-26)
 
 astroagent becomes a PixInsight module: a panel inside PixInsight where you talk with the AI agent you chose, which processes the session with PixInsight's own processes while PixInsight stays usable. The Claude Code plugin that drove PixInsight through pixinsight-connector (0.1.0 to 0.10.0) is archived as [astroagent-classic](https://github.com/jjmartres/astroagent-classic).

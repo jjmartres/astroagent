@@ -267,10 +267,11 @@ img.preview { display:block; max-width:100%; max-height:420px; margin:0 0 12px 1
 
   <h3>Setting up an agent</h3>
   <ul>
-    <li>Astroagent never downloads or installs anything: install the agent and its ACP adapter yourself, once, in a
-      terminal (and update them the same way). Adapters installed with <code>npm install --prefix ~/.astroagent/adapters
-      &lt;adapter&gt;</code> stay out of your global packages and are found there; <code>npm install -g</code> works too
-      (with asdf, then run <code>asdf reshim nodejs</code>).</li>
+    <li>With Node.js installed, Astroagent fetches the agent's ACP adapter with <code>npx -y</code> the first time
+      (it takes a minute, then npm's cache is used). To install it yourself instead (a faster start, a version you
+      choose): <code>npm install --prefix ~/.astroagent/adapters &lt;adapter&gt;</code>, which stays out of your global
+      packages, or <code>npm install -g</code> (with asdf, then run <code>asdf reshim nodejs</code>). An installed
+      adapter is always used first. The agent itself (Claude Code, Codex, Pi) is yours to install.</li>
     <li><b>Claude</b>: Node.js, a Claude account (sign in once with <code>claude</code>), and the adapter:
       <code>npm install -g @agentclientprotocol/claude-agent-acp</code>.</li>
     <li><b>Codex</b>: a ChatGPT subscription or an OpenAI API key, and the adapter:

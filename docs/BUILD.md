@@ -1,6 +1,6 @@
 # Building, signing and installing the module
 
-astroagent is built from source by each user and signed with the user's own local signing identity. Nothing here needs a certificate from Pleiades Astrophoto, and nothing is downloaded. The steps below are for macOS on Apple silicon, the platform the module is built and used on.
+astroagent is built from source by each user and signed with the user's own local signing identity. Nothing here needs a certificate from Pleiades Astrophoto, and no binary is downloaded. The steps below are for macOS on Apple silicon, the platform the module is built and used on.
 
 ## 1. Tools
 
@@ -59,7 +59,7 @@ Every rebuild needs step 3 again.
 
 ## 6. Your agent's adapter
 
-The panel starts the ACP adapter of the agent you choose, as installed by you; it never downloads one. Install it once, in a terminal:
+With Node.js installed, the panel fetches the ACP adapter of the agent you choose with `npx -y` at its first start (a minute, then npm's cache is used), so this step is optional. To install it yourself instead (a faster start, a version you choose), once, in a terminal:
 
 ```sh
 npm install --prefix ~/.astroagent/adapters @agentclientprotocol/claude-agent-acp   # Claude
@@ -67,7 +67,7 @@ npm install --prefix ~/.astroagent/adapters @zed-industries/codex-acp           
 npm install --prefix ~/.astroagent/adapters pi-acp                                 # Pi, fw
 ```
 
-The panel finds adapters in `~/.astroagent/adapters`, in the usual program folders (`npm install -g` works too; with asdf, run `asdf reshim nodejs` after it), or in Settings: *Programs folder*. Update an adapter by running the same command with `@latest` after its name.
+An installed adapter is always used first. The panel finds adapters in `~/.astroagent/adapters`, in the usual program folders (`npm install -g` works too; with asdf, run `asdf reshim nodejs` after it), or in Settings: *Programs folder*. Update an adapter by running the same command with `@latest` after its name.
 
 ## Keep a working PixInsight
 

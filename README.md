@@ -62,7 +62,7 @@ Four campaigns processed with astroagent before it became a module (with the Cla
 - **macOS on Apple silicon** (the module is built and used there). Windows and Linux builds are not done yet.
 - **PixInsight 1.9.6** (build 1720 or later for the maximize button), with your licence activated on the machine. BlurXTerminator, NoiseXTerminator and StarXTerminator are used when installed. A local Gaia database (DR3 or DR4) for plate solving and SPCC; MARS for MGC.
 - **To build**: the Xcode Command Line Tools.
-- **An agent and its ACP adapter**, installed by you: for Claude, Node.js, a Claude account and `claude-agent-acp`; for Codex, a ChatGPT subscription or an OpenAI key and `codex-acp`; for Pi or fw, `pi-acp`. Astroagent never downloads or installs anything.
+- **An agent and its ACP adapter**, installed by you: for Claude, Node.js, a Claude account and `claude-agent-acp`; for Codex, a ChatGPT subscription or an OpenAI key and `codex-acp`; for Pi or fw, `pi-acp`. With Node.js, the panel fetches the adapter with `npx -y` if it is not installed.
 - Optional: a [Nebulis](https://github.com/nebulis-app/nebulis) server and its PixInsight connector (script API version 2 or later). Without it, the panel works on your folders of lights and calibration frames.
 
 ## Install
@@ -75,11 +75,11 @@ Four campaigns processed with astroagent before it became a module (with the Cla
    3. *Script → Development → CodeSign*: the keys file, then `build/Astroagent-pxm.dylib`; it writes `Astroagent-pxm.xsgn` beside it.
    Every rebuild needs step 3 again.
 4. **Install it**: *Process → Modules → Install Modules*, the dylib. The panel is *Process → Astroagent → Astroagent*.
-5. **Install your agent's adapter** once, in a terminal, for example:
+5. **Your agent's adapter**: with Node.js installed, the panel fetches it with `npx -y` at the first start. To install it yourself instead (a faster start, a version you choose), once, in a terminal:
    ```sh
    npm install --prefix ~/.astroagent/adapters @agentclientprotocol/claude-agent-acp
    ```
-   (`pi-acp` for Pi or fw, `@zed-industries/codex-acp` for Codex; `npm install -g` works too.) Sign in to the agent itself once (`claude` for Claude).
+   (`pi-acp` for Pi or fw, `@zed-industries/codex-acp` for Codex; `npm install -g` works too; an installed adapter is always used first.) Sign in to the agent itself once (`claude` for Claude).
 6. **First conversation**: the panel asks once what it may send to the agent (with or without image previews), then the agent starts.
 
 Keep a copy of the PixInsight version the module works with: a future PixInsight may refuse to run the scripts the panel's tools rely on.

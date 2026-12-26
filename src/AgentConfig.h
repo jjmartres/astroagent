@@ -1,6 +1,7 @@
 // The agents the panel can run, from the user's agents.json (written with the defaults below on first use).
 //
-// Every agent speaks the Agent Client Protocol through an adapter run with npx. By default
+// Every agent speaks the Agent Client Protocol through an ACP adapter: the one the user installed,
+// else the npm package fetched with npx -y. By default
 // (astroagentToolsOnly) an agent gets Astroagent's MCP tools and none of its own: no shell, no file
 // access outside PixInsight. Each agent says how to restrict it:
 //   toolsOnlySessionMeta  merged into session/new as _meta (the Claude adapter takes SDK options there);
@@ -96,7 +97,7 @@ struct AgentConfig
 
 // The program of an adapter as agents.json names it: an absolute path as it is; an npm package's name without its
 // scope and version ("@agentclientprotocol/claude-agent-acp@1.2" -> "claude-agent-acp"), which is the program that
-// "npm install -g" puts on the PATH. The panel never downloads an adapter: the user installs it.
+// "npm install -g" puts on the PATH. When it is not installed, the panel fetches the package with npx -y.
 inline std::string AdapterProgram( const std::string& adapter )
 {
    if ( adapter.empty() || adapter[0] == '/' || adapter.find( ':' ) == 1 )

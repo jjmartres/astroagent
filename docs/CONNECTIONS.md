@@ -21,7 +21,7 @@ Nothing is sent to Astroagent's author. There is no telemetry.
 
 ## Programs
 
-- **The agent's ACP adapter**, a program the user installed (for example `claude-agent-acp`, `codex-acp`, `pi-acp`). The module never downloads, installs or updates an adapter or an agent: it runs the one it finds in `~/.astroagent/adapters/node_modules/.bin` (where `npm install --prefix ~/.astroagent/adapters <adapter>` puts it), in the usual program folders, or in Settings: *Programs folder*. Adapters written in JavaScript run on the user's Node.js.
+- **The agent's ACP adapter**, for example `claude-agent-acp`, `codex-acp`, `pi-acp`. The module runs the one it finds in `~/.astroagent/adapters/node_modules/.bin` (where `npm install --prefix ~/.astroagent/adapters <adapter>` puts it), in the usual program folders, or in Settings: *Programs folder*. When none is installed, it runs `npx -y <adapter>`, which downloads the npm package from the npm registry on first use and then takes it from npm's cache. Adapters written in JavaScript run on the user's Node.js. The module never installs or updates the agent itself.
 - **The user's login shell**, when `agents.json` says so for an agent, only to start that adapter with the user's environment (their provider keys).
 - **`open`** (macOS), to show `agents.json` in the user's text editor when they ask.
 
