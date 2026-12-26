@@ -20,7 +20,7 @@ The earlier Claude Code plugin is archived as [astroagent-classic](https://githu
 ## What the panel does
 
 - **Any agent that speaks the Agent Client Protocol**: Claude (through `claude-agent-acp`), Codex (`codex-acp`), Pi and fw (`pi-acp`), or one you add in `agents.json`. The agent runs on your computer with your own account; by default it is kept to Astroagent's tools, with no shell and no access to your files.
-- **A tool for every stage**: environment check, Nebulis reading and download, local folders, WBPP in the same PixInsight, plate solving with ImageSolver, PixelMath, channels, the colour-preserving stretch and the looks (natural, warm, vivid, or matched to a reference image), masks, the quality gates, mosaics (panels found, stacked per panel, reprojected, levelled and joined with GradientMergeMosaic), ICC conversion, export. 66 tools, all running PixInsight processes or Astroagent's own measurements.
+- **A tool for every stage**: environment check, Nebulis reading and download, local folders, WBPP in the same PixInsight, plate solving with ImageSolver, PixelMath, channels, the colour-preserving stretch and the looks (natural, warm, vivid, or matched to a reference image), masks, the quality gates, mosaics (panels found, stacked per panel, reprojected, levelled and joined with GradientMergeMosaic), ICC conversion, export. Linear views are shown with PixInsight's auto-STF, as you would set it yourself. 67 tools, all running PixInsight processes or Astroagent's own measurements.
 - **You stay in control**: choices come as cards in the panel (the recommended option first); what changes your Nebulis library waits for your *Approve*; scripts written by the agent are off unless you turn them on, and then each one waits for you.
 - **Images in PixInsight**: the view being worked on comes to the front, candidates are shown side by side in one comparison image, previews appear in the conversation.
 - **Sessions that resume**: each object keeps its state (stages done, decisions, the capture); the PixInsight project is saved with its history, a description and a documentation page; *File → Load Project* or the panel's *Sessions* page takes you back where you were.
@@ -114,7 +114,7 @@ What the panel sends, connects to, runs and writes is listed in [`docs/CONNECTIO
 
 ## Status
 
-Version 1.0.1. Built and used on macOS (Apple silicon) with PixInsight 1.9.6. M20 (HOG) and NGC 6188 were processed end to end in the panel with Claude. The tools added last (environment, Nebulis, local folders, gates, PixelMath, masks, stretch, registration, subframes, `fetch_url`) and the consent, scripts and previews settings have not all run in a full session yet; the self-test (`astroagent_selftest`) runs most of them on a synthetic image.
+Version 1.0.2. Built and used on macOS (Apple silicon) with PixInsight 1.9.6. M20 (HOG) and NGC 6188 were processed end to end in the panel with Claude. The tools added last (environment, Nebulis, local folders, gates, PixelMath, masks, stretch, registration, subframes, `fetch_url`) and the consent, scripts and previews settings have not all run in a full session yet; the self-test (`astroagent_selftest`) runs most of them on a synthetic image.
 
 ## Credits
 

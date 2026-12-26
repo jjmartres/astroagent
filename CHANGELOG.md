@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2 (2026-12-26)
+
+- **Linear views are stretched on screen again.** Every view a tool opens, creates or changes gets PixInsight's auto-STF while it is linear (shadows clipping −2.8 σ, background 0.25, linked, zero borders left out), and none once a stretch tool has run or for a mask; the pixels never change. An STF you set yourself, or one saved in the file, is kept. `save_preview` previews a view with its own STF by default (`raw` for the pixels as they are).
+- **`set_stf`**: one stretch for several candidates (`from_view_id`), per channel before colour calibration (`linked: false`), or none.
+
 ## 1.0.1 (2026-12-26)
 
 Mosaics end to end, without scripts.
