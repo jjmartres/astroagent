@@ -1,0 +1,57 @@
+// ProjectDoc.h: the documentation page and the description of an object's PixInsight project, built from the
+// object's state (ProjectState.h) whenever the panel saves the project. The page goes to
+// {state}/work/<OBJECT>/doc/index.html, with the stages' previews copied into doc/img/; PixInsight embeds the folder
+// in the project (project save --documentation), and shows it with File > Project Documentation.
+//
+// Portable C++ with no PCL, so it is tested without PixInsight (make jobs-test).
+
+#ifndef __ProjectDoc_h
+#define __ProjectDoc_h
+
+#include "MiniJSON.h"
+
+#include <string>
+#include <vector>
+
+namespace astroagent
+{
+
+// Several lines, laid out for PixInsight's monospaced Description field, separated by U+2028 LINE SEPARATOR
+// (LINE_SEPARATOR): PixInsight's console ends a command at a line break, and Qt shows U+2028 as one. The object, its
+// type and constellation, then EQUIPMENT (telescope, camera, data source), ACQUISITION (integration, per filter) and
+// PROCESSING (calibration, stacking, palette, look, stages) with their labels in a column. Never a site's coordinates.
+std::string ProjectDescription( const mjson::Value& state );
+// The same parts on one line, joined by " \xC2\xB7 ", when line breaks cannot be passed.
+std::string ProjectDescriptionLine( const mjson::Value& state );
+extern const char* const LINE_SEPARATOR;
+
+// A duration as people say it ("5 h 12 min"), and the processing time on one line: the work recorded in the state
+// (processing.active_s, .turns) and the days, from the state's creation to its last stage done.
+std::string WorkDuration( double seconds );
+std::string WorkTime( const mjson::Value& state );
+
+// The Nebulis processing report (nebulis-processing-report, version 1) for nebulis/report.json in the archive:
+// the summary (the project description), the stages (decisions as measurements, the note, the first preview the
+// archive holds), the final files and the conversation as its log. archived: the archive's entry names.
+std::string NebulisReport( const mjson::Value& state, const std::vector<std::string>& archived,
+                           const std::string& toolVersion, const std::string& now = std::string() );
+
+// The page, from the state (previews: the file names under img/ for each stage, as BuildProjectDoc copied them).
+std::string ProjectDocHTML( const mjson::Value& state, const std::string& author, const std::string& now );
+
+struct ProjectDoc
+{
+   std::string error;         // empty: built
+   std::string dir;           // the documentation folder (holds index.html)
+   std::string description;       // ProjectDescription()
+   std::string descriptionLine;   // ProjectDescriptionLine()
+};
+
+// Reads the object's state and writes its documentation folder. Previews are copied only from inside
+// workspaceRoot (JPEG or PNG files). now: an ISO 8601 UTC time, for the tests (empty: the clock).
+ProjectDoc BuildProjectDoc( const std::string& stateRoot, const std::string& workspaceRoot, const std::string& object,
+                            const std::string& author, const std::string& now = std::string() );
+
+} // namespace astroagent
+
+#endif // __ProjectDoc_h

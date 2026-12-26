@@ -4,12 +4,12 @@
     "name": "jjmartres",
     "url": "https://github.com/jjmartres"
   },
-  "description": "Astrophotography processing skills for PixInsight and Nebulis.",
+  "description": "The archived astroagent Claude Code plugin (0.1.0 to 0.10.0). astroagent is now a PixInsight module: see this repository's README.",
   "plugins": [
     {
       "name": "astroagent",
-      "source": "./",
-      "description": "Astro processing workflow, project documentation and Nebulis skills. Uses the pixinsight MCP server registered by pixinsight-connector-skills or by hand, and the Nebulis Connector installed in PixInsight."
+      "source": { "source": "github", "repo": "jjmartres/astroagent-classic" },
+      "description": "Archived: agent skills that drove PixInsight through pixinsight-connector. No longer maintained."
     }
   ]
 }

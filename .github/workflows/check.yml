@@ -6,51 +6,31 @@ on:
 permissions:
   contents: read
 jobs:
-  check:
+  scripts-and-site:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ["3.10", "3.13"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: ${{ matrix.python }}
+          python-version: "3.13"
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: Scripts keep Python 3.9 syntax (macOS system Python)
+      - name: PJSR libraries and tools parse, and the tool list loads
         run: |
-          python - <<'PY'
-          import ast, pathlib
-          for f in pathlib.Path('skills').glob('*/scripts/*.py'):
-              ast.parse(f.read_text(), feature_version=(3, 9))
-              print('ok', f)
-          PY
-      - name: Tests
-        run: python -m unittest discover -s tests -v
-      - name: PJSR helpers parse
-        run: |
-          for f in skills/astro-processing/scripts/pjsr/astro-helpers.js skills/nebulis/scripts/nebulis-io.js; do
+          for f in lib/astro-helpers.js lib/nebulis-io.js tools/tools.js; do
             node -e "new Function(require('fs').readFileSync(process.argv[1],'utf8'))" "$f" && echo "ok $f"
           done
-          # run_pjsr evaluates included files without PixInsight's preprocessor: no # directive
-          ! grep -n '^[[:space:]]*#' skills/nebulis/scripts/nebulis-io.js
+          # the libraries are evaluated without PixInsight's preprocessor: no # directive
+          ! grep -n '^[[:space:]]*#' lib/nebulis-io.js lib/astro-helpers.js tools/tools.js
+          cat lib/astro-helpers.js lib/nebulis-io.js tools/tools.js > /tmp/all.js
+          echo 'var l = JSON.parse(AA.list()); l.forEach(function (t) { if (!t.inputSchema || t.inputSchema.type !== "object") throw new Error(t.name); }); console.log(l.length + " tools");' >> /tmp/all.js
+          node /tmp/all.js
       - name: Site builds
         run: python site/build.py
-      - name: Manifests and skill front matter
-        run: |
-          python - <<'PY'
-          import json, re, pathlib
-          for f in pathlib.Path('.claude-plugin').glob('*.json'):
-              json.loads(f.read_text())
-          for skill in pathlib.Path('skills').iterdir():
-              text = (skill / 'SKILL.md').read_text()
-              m = re.match(r'^---\n(.*?)\n---\n', text, re.S)
-              assert m, f'{skill}: no front matter'
-              assert re.search(rf'^name: {skill.name}$', m.group(1), re.M), f'{skill}: name must match folder'
-              assert 'description:' in m.group(1), f'{skill}: no description'
-          json.loads(pathlib.Path('skills/astro-project/reference/rig.schema.json').read_text())
-          print('ok')
-          PY
+  module-tests:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: MCP server, jobs, project state and archive (no PixInsight needed)
+        run: make jobs-test

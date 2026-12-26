@@ -16,32 +16,48 @@
   });
 })();
 
-/* usage: replay the example session like a screen recording */
+/* hero: replay the example session in the panel like a screen recording; the workspace follows it */
 (function () {
-  var cc = document.querySelector('.cc');
-  if (!cc || !window.requestAnimationFrame) return;
+  var pi = document.querySelector('.pi');
+  if (!pi || !window.requestAnimationFrame) return;
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  var log = cc.querySelector('.cc-log'), status = cc.querySelector('.cc-status');
-  var lbl = status.querySelector('.lbl'), sec = status.querySelector('.sec'), star = status.querySelector('.star');
-  var typed = cc.querySelector('.typed'), replay = cc.querySelector('.cc-replay'), skip = cc.querySelector('.cc-skip');
+  var panel = pi.querySelector('.pi-panel'), log = panel.querySelector('.log');
+  var status = panel.querySelector('.status'), stxt = status.querySelector('.txt');
+  var ta = panel.querySelector('.ta'), typed = panel.querySelector('.typed');
+  var bar = panel.querySelector('.jobbar'), btxt = bar.querySelector('.txt');
+  var wins = Array.prototype.slice.call(pi.querySelectorAll('.pi-win'));
+  var replay = pi.querySelector('.pi-replay'), skip = pi.querySelector('.pi-skip');
   var nodes = Array.prototype.slice.call(log.children);
-  var run = 0, spin = null;
-  cc.classList.add('js');
+  var run = 0, z = 1, clock = null;
+  pi.classList.add('js');
 
   function wait(ms, id) { return new Promise(function (ok, no) { setTimeout(function () { id === run ? ok() : no(); }, ms); }); }
   function scroll() { log.scrollTop = log.scrollHeight; }
   function add(n) { log.appendChild(n); scroll(); return n; }
-  function busy(text) {
-    var t0 = Date.now(), f = ['·', '✢', '✳', '✶', '✻', '✽'], k = 0;
-    lbl.textContent = text; sec.textContent = ''; cc.classList.add('busy');
-    clearInterval(spin);
-    spin = setInterval(function () {
-      star.textContent = f[k++ % f.length];
-      var s = Math.floor((Date.now() - t0) / 1000);
-      sec.textContent = s ? '(' + s + 's · esc to interrupt)' : '';
-    }, 120);
+  function setStatus(text, busy) {
+    stxt.textContent = text; status.classList.toggle('busy', !!busy); panel.classList.toggle('busy', !!busy);
   }
-  function idle() { clearInterval(spin); cc.classList.remove('busy'); }
+  function job(label) {
+    var t0 = Date.now();
+    bar.classList.add('on'); btxt.textContent = label + ' · 0 s';
+    clearInterval(clock);
+    clock = setInterval(function () { btxt.textContent = label + ' · ' + Math.floor((Date.now() - t0) / 1000) + ' s'; }, 500);
+  }
+  function jobEnd() { clearInterval(clock); bar.classList.remove('on'); }
+  function group(name, on) {
+    wins.forEach(function (w) {
+      if (w.dataset.group !== name) return;
+      if (on) { w.style.zIndex = ++z; w.classList.add('on'); } else w.classList.remove('on');
+    });
+  }
+  function workspace(n) {
+    if (n.dataset.hide) group(n.dataset.hide, false);
+    group(n.dataset.show, true);
+  }
+  function reset() {
+    log.innerHTML = ''; typed.textContent = ''; ta.classList.remove('typing'); jobEnd(); setStatus('Claude · ready', false);
+    wins.forEach(function (w) { w.classList.remove('on'); w.style.zIndex = ''; }); z = 1;
+  }
   function stream(el, text, step, ms, id) {
     var parts = text.split(/(\s+)/), i = 0;
     el.textContent = '';
@@ -54,7 +70,7 @@
     });
   }
   function typeIn(text, id) {
-    typed.textContent = '';
+    typed.textContent = ''; ta.classList.add('typing');
     return new Promise(function (ok, no) {
       var i = 0;
       (function tick() {
@@ -68,63 +84,62 @@
   async function play() {
     var id = ++run;
     replay.hidden = true; skip.hidden = false;
-    log.innerHTML = ''; typed.textContent = ''; idle();
+    reset();
     try {
       await wait(500, id);
       for (var i = 0; i < nodes.length; i++) {
         var n = nodes[i].cloneNode(true), c = n.className;
-        if (c === 'cc-user') {
-          var text = n.lastChild.textContent.replace(/^\s+/, '');
-          await typeIn(text, id); await wait(450, id);
-          typed.textContent = ''; add(n); await wait(250, id);
-        } else if (c === 'cc-think') {
-          busy(cc.dataset.thinking); await wait(1800, id); idle();
-          add(n);
-          var th = nodes[++i].cloneNode(true), tt = th.textContent;
-          add(th); await stream(th, tt, 4, 45, id); await wait(300, id);
-        } else if (c === 'cc-tool') {
-          busy(cc.dataset.running); await wait(500, id);
-          var dot = n.querySelector('.dot'); dot.classList.remove('ok'); dot.classList.add('run');
-          add(n);
-          await wait(/run_wbpp|wbpp_status|fetch/.test(n.textContent) ? 2200 : 900, id);
-          idle(); dot.classList.remove('run'); dot.classList.add('ok');
-          while (nodes[i + 1] && nodes[i + 1].className.indexOf('cc-out') === 0) { add(nodes[++i].cloneNode(true)); await wait(90, id); }
+        if (c === 'msg user') {
+          await typeIn(n.textContent, id); await wait(450, id);
+          typed.textContent = ''; ta.classList.remove('typing'); add(n); await wait(250, id);
+        } else if (c === 'msg user ans') {
+          await wait(300, id); add(n); await wait(300, id);
+        } else if (c === 'think') {
+          setStatus('Claude · thinking', true); status.title = n.dataset.text; await wait(2000, id);
+        } else if (c === 'tool') {
+          setStatus('Claude · working', true); await wait(450, id);
+          var det = n.querySelector('.tdet'), st = n.querySelector('.st'), final = st.textContent;
+          det.style.display = 'none'; st.textContent = '· in progress'; add(n);
+          await wait(800, id);
+          st.textContent = final; det.style.display = ''; scroll();
+          var jobLabel = /job \d started/.test(det.textContent) ? n.querySelector('.lbl').firstChild.textContent : '';
           await wait(350, id);
-        } else if (c === 'cc-say') {
-          var p = n.querySelector('p'), st = p.textContent;
-          add(n); await stream(p, st, 2, 35, id); await wait(700, id);
-        } else if (c === 'cc-note') {
+          if (jobLabel && nodes[i + 1] && nodes[i + 1].className === 'note job') {
+            var jn = nodes[++i].cloneNode(true);
+            job(jn.dataset.bar); setStatus('Claude · waiting for the job', true); await wait(2200, id);
+            jobEnd(); add(jn); await wait(400, id);
+          }
+        } else if (c === 'ws') {
+          workspace(n); await wait(700, id);
+        } else if (c === 'msg agent') {
+          setStatus('Claude · writing', true);
+          var p = n.querySelector('p'), tx = p.textContent;
+          add(n); await stream(p, tx, 2, 35, id); setStatus('Claude · ready', false); await wait(700, id);
+        } else if (c.indexOf('perm') === 0) {
+          setStatus('Claude · waiting for you', false);
+          await wait(300, id); add(n); await wait(1900, id);
+        } else if (c === 'note sep') {
           await wait(400, id); add(n); await wait(1200, id);
-        } else { add(n); }
+        } else { add(n); await wait(300, id); }
       }
     } catch (e) { return; }
-    idle(); replay.hidden = false; skip.hidden = true;
+    setStatus('Claude · ready', false); replay.hidden = false; skip.hidden = true;
   }
   function showAll() {
-    run++; idle(); typed.textContent = '';
-    log.innerHTML = '';
-    nodes.forEach(function (n) { log.appendChild(n.cloneNode(true)); });
+    run++; reset();
+    nodes.forEach(function (n) {
+      log.appendChild(n.cloneNode(true));
+      if (n.className === 'ws') workspace(n);
+    });
     scroll(); replay.hidden = false; skip.hidden = true;
   }
   replay.addEventListener('click', play);
   skip.addEventListener('click', showAll);
-  replay.hidden = false; skip.hidden = true;
+  showAll();
   if ('IntersectionObserver' in window) {
     var io = new IntersectionObserver(function (es) {
       if (es[0].isIntersecting) { io.disconnect(); play(); }
     }, { threshold: 0.35 });
-    io.observe(cc);
+    io.observe(pi);
   } else play();
 })();
-
-/* install: shell tabs (without JavaScript every option stays visible) */
-document.querySelectorAll('.tabs').forEach(function (box) {
-  box.classList.add('js');
-  var btns = box.querySelectorAll('[role="tab"]'), panes = box.querySelectorAll('.pane');
-  btns.forEach(function (b) {
-    b.addEventListener('click', function () {
-      btns.forEach(function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
-      panes.forEach(function (p) { if (p.dataset.pane === b.dataset.tab) p.removeAttribute('data-off'); else p.setAttribute('data-off', ''); });
-    });
-  });
-});

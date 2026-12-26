@@ -8,3 +8,7 @@ _site/
 # pixinsight-connector working files when its workspace is this repository
 /agentic/
 /output/
+
+# the module build: PCL copied from PixInsight, and build outputs
+/sdk/
+/build/

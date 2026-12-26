@@ -35,40 +35,91 @@ def symbol_inline(cls="mark"):
     return f'<svg class="{cls}" viewBox="0 0 256 256" aria-hidden="true">{"".join(out)}</svg>'
 
 
-def codify(s):
-    return re.sub(r"(ASTROAGENT_[A-Z_]+|~/[\w./-]+)", r"<code>\1</code>", s)
-
-
 def split_tool(call):
-    """'Bash(args)' -> ('Bash', '(args)'); 'pixinsight - x (MCP)(args)' -> ('pixinsight - x (MCP)', '(args)')."""
-    i = call.index("(MCP)") + 5 if "(MCP)(" in call else call.index("(")
-    return call[:i], call[i:]
+    """'astroagent - x(args)' -> ('astroagent - x', '(args)'); a call without arguments keeps its whole name."""
+    i = call.find("(")
+    return (call, "") if i < 0 else (call[:i], call[i:])
+
+
+def render_card(questions, u):
+    """A choice box as the panel shows it (ask_user): the options, the recommended one marked, the user's choice selected."""
+    out = []
+    for header, question, options, chosen in questions:
+        badge = '<span class="rec">Recommended</span>'
+        opts = "".join(
+            f'<span class="opt{" sel" if k == chosen else ""}">{esc(resolve(label, u))}{badge if rec else ""}</span>'
+            for k, (label, rec) in enumerate(options))
+        out.append(f'<div class="q"><p><span class="hd">{esc(resolve(header, u))}</span>{esc(resolve(question, u))}</p>'
+                   f'<div class="opts">{opts}<span class="other">Other…</span></div></div>')
+    return f'<div class="perm ask">{"".join(out)}<span class="pbtn allow send">Send</span></div>'
 
 
 def render_session(u):
+    """The conversation in the panel's own markup (src/PanelPage.h): messages, tool lines, choice and approval boxes."""
     out = []
     for kind, payload in SESSION:
         if kind == "user":
-            out.append(f'<div class="cc-user"><span class="p">&gt;</span> {esc(resolve(payload, u))}</div>')
+            out.append(f'<div class="msg user">{esc(resolve(payload, u))}</div>')
+        elif kind == "ans":
+            out.append(f'<div class="msg user ans">{esc(resolve(payload, u))}</div>')
+        elif kind == "card":
+            out.append(render_card(payload, u))
+        elif kind == "approve":
+            tool, text, detail = payload
+            out.append(f'<div class="perm approve"><p><b>{esc(tool)}</b> {esc(resolve(text, u))}</p><pre>{esc(detail)}</pre>'
+                       f'<p class="why">Approve only if it is what you agreed to.</p>'
+                       f'<span class="pbtn allow">Approve</span><span class="pbtn reject">Decline</span></div>')
+        elif kind == "job":
+            bar, result = payload
+            out.append(f'<div class="note job" data-bar="{esc(bar)}">{esc(result)}</div>')
         elif kind == "think":
-            out.append(f'<div class="cc-think"><span class="star">✻</span> Thinking…</div>'
-                       f'<div class="cc-thought">{esc(resolve(payload, u))}</div>')
+            out.append(f'<div class="think" data-text="{esc(resolve(payload, u))}"></div>')
         elif kind == "say":
-            out.append(f'<div class="cc-say"><span class="dot">⏺</span><p>{esc(resolve(payload, u))}</p></div>')
+            out.append(f'<div class="msg agent"><p>{esc(resolve(payload, u))}</p></div>')
         elif kind == "note":
-            out.append(f'<div class="cc-note">· · · {esc(resolve(payload, u))} · · ·</div>')
+            out.append(f'<div class="note sep">{esc(resolve(payload, u))}</div>')
+        elif kind == "ws":
+            show, hide = payload
+            out.append(f'<div class="ws" data-show="{show}" data-hide="{hide}"></div>')
         else:
-            if kind == "skill":
-                name, args, lines = "Skill", f"({payload[0]})", payload[1]
-            else:
-                name, args = split_tool(payload[0])
-                lines = payload[1]
-            res = "".join(
-                f'<div class="cc-out{" more" if l.startswith("…") else ""}">'
-                f'<span class="el">{"⎿" if k == 0 else ""}</span><span>{esc(l)}</span></div>'
-                for k, l in enumerate(lines))
-            out.append(f'<div class="cc-tool"><span class="dot ok">⏺</span><span><b>{esc(name)}</b>{esc(args)}</span></div>{res}')
+            name, args = split_tool(payload[0])
+            out.append(f'<div class="tool"><span class="lbl">{esc(name)} <span class="st">· completed</span></span>'
+                       f'<div class="tdet"><div class="ts">{esc(args)}</div><pre>{esc(chr(10).join(payload[1]))}</pre></div></div>')
     return "\n".join(out)
+
+
+# PixInsight's explorer windows, docked as vertical tabs on the left of the workspace: (label, icon colour)
+TABS = "".join(f'<span><i style="background:{c}"></i>{t}</span>' for t, c in [
+    ("Process Console", "#5B8DEF"), ("Process Explorer", "#E0A33B"), ("File Explorer", "#6CBF5A"),
+    ("Object Explorer", "#C46FD8"), ("Script Editor", "#E5484D"), ("History Explorer", "#3CC6C2")])
+TOOLBAR = "".join(f'<i style="background:{c}"></i>' + ('<b></b>' if k in (3, 7, 11) else "") for k, c in enumerate(
+    ["#8A9099", "#8A9099", "#8A9099", "#8A9099", "#5B8DEF", "#E0A33B", "#6CBF5A", "#C46FD8",
+     "#8A9099", "#8A9099", "#3CC6C2", "#E5484D", "#8A9099", "#8A9099"]))
+
+PHOTO = "SH2-112_HOO_2026-11-16.jpg"  # the final image of the Sh2-112 run, 2048 × 1132
+
+
+def win(view_id, inner, cls, group, end=""):
+    """An image window of PixInsight's workspace: its title bar (view id, close, iconize, shade, maximize) and the image."""
+    end_attr = f' data-end="{end}"' if end else ""
+    return (f'<div class="pi-win {cls}" data-group="{group}"{end_attr}>'
+            f'<div class="pi-wt"><span>{esc(view_id)}</span><i>×</i><i>—</i><i>▲</i><i>□</i></div>'
+            f'<div class="pi-wi">{inner}</div></div>')
+
+
+def workspace(pre):
+    img = lambda cls="": f'<img src="{pre}results/{PHOTO}" alt="" width="2048" height="1132" class="{cls}" decoding="async">'
+    def compare(labels, cls):
+        return "".join(f'<figure class="pi-crop {cls}{k}">{img()}<figcaption>{esc(l)}</figcaption></figure>'
+                       for k, l in enumerate(labels, 1))
+    return "".join([
+        win("D1", img("d1"), "w-d1", "masters"),
+        win("D2", img("d2"), "w-d2", "masters"),
+        win("D1", img("d1") + '<span class="pi-grid"></span><span class="pi-tag">astrometric solution</span>', "w-solved", "solved"),
+        win("__aa_compare", compare(["s1", "s2", "s3"], "st"), "w-cmp", "compare", "hidden"),
+        win("__aa_compare", compare(["HOO", "SHO", "Foraxx"], "pa"), "w-cmp", "palettes", "hidden"),
+        win("SH2_112_HOO", img(), "w-final", "final"),
+    ])
 
 
 NEBULIS_URL = "https://nebulis.app/"
@@ -84,19 +135,17 @@ SKIP = ("a", "b", "pre", "code", "script", "style", "button", "svg", "title", "t
 
 
 def link_names(html):
-    """Link every visible mention of Nebulis, Telescope.live and PixInsight, except inside links, code, the terminal mock-up and the head."""
+    """Link every visible mention of Nebulis, Telescope.live and PixInsight, except inside links, code, the PixInsight mock-up and the head."""
     head, sep, body = html.partition("<body")
     parts = re.split(r"(<[^>]+>)", body)
-    depth, in_cc = 0, False
+    depth, in_cc = 0, 0  # in_cc: how many figures deep inside the mock-up (it holds figures of its own)
     for i, part in enumerate(parts):
         if part.startswith("<"):
             m = re.match(r"</?([a-zA-Z0-9]+)", part)
             tag = m.group(1).lower() if m else ""
             closing = part.startswith("</")
-            if tag == "figure" and 'class="cc"' in part:
-                in_cc = True
-            elif tag == "figure" and closing and in_cc:
-                in_cc = False
+            if tag == "figure" and (in_cc or 'class="pi"' in part):
+                in_cc += -1 if closing else 1
             elif tag in SKIP and not part.endswith("/>"):
                 depth += -1 if closing else 1
         elif depth == 0 and not in_cc and i > 0:
@@ -107,12 +156,12 @@ def link_names(html):
 
 
 ICONS = {  # 24 px stroke icons for the gains grid
-    "g1": '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
-    "g2": '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
-    "g3": '<path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/>',
-    "g4": '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+    "g1": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16M18 8h0M18 11h0"/>',
+    "g2": '<path d="M4 5h16v11H10l-4 4v-4H4z"/><path d="M8 10h8M8 13h5"/>',
+    "g3": '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+    "g4": '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     "g5": '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
-    "g6": '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
+    "g6": '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4M12 8v4l3 2"/>',
 }
 
 
@@ -120,11 +169,11 @@ def icon(k):
     return f'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">{ICONS[k]}</svg>'
 
 
-def pi_markup(s):
-    """Escape a setup step, set menu paths in bold and the repository URL as code."""
+def markup(s):
+    """Escape an install step, set `code` in code and menu paths (Script → Development → CodeSign) in bold."""
     s = esc(s)
-    s = re.sub(r"(http://&lt;[^ ]+?/plugins/pixinsight/)", r"<code>\1</code>", s)
-    s = re.sub(r"((?:[A-Z][\w ]*? → )+[A-Z][\w]*(?: [A-Z][\w]*)*)", r"<b>\1</b>", s)
+    s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
+    s = re.sub(r"((?:[A-Z]\w*(?: [A-Z]\w*)* → )+[A-Z]\w*(?: [A-Z]\w*)*)", r"<b>\1</b>", s)
     return s
 
 
@@ -133,13 +182,10 @@ def code_block(t, text):
             f'<button type="button" class="copy" data-copied="{esc(t["copied"])}">{esc(t["copy"])}</button></div>')
 
 
-INSTALL1 = """npm install -g pixinsight-connector@2.5.2
-claude mcp add -s user pixinsight -- pixinsight-connector
-pixinsight-connector doctor"""
-INSTALL2 = """claude plugin marketplace add https://github.com/jjmartres/astroagent.git#latest
-claude plugin install astroagent@astroagent"""
-INSTALL2B = """git clone --branch latest https://github.com/jjmartres/astroagent ~/Repositories/astroagent
-~/Repositories/astroagent/install.sh"""
+BUILD_GUIDE = f"{REPO}/blob/main/docs/BUILD.md"
+CLASSIC = "https://github.com/jjmartres/astroagent-classic"
+INSTALL_MAKE = "make"
+INSTALL_ADAPTER = "npm install --prefix ~/.astroagent/adapters @agentclientprotocol/claude-agent-acp"
 
 
 # Final images of real runs, in site/results/ (the web JPEG of each run, 2048 px wide)
@@ -165,7 +211,7 @@ def page(lang):
         + "</ol></li>" for pk, steps in phases)
     gains = "".join(f'<article class="gain">{icon(f"g{i}")}<h3>{esc(t[f"g{i}"])}</h3><p>{esc(t[f"g{i}d"])}</p></article>'
                     for i in range(1, 7))
-    know = "".join(f'<li><h4>{esc(t[f"f{i}"])}</h4><p>{esc(t[f"f{i}d"])}</p></li>' for i in (1, 2, 3, 7, 8, 9))
+    know = "".join(f'<li><h4>{esc(t[f"f{i}"])}</h4><p>{esc(t[f"f{i}d"])}</p></li>' for i in range(1, 7))
     loop = "".join(f'<li><span class="step">{i}</span><h3>{esc(t[f"l{i}"])}</h3><p>{esc(t[f"l{i}d"])}</p></li>' for i in range(1, 4))
     chat = render_session(u)
     def result(i, img, w, h, alt):
@@ -185,7 +231,16 @@ def page(lang):
     results = "".join(result(i, *r) for i, r in enumerate(RESULTS, 1))
     tips = "".join(f'<li><h4>{esc(h)}</h4><p>{esc(p)}</p></li>' for h, p in u["tips"])
     reqs = "".join(f"<li>{esc(r)}</li>" for r in t["rq"])
-    pi_steps = "".join(f"<li>{pi_markup(s)}</li>" for s in t["in3_steps"])
+    sign_steps = "".join(f"<li>{markup(s)}</li>" for s in t["in3_steps"])
+    codes = {2: INSTALL_MAKE, 5: INSTALL_ADAPTER}
+    def step(n):
+        body = f'<p class="small">{markup(t[f"in{n}d"])}</p>'
+        if n in codes:
+            body = code_block(t, codes[n]) + body
+        if n == 3:
+            body += f'<ol class="sub-steps">{sign_steps}</ol>'
+        return f'<li><span class="step">{n}</span><div><h3>{esc(t[f"in{n}"])}</h3>{body}</div></li>'
+    steps = "".join(step(n) for n in range(1, 7))
     return f"""<!DOCTYPE html>
 <html lang="{lang}" data-theme="dark">
 <head>
@@ -245,13 +300,25 @@ def page(lang):
       </div>
     </div>
     <div class="stage">
-      <figure class="cc" aria-label="{esc(u["caption"])}" data-thinking="{esc(u["thinking"])}" data-running="{esc(u["running"])}">
-        <div class="cc-bar"><i></i><i></i><i></i><span>~/Astro/Processing · claude</span>
-          <span class="cc-ctl"><button type="button" class="cc-replay">↻ {esc(u["replay"])}</button><button type="button" class="cc-skip">⏭ {esc(u["skip"])}</button></span></div>
-        <div class="cc-body"><div class="cc-log">{chat}</div>
-          <div class="cc-status" aria-hidden="true"><span class="star">✻</span> <span class="lbl"></span> <span class="sec"></span></div>
-          <div class="cc-input"><span class="p">&gt;</span><span class="typed"></span><span class="cursor"></span></div>
-          <div class="cc-hint"><span>? for shortcuts</span><span>astro-processing · astro-project · nebulis</span></div>
+      <figure class="pi" aria-label="{esc(u["caption"])}">
+        <div class="pi-title"><i></i><i></i><i></i><span>PixInsight 1.9.6</span>
+          <span class="pi-ctl"><button type="button" class="pi-replay">↻ {esc(u["replay"])}</button><button type="button" class="pi-skip">⏭ {esc(u["skip"])}</button></span></div>
+        <div class="pi-tools" aria-hidden="true">{TOOLBAR}</div>
+        <div class="pi-body">
+          <div class="pi-tabs" aria-hidden="true">{TABS}</div>
+          <div class="pi-ws" aria-hidden="true">{workspace(pre)}</div>
+          <div class="pi-panel">
+            <div class="pi-wt"><span>Astroagent</span><i>×</i><i>—</i><i>▲</i><i>□</i></div>
+            <header>{symbol_inline("pp-mark")}<span class="name">Astroagent</span><span class="status"><span class="dot"></span><span class="txt">Claude · ready</span></span></header>
+            <div class="log">{chat}</div>
+            <div class="composer">
+              <div class="jobbar"><span class="dot"></span><span class="txt"></span></div>
+              <div class="box"><span class="ta"><span class="ph">Ask Astroagent...</span><span class="typed"></span></span>
+                <span class="go"><svg viewBox="0 0 24 24"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg></span></div>
+              <div class="hint">Return sends · Shift+Return for a new line</div>
+            </div>
+            <div class="pfoot"><span>© 2026 Jean-Jacques Martrès · v1.0.0 · AI-assisted, not AI-processed</span><span class="links"><u>Help</u><u>Sessions</u><u>Settings</u></span></div>
+          </div>
         </div>
       </figure>
       <p class="caption">{esc(u["caption"])}</p>
@@ -298,21 +365,13 @@ def page(lang):
 
 <section id="install" class="block">
   <div class="wrap">
-    <p class="eyebrow">{esc(t["in_lead"])}</p>
+    <p class="eyebrow">{esc(t["in_eyebrow"])}</p>
     <h2>{esc(t["in_title"])}</h2>
-    <p class="sub">{esc(t["in_prompt_lead"])}</p>
-    <div class="code prompt"><div class="prompt-bar"><span>&gt;_ prompt</span>
-      <button type="button" class="copy" data-copied="{esc(t["copied"])}">{esc(t["copy"])}</button></div>
-      <pre><code>{esc(t["in_prompt"])}</code></pre></div>
-    <p class="small prompt-note">{esc(t["in_prompt_note"])}</p>
-    <details class="manual"><summary>{esc(t["in_manual"])}</summary>
-    <ol class="steps">
-      <li><span class="step">1</span><div><h3>{esc(t["in1"])}</h3>{code_block(t, INSTALL1)}</div></li>
-      <li><span class="step">2</span><div><h3>{esc(t["in2"])}</h3>{code_block(t, INSTALL2)}<p class="small">{esc(t["in_alt"])}</p>{code_block(t, INSTALL2B)}</div></li>
-      <li><span class="step">3</span><div><h3>{esc(t["in3"])}</h3><p class="small">{esc(t["in3_short"])}</p>
-        <ol class="sub-steps">{pi_steps}</ol></div></li>
-    </ol>
-    </details>
+    <p class="sub">{esc(t["in_sub"])} <a href="{BUILD_GUIDE}">docs/BUILD.md</a></p>
+    <p class="notice"><strong>{esc(t["in_note_h"])}</strong> {esc(t["in_note"])}</p>
+    <ol class="steps">{steps}</ol>
+    <p class="small after">{esc(t["in_keep"])}</p>
+    <p class="small after">{esc(t["in_classic"])} <a href="{CLASSIC}">astroagent-classic</a>.</p>
     <div class="reqs">
       <h3 class="minor">{esc(t["rq_title"])} <a class="badge" href="{REPO}/releases/latest">{esc(t["ver"])} {esc(t["st"])}</a></h3>
       <ul>{reqs}</ul>

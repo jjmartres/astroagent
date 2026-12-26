@@ -1,14 +1,15 @@
 name: release
-# Cuts a release from the version in .claude-plugin/plugin.json:
-#   - on a push to main that changes plugin.json (a version bump) or this file, when that version has no release yet;
+# Cuts a release (source only: the module is built and signed by each user) from ASTROAGENT_PANEL_VERSION in
+# src/Version.h:
+#   - on a push to main that changes src/Version.h (a version bump) or this file, when that version has no release yet;
 #   - when run by hand (Actions → release → Run workflow), which also refreshes an existing release;
-#   - on a pushed vX.Y.Z tag, which must match plugin.json.
+#   - on a pushed vX.Y.Z tag, which must match src/Version.h.
 # It creates the tag vX.Y.Z on the commit, the GitHub release with the CHANGELOG section of that version,
 # marks it Latest, and moves the `latest` tag to it. Install commands point at `latest`.
 on:
   push:
     branches: [main]
-    paths: [".claude-plugin/plugin.json", ".github/workflows/release.yml"]
+    paths: ["src/Version.h", ".github/workflows/release.yml"]
     tags: ["v*"]
   workflow_dispatch:
 permissions:
@@ -28,14 +29,14 @@ jobs:
         run: |
           python - <<'PY'
           import json, os, re, pathlib
-          v = json.loads(pathlib.Path('.claude-plugin/plugin.json').read_text())['version']
+          v = re.search(r'#define ASTROAGENT_PANEL_VERSION\s+"([^"]+)"', pathlib.Path('src/Version.h').read_text()).group(1)
           ref = os.environ['GITHUB_REF']
           if ref.startswith('refs/tags/'):
-              assert ref == f'refs/tags/v{v}', f'{ref} does not match plugin.json version {v}'
+              assert ref == f'refs/tags/v{v}', f'{ref} does not match src/Version.h version {v}'
           text = pathlib.Path('CHANGELOG.md').read_text()
           sec = re.search(rf'^## {re.escape(v)}\b.*?$\n(.*?)(?=^## |\Z)', text, re.S | re.M)
           assert sec, f'no "## {v}" section in CHANGELOG.md'
-          pathlib.Path('notes.md').write_text(sec.group(1).strip() + '\n\nInstall or update: see the [README](https://github.com/jjmartres/astroagent#install).\n')
+          pathlib.Path('notes.md').write_text(sec.group(1).strip() + '\n\nBuild, sign and install: see the [README](https://github.com/jjmartres/astroagent#install).\n')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
               f.write(f'tag=v{v}\n')
           PY
@@ -47,7 +48,7 @@ jobs:
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "branch" ]; then
-              echo "$TAG is already released; bump the version in plugin.json to cut a new one"
+              echo "$TAG is already released; bump ASTROAGENT_PANEL_VERSION in src/Version.h to cut a new one"
               echo "skip=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi

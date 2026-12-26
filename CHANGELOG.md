@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.0 (2026-12-26)
+
+astroagent becomes a PixInsight module: a panel inside PixInsight where you talk with the AI agent you chose, which processes the session with PixInsight's own processes while PixInsight stays usable. The Claude Code plugin that drove PixInsight through pixinsight-connector (0.1.0 to 0.10.0) is archived as [astroagent-classic](https://github.com/jjmartres/astroagent-classic).
+
+- **The panel** (C++, PCL): a conversation with any agent that speaks the Agent Client Protocol (Claude through `claude-agent-acp`, Codex through `codex-acp`, Pi and fw through `pi-acp`), kept to Astroagent's tools by default (no shell, no file access), with Web access as an option for Claude. Choice cards, a status badge with the agent's reasoning on hover, a chime when it waits, a maximize button, Help, Settings and a Sessions page.
+- **61 tools** through an MCP server inside the module: environment check, Nebulis (object, frame analysis, plan, download; review, publish and project upload, each approved in the panel), local folders and subframe measurements, WBPP run in the same PixInsight as a job, plate solving with ImageSolver's engine, common crop, gradient, colour calibration, BXT, NXT, SXT, PixelMath, channels, star recombination, the colour-preserving stretch, MAS, GHS, looks (intent or reference image), masks, the quality gates, ICC conversion, resampling, star alignment, export, `fetch_url`, and a self-test.
+- **Long work as jobs**: WBPP, downloads and long processes run as jobs; the panel sends their result to the agent when they end; the stop button cancels them.
+- **Sessions that resume**: a per-object state (stages, decisions, the capture, processing time), the PixInsight project saved with its author, a description and a documentation page, *File → Load Project* detected, and a Sessions page to resume or delete conversations.
+- **Delivery**: the finals, a web JPEG (`long_side`), side-by-side comparison images, and a project archive (ZIP64) with the PixInsight project, the finals, the documentation page, the conversation and a report for Nebulis.
+- **What leaves your computer**: asked once before the first conversation, with or without image previews; scripts written by the agent (`run_pjsr`) are off by default and each one waits for approval when on; nothing is downloaded or installed (you install the agent's adapter). Listed in `docs/CONNECTIONS.md`.
+- **Built and signed by you**: no binary is published. `docs/BUILD.md` builds PCL and the module and signs it with your local signing identity.
+- The repository: the module at the root, the processing guide in `guide/`, the PJSR libraries in `lib/`. The skills, `astro_project.py`, `install.sh` and the plugin manifests are in astroagent-classic.
+
 ## 0.10.0 (2026-12-22)
 
 Images are shown in PixInsight, not in a JPEG viewer: no more back and forth between the chat, a viewer and PixInsight.
