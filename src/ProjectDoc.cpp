@@ -606,8 +606,8 @@ ProjectDoc BuildProjectDoc( const std::string& stateRoot, const std::string& wor
       closedir( dir );
    }
    std::string root = workspaceRoot + "/";
-   static std::vector<std::pair<std::string, mjson::Value>> none;
-   std::vector<std::pair<std::string, mjson::Value>>* stages = &none;
+   static std::vector<mjson::Member> none;
+   std::vector<mjson::Member>* stages = &none;
    for ( auto& kv : state.o )
       if ( kv.first == "stages" && kv.second.IsObject() )
          stages = &kv.second.o;

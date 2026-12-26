@@ -28,8 +28,10 @@ jobs:
           node /tmp/all.js
       - name: Site builds
         run: python site/build.py
+  # On Ubuntu: macOS runners are often unavailable for a public repository (the job waited and was cancelled), and
+  # libstdc++ catches what libc++ lets through, which the Linux build needs anyway.
   module-tests:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - name: MCP server, jobs, project state and archive (no PixInsight needed)

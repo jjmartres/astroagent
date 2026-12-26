@@ -13,6 +13,10 @@
 namespace mjson
 {
 
+// A member of an object. Declared before Value and defined after it: std::pair<std::string, Value> would need Value
+// complete inside its own definition, which libc++ tolerates and libstdc++ (Linux) refuses.
+struct Member;
+
 struct Value
 {
    enum Type { Null, Bool, Number, String, Array, Object } type = Null;
@@ -20,17 +24,9 @@ struct Value
    double n = 0;
    std::string s;
    std::vector<Value> a;
-   std::vector<std::pair<std::string, Value>> o;
+   std::vector<Member> o;
 
-   const Value& operator []( const char* key ) const
-   {
-      static const Value none;
-      if ( type == Object )
-         for ( const auto& kv : o )
-            if ( kv.first == key )
-               return kv.second;
-      return none;
-   }
+   const Value& operator []( const char* key ) const;
    bool IsString() const { return type == String; }
    bool IsArray() const { return type == Array; }
    bool IsObject() const { return type == Object; }
@@ -38,6 +34,25 @@ struct Value
    bool IsBool() const { return type == Bool; }
    bool IsNumber() const { return type == Number; }
 };
+
+struct Member
+{
+   std::string first;
+   Value       second;
+
+   Member() = default;
+   Member( std::string k, Value v ) : first( std::move( k ) ), second( std::move( v ) ) {}
+};
+
+inline const Value& Value::operator []( const char* key ) const
+{
+   static const Value none;
+   if ( type == Object )
+      for ( const auto& kv : o )
+         if ( kv.first == key )
+            return kv.second;
+   return none;
+}
 
 class Parser
 {

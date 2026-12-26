@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Builds with libstdc++**: the JSON reader no longer needs a type inside its own definition (accepted by macOS's libc++, refused on Linux). The module tests run on Ubuntu in CI.
 - **The agent's adapter is fetched when it is not installed**: with Node.js, the panel runs `npx -y <adapter>` (downloaded on first use, then taken from npm's cache), as before 1.0.0. An adapter you installed (`~/.astroagent/adapters`, `npm install -g`, Settings: *Programs folder*) is still used first.
 
 ## 1.0.0 (2026-12-26)
