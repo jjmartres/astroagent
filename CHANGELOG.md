@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.0.1 (2026-12-26)
 
+Mosaics end to end, without scripts.
+
+- **Mosaic tools**: `mosaic_panels` finds the panels (ASIAIR and NINA names, or the pointings), reports hours per panel and filter, the overlaps and the warnings, and builds a WBPP input of links with one folder per panel; `mosaic_canvas` builds the canvas from the central panel; `reproject_to_reference` puts each panel on it through the astrometric solutions; `mosaic_level` levels the panels on their overlaps (gates G10 and G11, with a dry run); `mosaic_merge` joins them with GradientMergeMosaic, brings the result back to the reference's level and gives it the canvas's solution. The `mosaic` topic of the guide uses them; `run_pjsr` is no longer needed for a mosaic.
 - **The panel stays opaque when inactive** (PixInsight 1.9.6 build 1721 or later): the conversation stays readable while you work on an image.
 
 ## 1.0.0 (2026-12-26)

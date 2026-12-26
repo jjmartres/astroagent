@@ -14,7 +14,7 @@ var AA = (function () {
   var ORDER = [];
 
   // Long tools take an async parameter: the module then runs the call as a job (job_status, cancel_job).
-  var LONG = ["nebulis_analysis", "scan_local", "star_alignment", "subframe_selector", "run_bxt", "run_sxt", "run_nxt", "run_spcc", "run_spfc", "run_mgc", "run_abe", "run_gradient_correction", "run_hdrmt", "run_lhe"];
+  var LONG = ["nebulis_analysis", "scan_local", "mosaic_panels", "reproject_to_reference", "mosaic_level", "mosaic_merge", "star_alignment", "subframe_selector", "run_bxt", "run_sxt", "run_nxt", "run_spcc", "run_spfc", "run_mgc", "run_abe", "run_gradient_correction", "run_hdrmt", "run_lhe"];
   var ASYNC_PARAM = { type: "boolean", description: "Run as a job: the call returns a job id at once; job_status (with wait_seconds) returns the result, cancel_job stops it. Use it for a large image." };
 
   function def(name, description, inputSchema, run) {
@@ -1725,6 +1725,355 @@ var AA = (function () {
         done.push(id);
       });
       return { text: "Registered on " + a.reference_id + ": " + done.join(", ") + ". Astrometric solutions of the registered views are gone: solve again or copy one." };
+    });
+
+  // ---------------------------------------------------------------- mosaics
+  // A mosaic's panels are found in the frame names and the OBJECT keyword (ASIAIR "<target>_<row>-<col>", NINA
+  // "<target> Panel <n>"), or by clustering the pointings when the names say nothing (ported from astroagent's
+  // astro_project.py panels). Each panel is stacked on its own (run_wbpp with PANEL as a grouping keyword), solved and
+  // corrected, then reprojected onto one canvas, levelled on the overlaps and joined with GradientMergeMosaic.
+
+  var PANEL_OBJECT_ASIAIR = /^(.+)_(\d{1,2})-(\d{1,2})$/, PANEL_OBJECT_NINA = /^(.+?)[\s_-]*panel[\s_-]*(\d{1,3})$/i;
+  var PANEL_NAME_ASIAIR = /^Light_(.+)_(\d{1,2})-(\d{1,2})_\d+(?:\.\d+)?s_/i, PANEL_NAME_NINA = /[\s_-]panel[\s_-]*(\d{1,3})(?=[\s_.-])/i;
+
+  // [base object, panel id] from OBJECT or the file name; the id is null when the frame is not a panel. ASIAIR panels
+  // are "<row>-<col>" (the "_" before them is required, so Sh2-129 or M 2-9 stay objects), NINA panels "P<n>".
+  function panelOf(obj, name) {
+    var o = String(obj || "").trim(), m;
+    if (o && (m = PANEL_OBJECT_ASIAIR.exec(o)) && +m[2] >= 1 && +m[3] >= 1) return [m[1].trim(), (+m[2]) + "-" + (+m[3])];
+    if (o && (m = PANEL_OBJECT_NINA.exec(o))) return [m[1].trim(), "P" + (+m[2])];
+    if ((m = PANEL_NAME_ASIAIR.exec(name || "")) && +m[2] >= 1 && +m[3] >= 1) return [(o || m[1]).trim(), (+m[2]) + "-" + (+m[3])];
+    if ((m = PANEL_NAME_NINA.exec(name || ""))) return [o || null, "P" + (+m[1])];
+    return [o || null, null];
+  }
+  function sexagesimal(s) {
+    var t = String(s).trim(), p = t.replace(/^[+-]/, "").split(/[\s:]+/).map(parseFloat);
+    if (!p.length || isNaN(p[0])) return null;
+    return (t.charAt(0) === "-" ? -1 : 1) * (p[0] + (p[1] || 0) / 60 + (p[2] || 0) / 3600);
+  }
+  // Pointing in degrees: RA/DEC in degrees, or OBJCTRA (hours) and OBJCTDEC as "hh mm ss" / "dd mm ss".
+  function headerCoord(kw, deg, sexa, hours) {
+    var v = kw[deg];
+    if (v !== undefined && v !== "" && !/[\s:]/.test(String(v).trim()) && isFinite(parseFloat(v))) return parseFloat(v);
+    if (kw[sexa]) { var x = sexagesimal(kw[sexa]); return x === null ? null : x * (hours ? 15 : 1); }
+    return null;
+  }
+  function angularSep(ra1, dec1, ra2, dec2) {
+    var r = Math.PI / 180, c = Math.sin(dec1 * r) * Math.sin(dec2 * r) + Math.cos(dec1 * r) * Math.cos(dec2 * r) * Math.cos((ra1 - ra2) * r);
+    return Math.acos(Math.max(-1, Math.min(1, c))) / r;
+  }
+  // [long side, short side] of the field in degrees, from FOCALLEN, XPIXSZ (binned already in ASIAIR and NINA headers)
+  // and NAXIS1/2.
+  function fieldDeg(kw) {
+    var fl = parseFloat(kw.FOCALLEN), px = parseFloat(kw.XPIXSZ), w = parseFloat(kw.NAXIS1), h = parseFloat(kw.NAXIS2);
+    if (!(fl > 0 && px > 0 && w > 0 && h > 0)) return null;
+    var scale = 206.265 * px / fl / 3600;
+    return [Math.max(w, h) * scale, Math.min(w, h) * scale];
+  }
+  // Fraction of a panel's area two panels share, from their pointings: the field's long side along RA, the camera
+  // angle unknown. A first look only: the join measures it again (mosaic_level, G10).
+  function overlapEstimate(a, b, field) {
+    if (!field || a.ra === null || b.ra === null) return null;
+    var dec = (a.dec + b.dec) / 2 * Math.PI / 180, dra = ((b.ra - a.ra + 540) % 360) - 180;
+    return Math.max(0, 1 - Math.abs(dra * Math.cos(dec)) / field[0]) * Math.max(0, 1 - Math.abs(b.dec - a.dec) / field[1]);
+  }
+  function panelOrder(id) {
+    var m = /^(\d+)-(\d+)$/.exec(id);
+    return m ? (+m[1]) * 1000 + (+m[2]) : +String(id).replace(/\D/g, "") || 0;
+  }
+  function shellQuote(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
+
+  def("mosaic_panels",
+    "Mosaic, Stage 1: finds the panels of a mosaic among local lights (a Nebulis download or the user's folders), from the OBJECT keyword and the file names (ASIAIR <target>_<row>-<col>, NINA <target> Panel <n>), else by clustering the RA/DEC pointings. Reports per panel the lights, nights, hours per filter and the pointing, the overlaps estimated from the pointings, and warnings (no or little overlap, a filter missing on a panel, integration differing more than twice). Saves panels.json. With link, also builds a WBPP input of symbolic links (macOS, Linux) where each light sits in lights/<night>/<filter>/PANEL_<id>/, so run_wbpp stacks one master per filter and panel. Reads keywords only; never changes the user's files. Large folders: async.",
+    { type: "object", properties: {
+        folders: { type: "array", items: { type: "string" }, description: "Absolute folders of lights, searched with their subfolders (calibration frames there are skipped)." },
+        object: { type: "string", description: "The object, for {state}/work/<OBJECT>/ (default: from the panels' names)." },
+        reject: { type: "array", items: { type: "string" }, description: "Lights to leave out (Stage 2 or 4b exclusions): absolute paths or file names." },
+        by_pointing: { type: "boolean", description: "Group by the pointings even when the names carry panels." },
+        link: { type: "boolean", description: "Build the WBPP input of links in {state}/work/<OBJECT>/wbpp_input/ (default false)." },
+        replace: { type: "boolean", description: "With link: remove an earlier wbpp_input of links first." } },
+      required: ["folders"] },
+    function (a, env) {
+      var files = [];
+      function walk(dir, depth) {
+        if (depth > 8) return;
+        var ff = new FileFind, subs = [];
+        if (ff.begin(dir + "/*")) {
+          do {
+            if (ff.name === "." || ff.name === "..") continue;
+            if (ff.isDirectory) subs.push(dir + "/" + ff.name);
+            else if (/\.(fits?|fts|xisf)$/i.test(ff.name)) files.push(dir + "/" + ff.name);
+          } while (ff.next());
+          ff.end();
+        }
+        subs.sort().forEach(function (s) { walk(s, depth + 1); });
+      }
+      (a.folders || []).forEach(function (d) {
+        if (!isAbsolute(d) || !File.directoryExists(d)) throw new Error("not an absolute folder that exists: " + d);
+        walk(normalize(d), 0);
+      });
+      var rejected = {};
+      (a.reject || []).forEach(function (r) { rejected[isAbsolute(r) ? normalize(r) : String(r)] = true; });
+      var frames = [], unread = 0, field = null;
+      files.forEach(function (path, i) {
+        if (rejected[path] || rejected[baseOf(path)]) return;
+        if (i % 50 === 0 && typeof mcpProgress === "function") mcpProgress("keywords " + i + " / " + files.length);
+        var kw = null;
+        try { kw = fileKeywords(path); } catch (e) {}
+        if (!kw) { unread++; return; }
+        var type = frameType(kw, path);
+        if (type !== "light" && type !== "light?") return;
+        var po = panelOf(kw.OBJECT, baseOf(path)), date = String(kw["DATE-OBS"] || kw["DATE-LOC"] || ""), night = "";
+        var ms = Date.parse(date);
+        if (!isNaN(ms)) night = new Date(ms - 12 * 3600000).toISOString().substring(0, 10);
+        if (!field) field = fieldDeg(kw);
+        frames.push({ path: path, base: po[0], panel: po[1], filter: kw.FILTER || "none", night: night || "unknown",
+                      exposure: parseFloat(kw.EXPTIME || kw.EXPOSURE || "0") || 0,
+                      ra: headerCoord(kw, "RA", "OBJCTRA", true), dec: headerCoord(kw, "DEC", "OBJCTDEC", false) });
+      });
+      if (!frames.length) return { isError: true, text: "No light found in " + (a.folders || []).join(", ") + (unread ? " (" + unread + " files unread)" : "") + "." };
+      var named = frames.some(function (f) { return f.panel; }), source = named && !a.by_pointing ? "names" : "pointing";
+      if (source === "pointing") {
+        var radius = field ? field[1] * 0.25 : 0.25, centres = [];
+        frames.forEach(function (f) {
+          f.panel = null;
+          if (f.ra === null || f.dec === null) return;
+          for (var k = 0; k < centres.length; ++k)
+            if (angularSep(f.ra, f.dec, centres[k][0], centres[k][1]) <= radius) { f.panel = "P" + (k + 1); return; }
+          centres.push([f.ra, f.dec]); f.panel = "P" + centres.length;
+        });
+      }
+      var byId = {};
+      frames.forEach(function (f) {
+        var id = f.panel || "P1", p = byId[id] || (byId[id] = { id: id, lights: 0, filters: {}, nights: {}, ras: [], decs: [] });
+        p.lights++;
+        var fl = p.filters[f.filter] || (p.filters[f.filter] = { lights: 0, seconds: 0 });
+        fl.lights++; fl.seconds += f.exposure;
+        p.nights[f.night] = true;
+        if (f.ra !== null && f.dec !== null) { p.ras.push(f.ra); p.decs.push(f.dec); }
+      });
+      function median(v) { v = v.slice().sort(function (x, y) { return x - y; }); return v.length ? v[v.length >> 1] : null; }
+      var panels = Object.keys(byId).sort(function (x, y) { return panelOrder(x) - panelOrder(y); }).map(function (id) {
+        var p = byId[id], m = /^(\d+)-(\d+)$/.exec(id), filters = {};
+        Object.keys(p.filters).sort().forEach(function (k) { filters[k] = { lights: p.filters[k].lights, hours: +(p.filters[k].seconds / 3600).toFixed(2) }; });
+        return { id: id, row: m ? +m[1] : null, col: m ? +m[2] : null, lights: p.lights, nights: Object.keys(p.nights).sort(), filters: filters,
+                 ra: median(p.ras), dec: median(p.decs) };
+      });
+      var pairs = [], warnings = [], mosaic = panels.length > 1;
+      for (var i = 0; i < panels.length; ++i)
+        for (var j = i + 1; j < panels.length; ++j) {
+          var ov = overlapEstimate(panels[i], panels[j], field);
+          if (ov) pairs.push({ a: panels[i].id, b: panels[j].id, overlap: +ov.toFixed(3) });
+        }
+      var layout = null;
+      if (mosaic) {
+        panels.forEach(function (p) {
+          var near = pairs.filter(function (x) { return x.a === p.id || x.b === p.id; }).map(function (x) { return x.overlap; });
+          if (field && !near.length) warnings.push("panel " + p.id + ": no overlap with any other panel, from the pointings (it cannot be joined)");
+          else if (near.length && Math.max.apply(null, near) < 0.1) warnings.push("panel " + p.id + ": about " + Math.round(100 * Math.max.apply(null, near)) + " % overlap at best, from the pointings (10 % or more joins well)");
+        });
+        var allFilters = {};
+        panels.forEach(function (p) { Object.keys(p.filters).forEach(function (k) { allFilters[k] = true; }); });
+        Object.keys(allFilters).sort().forEach(function (fl) {
+          var missing = [], present = [];
+          panels.forEach(function (p) { var h = p.filters[fl] ? p.filters[fl].hours : 0; if (h) present.push(h); else missing.push(p.id); });
+          if (missing.length) warnings.push(fl + ": no light on panel(s) " + missing.join(", "));
+          if (present.length && Math.max.apply(null, present) > 2 * Math.min.apply(null, present))
+            warnings.push(fl + ": " + Math.min.apply(null, present) + " h to " + Math.max.apply(null, present) + " h per panel: the noise will step across the mosaic");
+        });
+        var rows = panels.map(function (p) { return p.row || 0; }), cols = panels.map(function (p) { return p.col || 0; });
+        if (Math.min.apply(null, rows) > 0 && Math.min.apply(null, cols) > 0) layout = Math.max.apply(null, rows) + "x" + Math.max.apply(null, cols);
+      }
+      var base = null;
+      frames.some(function (f) { if (f.base) { base = f.base; return true; } return false; });
+      var object = given(a, "object") ? a.object : (base || "mosaic"), dir = objectDir(env, object);
+      var result = { mosaic: mosaic, source: source, layout: layout, object: base, lights: frames.length, unread: unread,
+                     field_deg: field ? [+field[0].toFixed(3), +field[1].toFixed(3)] : null, panels: panels, pairs: pairs, warnings: warnings };
+      writeJSON(dir + "/panels.json", result);
+      var text = !mosaic ? "Not a mosaic: one field (" + frames.length + " lights)." :
+        "Mosaic: " + panels.length + " panels" + (layout ? ", " + layout + " grid" : "") + ", panels from the " + source + ".";
+      if (mosaic && a.link) {
+        if (!File.exists("/bin/ln")) return { isError: true, text: text + " Links need /bin/ln (macOS, Linux)." };
+        var dest = dir + "/wbpp_input";
+        if (File.directoryExists(dest) && !a.replace)
+          return { isError: true, text: text + " " + dest + " exists already (an earlier WBPP input of links): pass replace true to build it again." };
+        var lines = ["set -e"], taken = {}, made = {};
+        if (File.directoryExists(dest) && inside(dest, env.state)) lines.push("rm -rf " + shellQuote(dest));
+        frames.forEach(function (f) {
+          var sub = dest + "/lights/" + f.night.replace(/[^A-Za-z0-9_+.-]/g, "_") + "/" + String(f.filter).replace(/[^A-Za-z0-9_+.-]/g, "_") + "/PANEL_" + (f.panel || "P1");
+          var name = baseOf(f.path), rel = sub + "/" + name, n = 1;
+          while (taken[rel]) { n++; rel = sub + "/" + name.replace(/(\.[^.]+)$/, "_" + n + "$1"); }
+          taken[rel] = true;
+          if (!made[sub]) { lines.push("mkdir -p " + shellQuote(sub)); made[sub] = true; }
+          lines.push("ln -s " + shellQuote(f.path) + " " + shellQuote(rel));
+        });
+        var script = env.scratch + "/mosaic_links.sh";
+        ensureDirectory(env.scratch);
+        File.writeTextFile(script, lines.join("\n") + "\n");
+        var code = ExternalProcess.execute("/bin/sh", [script]);
+        if (code !== 0) return { isError: true, text: text + " Building the links failed (exit code " + code + "); the script is " + script + "." };
+        result.wbpp_input = dest;
+        writeJSON(dir + "/panels.json", result);
+        text += " WBPP input of links: " + dest + ". Run run_wbpp with input_dirs [" + dest + ", <the calibration folders>], keywords [{name: \"PANEL\", mode: \"post\"}], reference \"auto_by_keyword\" and reference_keyword \"PANEL\": one master per filter and panel.";
+      }
+      return { text: text + "\n" + bounded(result, dir + "/panels.json", 8000).text };
+    });
+
+  var INTERPOLATIONS = ["Auto", "NearestNeighbor", "Bilinear", "BicubicSpline", "BicubicBSpline", "Lanczos3", "Lanczos4", "Lanczos5",
+                        "MitchellNetravaliFilter", "CatmullRomSplineFilter", "CubicBSplineFilter"];
+
+  // Ported from pixinsight-connector 2.5.6 (src/tools/reproject.mjs), MIT License, Copyright (c) 2026 Min Xie.
+  def("reproject_to_reference",
+    "Resample a plate-solved view onto the pixel grid of another plate-solved view through the two astrometric solutions (PixInsight's astrometric reprojection, one interpolation, no registration model). The result is a new 32-bit view with the reference's size and solution, zero outside the source's footprint; the source is not changed. For a mosaic: each panel onto mosaic_canvas. Also a master from another telescope or session onto a reference grid. Reports whether the result is empty (the fields do not overlap). Large images: async.",
+    { type: "object", properties: {
+        view_id: { type: "string", description: "The source (needs an astrometric solution: solve_image)." },
+        reference_id: { type: "string", description: "The view whose size and solution the result takes (needs a solution)." },
+        output_id: { type: "string", description: "The result's view id (default <view_id>_r)." },
+        interpolation: { type: "string", enum: INTERPOLATIONS, description: "Default Lanczos3." },
+        clamp: { type: "number", description: "Clamping threshold of the Lanczos and bicubic interpolations, 0 to 1 (default 0.3)." } },
+      required: ["view_id", "reference_id"] },
+    function (a) {
+      var src = viewWindow(a.view_id), ref = viewWindow(a.reference_id);
+      if (!src.hasAstrometricSolution) throw new Error(a.view_id + " has no astrometric solution: run solve_image on it first");
+      if (!ref.hasAstrometricSolution) throw new Error(a.reference_id + " has no astrometric solution: run solve_image on it first");
+      var outId = given(a, "output_id") ? String(a.output_id) : a.view_id + "_r";
+      newImageFrom(null, outId);
+      var interp = given(a, "interpolation") ? String(a.interpolation) : "Lanczos3", clamp = num(a.clamp, 0.3, "clamp");
+      if (INTERPOLATIONS.indexOf(interp) < 0 || InterpolationAlgorithm[interp] === undefined) throw new Error("interpolation: one of " + INTERPOLATIONS.join(", "));
+      if (!(clamp >= 0 && clamp <= 1)) throw new Error("clamp: from 0 to 1");
+      if (typeof mcpProgress === "function") mcpProgress("reprojecting " + a.view_id + " onto " + a.reference_id);
+      var t0 = Date.now(), si = src.mainView.image, ri = ref.mainView.image;
+      si.interpolation = InterpolationAlgorithm[interp];
+      si.interpolationClamping = clamp;
+      var out = new ImageWindow(ri.width, ri.height, si.numberOfChannels, 32, true, si.isColor, outId);
+      try {
+        out.mainView.beginProcess(UndoFlag.NoSwapFile);
+        out.keywords = src.keywords;
+        out.copyAstrometricSolution(ref);
+        out.regenerateAstrometricSolution();
+        out.mainView.image.interpolationQuality = 1;
+        out.astrometricReprojection(src);
+        out.mainView.endProcess();
+      } catch (e) {
+        out.forceClose();
+        throw e;
+      }
+      out.show();
+      var empty = out.mainView.image.maximum() === 0;
+      return { isError: empty, text: "Reprojected " + a.view_id + " onto " + a.reference_id + "'s grid as " + outId + ": " + ri.width + "x" + ri.height + ", " +
+               si.numberOfChannels + " channel(s), " + interp + " (clamp " + clamp + "), " + ((Date.now() - t0) / 1000).toFixed(1) + " s. Astrometric solution: " +
+               (out.hasAstrometricSolution ? "the reference's" : "MISSING") + "." + (empty ? " The result is empty: the two fields do not overlap; check the source's solution." : "") };
+    });
+
+  def("mosaic_canvas",
+    "Mosaic, Stage 7b step 1: the canvas every panel is reprojected onto. Copies the central panel (with its astrometric solution) to canvas_id, grows it so that every listed panel fits plus margin pixels, and sets it to 0; its solution follows. Build it once, from the deepest filter, and use it for every filter so the joined masters share one grid. Every panel needs a solution (solve_image).",
+    { type: "object", properties: {
+        central_id: { type: "string", description: "The central panel's master: the one that overlaps the most others (panels.json), or the user's choice." },
+        panel_ids: { type: "array", items: { type: "string" }, description: "Every panel's master of this filter, the central one included." },
+        canvas_id: { type: "string", description: "Default mosaic_canvas." },
+        margin: { type: "integer", description: "Pixels added on each side (default 16)." } },
+      required: ["central_id", "panel_ids"] },
+    function (a) {
+      var src = viewWindow(a.central_id);
+      if (!src.hasAstrometricSolution) throw new Error(a.central_id + " has no astrometric solution: run solve_image on it first");
+      var unsolved = (a.panel_ids || []).filter(function (id) { return !viewWindow(id).hasAstrometricSolution; });
+      if (unsolved.length) throw new Error("no astrometric solution on " + unsolved.join(", ") + ": run solve_image on each panel first");
+      var cid = given(a, "canvas_id") ? String(a.canvas_id) : "mosaic_canvas";
+      newImageFrom(null, cid);
+      var c = copyWindow(src, cid);
+      c.show();
+      var r = mosaicCanvas(cid, a.panel_ids, given(a, "margin") ? int(a.margin, 16, "margin") : 16);
+      var big = Math.max(r.width, r.height) > 20000;
+      return { text: "Canvas " + cid + ": " + r.width + "x" + r.height + " px (margins left " + r.margins.left + ", top " + r.margins.top + ", right " + r.margins.right +
+               ", bottom " + r.margins.bottom + "), astrometric solution " + (r.solved ? "kept" : "LOST") + "." +
+               (big ? " Above 20 000 px on a side: memory and time grow fast; ask the user before reprojecting." : "") +
+               " Next: reproject_to_reference of each panel onto " + cid + "." };
+    });
+
+  function fitSummary(f) {
+    if (!f) return null;
+    return f.channels.map(function (c) {
+      return c.error ? { channel: c.channel, error: c.error, samples: c.samples } :
+        { channel: c.channel, slope: +c.slope.toFixed(4), offset: +c.offset.toFixed(6), levelBefore: +c.levelBefore.toFixed(2), levelAfter: +c.levelAfter.toFixed(2), used: c.used, stars: c.stars };
+    });
+  }
+
+  def("mosaic_level",
+    "Mosaic, Stage 7b step 3, gates G10 and G11: brings the reprojected panels (the _r views, all on one canvas) to the level of the reference panel. Panels are taken in the order of their overlaps; each is fitted onto those already done where they overlap (a Deming regression per channel: both sides noisy, stars and the brightest core left out), the fit is applied inside its footprint, then checked. dry_run only fits and reports: run it first, a slope outside 0.8-1.25 or a large offset means clouds or a gradient left in a panel (fix that panel, do not force the match). G10: each panel overlaps one done before by at least 10 %. G11: after levelling, the difference left is at most 0.5 noise and |slope - 1| at most 0.02. Large images: async.",
+    { type: "object", properties: {
+        view_ids: { type: "array", items: { type: "string" }, description: "Every reprojected panel of this filter, the reference included." },
+        reference_id: { type: "string", description: "The central panel's _r view: the level the others take." },
+        dry_run: { type: "boolean", description: "Fit and report without changing the views." } },
+      required: ["view_ids", "reference_id"] },
+    function (a, env) {
+      (a.view_ids || []).forEach(viewWindow);
+      if ((a.view_ids || []).indexOf(a.reference_id) < 0) throw new Error("reference_id must be one of view_ids");
+      var dry = a.dry_run === true, r = matchPanels(a.view_ids, a.reference_id, dry);
+      var overlaps = r.overlaps ? r.overlaps.pairs.map(function (p) { return { a: p.a, b: p.b, fraction: +p.fraction.toFixed(3) }; }) : [];
+      if (r.error) return { isError: true, text: "G10 FAIL: " + r.error + "\n" + JSON.stringify({ overlaps: overlaps }, null, 1) };
+      var thin = r.steps.filter(function (s) { return s.overlap < 0.1; }).map(function (s) { return s.id + " (" + Math.round(100 * s.overlap) + " %)"; });
+      var steps = r.steps.map(function (s) { return { id: s.id, overlap: +s.overlap.toFixed(3), fit: fitSummary(s.fit), check: fitSummary(s.check), pass: s.pass }; });
+      var res = { reference: r.reference, order: r.order, dry_run: dry, G10: thin.length ? "FAIL: " + thin.join(", ") + " under 10 %" : "PASS",
+                  G11: dry ? "not measured (dry run)" : (r.gate === "pass" ? "PASS" : "FAIL"), steps: steps, overlaps: overlaps };
+      var file = writeJSON(env.scratch + "/mosaic_level.json", res);
+      return bounded(res, file, 9000);
+    });
+
+  def("mosaic_merge",
+    "Mosaic, Stage 7b step 4: joins the levelled panels of one filter with GradientMergeMosaic. Saves each _r view to {state}/work/<OBJECT>/mosaic/, runs GradientMergeMosaic on those files (it joins in the gradient domain), brings the result back to the reference panel's level (its absolute level is arbitrary), copies the canvas's astrometric solution to it and names it output_id. Then check every seam at 1:1 (save_preview) and the astrometry (G12). Large mosaics: async.",
+    { type: "object", properties: {
+        view_ids: { type: "array", items: { type: "string" }, description: "The levelled _r views of this filter (mosaic_level), in the order to stack (Overlay: the last one on top)." },
+        reference_id: { type: "string", description: "The reference panel's _r view (the level the result takes)." },
+        output_id: { type: "string", description: "The joined view's id: the filter's name (D1, D2, RGB, Ha...), so the later stages read it as for a single field." },
+        object: { type: "string", description: "The object, for the working files." },
+        canvas_id: { type: "string", description: "Default mosaic_canvas." },
+        type: { type: "string", enum: ["average", "overlay"], description: "Default average." },
+        feather_radius: { type: "integer", description: "Feathering of the seams, 10 to 30 (default 20)." },
+        shrink_count: { type: "integer", description: "Pixels taken off each panel's border (default 1)." } },
+      required: ["view_ids", "reference_id", "output_id", "object"] },
+    function (a, env) {
+      if (!hasProcess("GradientMergeMosaic")) throw new Error("GradientMergeMosaic is not installed in this PixInsight");
+      var canvas = viewWindow(given(a, "canvas_id") ? a.canvas_id : "mosaic_canvas"), outId = String(a.output_id);
+      viewWindow(a.reference_id);
+      if ((a.view_ids || []).length < 2) throw new Error("view_ids: two panels or more");
+      newImageFrom(null, outId);
+      var dir = objectDir(env, a.object) + "/mosaic";
+      ensureDirectory(dir);
+      var files = a.view_ids.map(function (id) {
+        var w = viewWindow(id), p = dir + "/" + id + ".xisf";
+        if (typeof mcpProgress === "function") mcpProgress("saving " + id);
+        if (File.exists(p)) File.remove(p);
+        var F = new FileFormat(".xisf", false, true), f = new FileFormatInstance(F);
+        if (!f.create(p, "")) throw new Error("cannot write " + p);
+        try {
+          f.keywords = w.keywords;
+          if (!f.writeImage(w.mainView.image)) throw new Error("cannot write " + p);
+        } finally { f.close(); }
+        return p;
+      });
+      var before = {};
+      ImageWindow.windows.forEach(function (w) { before[w.mainView.id] = true; });
+      var P = new GradientMergeMosaic;
+      P.targetFrames = files.map(function (f) { return [true, f]; });
+      P.type = a.type === "overlay" ? 0 : 1;
+      P.nShrinkCount = given(a, "shrink_count") ? int(a.shrink_count, 1, "shrink_count") : 1;
+      P.nFeatherRadius = given(a, "feather_radius") ? int(a.feather_radius, 20, "feather_radius") : 20;
+      P.blackPoint = 0;
+      P.generateMask = false;
+      if (typeof mcpProgress === "function") mcpProgress("GradientMergeMosaic on " + files.length + " panels");
+      if (!P.executeGlobal()) throw new Error("GradientMergeMosaic did not run (see the Process Console)");
+      var made = ImageWindow.windows.filter(function (w) { return !before[w.mainView.id]; });
+      if (!made.length) throw new Error("GradientMergeMosaic made no image (see the Process Console)");
+      var m = made[0];
+      var fit = overlapFit([a.reference_id], m.mainView.id);
+      applyLevel(m.mainView.id, fit);
+      var ci = canvas.mainView.image, mi = m.mainView.image, solved = false;
+      if (ci.width === mi.width && ci.height === mi.height && canvas.hasAstrometricSolution) { m.copyAstrometricSolution(canvas); solved = m.hasAstrometricSolution; }
+      m.mainView.id = outId;
+      m.show();
+      return { text: "Joined " + files.length + " panels into " + outId + " (" + mi.width + "x" + mi.height + ", GradientMergeMosaic " + (a.type === "overlay" ? "Overlay" : "Average") +
+               ", feather " + P.nFeatherRadius + "), levelled on " + a.reference_id + " (" + JSON.stringify(fitSummary(fit)) + "). Astrometric solution: " +
+               (solved ? "the canvas's" : "MISSING (the result's size differs from the canvas)") + ". Panel files: " + dir + ". Next: 1:1 crops of every seam with save_preview, then G12." };
     });
 
   def("subframe_selector",
