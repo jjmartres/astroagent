@@ -41,6 +41,7 @@ build/LibsJS.h: lib/astro-helpers.js lib/nebulis-io.js
 	  printf 'static const char* NEBULIS_IO_JS = R"LIBJS('; cat lib/nebulis-io.js; printf ')LIBJS";\n'; } > $@
 
 build/AstroagentInterface.o: build/ToolsJS.h build/Guide.h build/LibsJS.h
+build/AstroagentModule.o build/AstroagentInterface.o: src/Version.h
 
 build/%.o: src/%.cpp
 	@mkdir -p build
