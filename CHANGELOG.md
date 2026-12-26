@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **The panel stays opaque when inactive** (PixInsight 1.9.6 build 1721 or later): the conversation stays readable while you work on an image.
+
 ## 1.0.0 (2026-12-26)
 
 astroagent becomes a PixInsight module: a panel inside PixInsight where you talk with the AI agent you chose, which processes the session with PixInsight's own processes while PixInsight stays usable. The Claude Code plugin that drove PixInsight through pixinsight-connector (0.1.0 to 0.10.0) is archived as [astroagent-classic](https://github.com/jjmartres/astroagent-classic).
