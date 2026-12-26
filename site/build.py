@@ -317,7 +317,7 @@ def page(lang):
                 <span class="go"><svg viewBox="0 0 24 24"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg></span></div>
               <div class="hint">Return sends · Shift+Return for a new line</div>
             </div>
-            <div class="pfoot"><span>© 2026 Jean-Jacques Martrès · v1.0.2 · AI-assisted, not AI-processed</span><span class="links"><u>Help</u><u>Sessions</u><u>Settings</u></span></div>
+            <div class="pfoot"><span>© 2026 Jean-Jacques Martrès · v1.0.3 · AI-assisted, not AI-processed</span><span class="links"><u>Help</u><u>Sessions</u><u>Settings</u></span></div>
           </div>
         </div>
       </figure>

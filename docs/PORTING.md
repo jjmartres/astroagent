@@ -236,6 +236,10 @@ C++ stays for what PJSR cannot do well: the MCP/ACP plumbing, long jobs, images 
    local signing identity (docs/BUILD.md), and nothing is published as a binary. The module moved to the repository's
    root; the processing topics are in guide/topics, the PJSR libraries in lib/. The Claude Code plugin is archived
    as astroagent-classic; .claude-plugin/marketplace.json sends its existing installs there.
+27. **Back to the 25 December evening panel, 1.0.3** (done, 2026-12-26). The CPD-driven changes of item 25 are
+   undone except the Nebulis approvals and read_text: run_pjsr is offered again (approved per call or per
+   conversation with tools only), no consent box, previews always sent; the Settings *Let the agent write scripts*
+   and *Send image previews* are gone. solve_image takes `distortion` (false for a mosaic's central panel).
 7. **Help** (done). The footer's *Help* link shows a help page over the conversation (Close or Escape): the
    current agent, tools-only state, workspace and agents.json path, then how to talk to the agent, the stop
    button, Settings, setting up an agent and troubleshooting.

@@ -49,16 +49,6 @@ void PanelSettings::Load( bool toolsOnlyDefault )
    soundWhenWaiting = true;
    if ( pcl::Settings::Read( "SoundWhenWaiting", b ) )
       soundWhenWaiting = b;
-   allowScripts = false;
-   if ( pcl::Settings::Read( "AllowScripts", b ) )
-      allowScripts = b;
-   sendPreviews = true;
-   if ( pcl::Settings::Read( "SendPreviews", b ) )
-      sendPreviews = b;
-   dataConsent = 0;
-   int i;
-   if ( pcl::Settings::Read( "DataConsent", i ) )
-      dataConsent = i;
 }
 
 void PanelSettings::Save() const
@@ -71,9 +61,6 @@ void PanelSettings::Save() const
    pcl::Settings::Write( "Author", FromUTF8( author ) );
    pcl::Settings::Write( "TidyWorkspace", tidyWorkspace );
    pcl::Settings::Write( "SoundWhenWaiting", soundWhenWaiting );
-   pcl::Settings::Write( "AllowScripts", allowScripts );
-   pcl::Settings::Write( "SendPreviews", sendPreviews );
-   pcl::Settings::Write( "DataConsent", dataConsent );
    for ( const auto& p : agentPaths )
       pcl::Settings::Write( PathKey( p.first ), FromUTF8( p.second ) );
 }
@@ -232,24 +219,6 @@ SettingsDialog::SettingsDialog( const astroagent::AgentConfig& agents, const Pan
    Sound_Sizer.Add( Sound_CheckBox );
    Sound_Sizer.AddStretch();
 
-   Scripts_CheckBox.SetText( "Let the agent write scripts (run_pjsr): each one waits for your approval" );
-   Scripts_CheckBox.SetChecked( m_settings.allowScripts );
-   Scripts_CheckBox.SetToolTip( "<p>Off (the default), the agent works only with Astroagent's own tools, which cover "
-                                "every stage of a processing. On, it can also send JavaScript it wrote to run in "
-                                "PixInsight; you read and approve each script. Takes effect in the next "
-                                "conversation.</p>" );
-   Scripts_Sizer.AddUnscaledSpacing( labelWidth + LogicalPixelsToPhysical( 6 ) );
-   Scripts_Sizer.Add( Scripts_CheckBox );
-   Scripts_Sizer.AddStretch();
-
-   Previews_CheckBox.SetText( "Send image previews to the agent (small JPEGs), so it can look at its work" );
-   Previews_CheckBox.SetChecked( m_settings.sendPreviews );
-   Previews_CheckBox.SetToolTip( "<p>The previews go to the agent and so to its AI provider. Off, you still see them "
-                                 "in PixInsight and in the panel; the agent works from the measurements.</p>" );
-   Previews_Sizer.AddUnscaledSpacing( labelWidth + LogicalPixelsToPhysical( 6 ) );
-   Previews_Sizer.Add( Previews_CheckBox );
-   Previews_Sizer.AddStretch();
-
    EditAgents_PushButton.SetText( String::UTF8ToUTF16( "Edit agents.json\u2026" ) );
    EditAgents_PushButton.SetToolTip( "<p>Open agents.json, where the agents are defined (adapter, command, "
                                      "how each is kept to Astroagent's tools). Reopen Settings after saving it.</p>" );
@@ -292,8 +261,6 @@ SettingsDialog::SettingsDialog( const astroagent::AgentConfig& agents, const Pan
    EnvGroup_Sizer.AddSpacing( 4 );
    EnvGroup_Sizer.Add( Tidy_Sizer );
    EnvGroup_Sizer.Add( Sound_Sizer );
-   EnvGroup_Sizer.Add( Scripts_Sizer );
-   EnvGroup_Sizer.Add( Previews_Sizer );
    Env_GroupBox.SetTitle( "Environment" );
    Env_GroupBox.SetSizer( EnvGroup_Sizer );
 
@@ -421,8 +388,6 @@ void SettingsDialog::e_Click( Button& sender, bool )
       m_settings.author = ToUTF8( Author_Edit.Text().Trimmed() );
       m_settings.tidyWorkspace = Tidy_CheckBox.IsChecked();
       m_settings.soundWhenWaiting = Sound_CheckBox.IsChecked();
-      m_settings.allowScripts = Scripts_CheckBox.IsChecked();
-      m_settings.sendPreviews = Previews_CheckBox.IsChecked();
       Ok();
    }
    else if ( sender == Cancel_PushButton )

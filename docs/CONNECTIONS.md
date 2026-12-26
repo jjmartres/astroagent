@@ -4,11 +4,11 @@ This page lists every network connection, every external program and every stora
 
 ## What goes to the agent and its AI provider
 
-The agent the user chose (Claude, Codex, Pi...) runs on the user's computer and talks to its own AI provider under that provider's terms. Before the first conversation the panel asks the user's consent, once, for what it sends to the agent:
+The agent the user chose (Claude, Codex, Pi...) runs on the user's computer and talks to its own AI provider under that provider's terms. The panel sends to the agent:
 
 - the user's messages, and the results of the tools the agent calls in PixInsight (measurements, view names, file and folder names, the names of Nebulis objects and nights);
 - the PixInsight context: the active view and the open images' names, sizes and files;
-- small JPEG previews of images (`save_preview`), only if the user allows it (Settings: *Send image previews to the agent*). Off, the user still sees the previews in PixInsight and in the panel; the agent works from the measurements.
+- small JPEG previews of images (`save_preview`), so the agent can look at its work.
 
 Nothing is sent to Astroagent's author. There is no telemetry.
 
@@ -27,7 +27,7 @@ Nothing is sent to Astroagent's author. There is no telemetry.
 
 ## Code the agent writes
 
-`run_pjsr` (JavaScript the agent wrote) is off by default. The user may turn it on in Settings (*Let the agent write scripts*); each script then waits for their approval, with its code shown.
+`run_pjsr` runs JavaScript the agent wrote, for what no dedicated tool does. With *Astroagent's tools only*, the first script waits for the user's approval, with its code shown (*Run once*, *Allow for this conversation* or *Decline*).
 
 ## Files outside PixInsight's installation
 

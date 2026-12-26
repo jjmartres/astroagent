@@ -244,13 +244,10 @@ img.preview { display:block; max-width:100%; max-height:420px; margin:0 0 12px 1
       with no shell and no access to your files. Unchecked, it keeps its own tools too. Every stage of a processing
       has its own tool (environment check, Nebulis reading and download, local folders, plate solving, mosaics,
       PixelMath, stretches, masks, gates...). What changes your Nebulis library (sub verdicts, publishing, the project archive)
-      always waits for your <i>Approve</i>. Some agents (Codex) cannot be kept to Astroagent's tools yet: Settings
+      always waits for your <i>Approve</i>. When no tool does what is needed, the agent writes a script
+      (<code>run_pjsr</code>); with Astroagent's tools only, it waits for you: <i>Run once</i>, <i>Allow for this
+      conversation</i> or <i>Decline</i>. Some agents (Codex) cannot be kept to Astroagent's tools yet: Settings
       and the conversation say so.</li>
-    <li><b>Let the agent write scripts</b> (off by default): the agent may also send JavaScript it wrote
-      (<code>run_pjsr</code>), which could do anything PixInsight can; each script waits for you: <i>Run once</i>,
-      <i>Allow for this conversation</i> or <i>Decline</i>.</li>
-    <li><b>Send image previews to the agent</b>: the small JPEGs of <code>save_preview</code> go to the agent (and its
-      AI provider) so it can look at its work. Off, you still see them; the agent works from the measurements.</li>
     <li><b>Web access</b> (with Astroagent's tools only): the agent keeps its web search and page reading (for Claude),
       to look up a telescope's page or a filter's curve; still no shell and no file access. An agent without web
       tools asks you instead.</li>

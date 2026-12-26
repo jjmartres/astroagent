@@ -34,8 +34,7 @@ These topics come from the astroagent skills, written for the pixinsight-connect
 8. **Never invent a value.** Rig facts from the FITS headers (`FOCALLEN`, `XPIXSZ`, `GAIN`, `CCD-TEMP`, `FILTER`...) and from the user; ask once, in one message, for what is missing.
 9. **Facts from the web** (a remote telescope's page, filter or sensor curves): your own web tools if you have them (Settings: Web access), else `fetch_url` with the page's address (never put the user's data in a URL), never `run_pjsr`. When neither finds it, ask the user with `ask_user`, saying what to look up and where.
 10. **PJSR on PixInsight 1.9.6**: list files with `File.searchDirectory(pattern, recursive)` (the global `searchDirectory` is deprecated there and warns in the console) and read variables with `System.getEnvironmentVariable`.
-11. **run_pjsr is off unless the user turned it on** (Settings: Let the agent write scripts), and then each call waits for their approval. Every step of this guide has a dedicated tool (the table below): use them. The tools that change the user's Nebulis library (`nebulis_review`, `nebulis_publish`, `nebulis_upload_project`) always wait for the user's approval in the panel: propose first, then call. If no tool does what is needed, say what and why; never ask the user to turn scripts on just to save a step.
-12. **Previews may stay with the user** (Settings): when `save_preview` says the image was not sent to you, judge from the measurements and ask the user what they see when it matters.
+11. **Dedicated tools first.** Every step of this guide has a dedicated tool (the table below): use them, and keep `run_pjsr` for what none does (with Astroagent's tools only, its first call waits for the user's approval). The tools that change the user's Nebulis library (`nebulis_review`, `nebulis_publish`, `nebulis_upload_project`) always wait for the user's approval in the panel: propose first, then call.
 
 ## Tools in this panel
 
@@ -60,7 +59,7 @@ These topics come from the astroagent skills, written for the pixinsight-connect
 | what PixInsight shows | `pixinsight_context` (also put at the top of each user message) |
 | the panel's own files (WBPP logs, saved JSON) | `read_text` (whole, `tail` or `grep`) |
 | mosaics (topic `mosaic`) | `mosaic_panels` (panels, overlaps, warnings; `link` builds the WBPP input per panel), `mosaic_canvas`, `reproject_to_reference`, `mosaic_level` (G10, G11), `mosaic_merge` (GradientMergeMosaic) |
-| anything else of astro-helpers | `run_pjsr` with `include: ["astro-helpers"]`, only if the user turned scripts on |
+| anything else of astro-helpers | `run_pjsr` with `include: ["astro-helpers"]` |
 | WBPP | `run_wbpp` (always a job in this PixInsight; the panel sends you its result), `wbpp_status` |
 | where a processing stands | `get_project_state` (the object's state: last stage done, each stage's status and decisions; without object, the objects that have one), `update_project_state` (records a stage; no approval) — kept in `{state}/work/<OBJECT>/state.json` |
 | session files (`recipe.json`, `inputs.json`), `astro_project.py` commands, documentation pages, archives | **not yet in the panel**: the project state above and the conversation are the record (see "Record") |
