@@ -52,6 +52,18 @@ struct ProjectDoc
 ProjectDoc BuildProjectDoc( const std::string& stateRoot, const std::string& workspaceRoot, const std::string& object,
                             const std::string& author, const std::string& now = std::string() );
 
+// The local export (export_local, Settings: Export folder): AstroBin's form fields and an r/astrophotography post,
+// from the state, with the texts the agent gives (in the object's publish_language). Never a site's coordinates.
+struct LocalExportText
+{
+   std::string title, description;   // description: AstroBin's description, the post's own words (empty: a placeholder)
+   std::string imageFile;            // the image to upload (<NAME>.jpg)
+   std::string subjectType;          // AstroBin's subject type, empty: DEEP_SKY
+   std::string dataSource;           // AstroBin's data source, empty: BACKYARD, or AMATEUR_HOSTING with a provider
+};
+std::string AstrobinJSON( const mjson::Value& state, const LocalExportText& text, const std::string& pixinsightVersion );
+std::string RedditPost( const mjson::Value& state, const LocalExportText& text, const std::string& pixinsightVersion );
+
 } // namespace astroagent
 
 #endif // __ProjectDoc_h

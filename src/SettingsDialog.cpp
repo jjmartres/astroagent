@@ -43,6 +43,8 @@ void PanelSettings::Load( bool toolsOnlyDefault )
       workspace = ToUTF8( s );
    if ( pcl::Settings::Read( "Author", s ) )
       author = ToUTF8( s );
+   if ( pcl::Settings::Read( "ExportFolder", s ) )
+      exportDir = ToUTF8( s );
    tidyWorkspace = true;
    if ( pcl::Settings::Read( "TidyWorkspace", b ) )
       tidyWorkspace = b;
@@ -59,6 +61,7 @@ void PanelSettings::Save() const
    pcl::Settings::Write( "Npx", FromUTF8( npx ) );
    pcl::Settings::Write( "Workspace", FromUTF8( workspace ) );
    pcl::Settings::Write( "Author", FromUTF8( author ) );
+   pcl::Settings::Write( "ExportFolder", FromUTF8( exportDir ) );
    pcl::Settings::Write( "TidyWorkspace", tidyWorkspace );
    pcl::Settings::Write( "SoundWhenWaiting", soundWhenWaiting );
    for ( const auto& p : agentPaths )
@@ -187,6 +190,26 @@ SettingsDialog::SettingsDialog( const astroagent::AgentConfig& agents, const Pan
    WorkspaceHint_Sizer.AddUnscaledSpacing( labelWidth + LogicalPixelsToPhysical( 6 ) );
    WorkspaceHint_Sizer.Add( WorkspaceHint_Label, 100 );
 
+   Export_Label.SetText( "Export folder:" );
+   Export_Label.SetFixedWidth( labelWidth );
+   Export_Label.SetTextAlignment( TextAlign::Right | TextAlign::VertCenter );
+   Export_Edit.SetText( FromUTF8( m_settings.exportDir ) );
+   Export_Edit.SetToolTip( "<p>At the end of a processing, the final files (XISF, TIFF, full-size and web JPEG), "
+                           "astrobin.json and reddit_post.md are copied to &lt;folder&gt;/&lt;object&gt;/. "
+                           "{year} in the path is replaced by the year, e.g. ~/Astro/library/{year}.</p>" );
+   Export_ToolButton.SetIcon( ScaledResource( ":/browser/select-file.png" ) );
+   Export_ToolButton.SetScaledFixedSize( 22, 22 );
+   Export_ToolButton.SetToolTip( "<p>Choose the export folder.</p>" );
+   Export_ToolButton.OnClick( (Button::click_event_handler)&SettingsDialog::e_Click, *this );
+   Export_Sizer.SetSpacing( 6 );
+   Export_Sizer.Add( Export_Label );
+   Export_Sizer.Add( Export_Edit, 100 );
+   Export_Sizer.Add( Export_ToolButton );
+   ExportHint_Label.SetText( "Optional: the finals, astrobin.json and reddit_post.md in <folder>/<object>/ ({year} allowed)" );
+   ExportHint_Label.SetStyleSheet( HINT_STYLE );
+   ExportHint_Sizer.AddUnscaledSpacing( labelWidth + LogicalPixelsToPhysical( 6 ) );
+   ExportHint_Sizer.Add( ExportHint_Label, 100 );
+
    Author_Label.SetText( "Author:" );
    Author_Label.SetFixedWidth( labelWidth );
    Author_Label.SetTextAlignment( TextAlign::Right | TextAlign::VertCenter );
@@ -255,6 +278,9 @@ SettingsDialog::SettingsDialog( const astroagent::AgentConfig& agents, const Pan
    EnvGroup_Sizer.AddSpacing( 4 );
    EnvGroup_Sizer.Add( Workspace_Sizer );
    EnvGroup_Sizer.Add( WorkspaceHint_Sizer );
+   EnvGroup_Sizer.AddSpacing( 4 );
+   EnvGroup_Sizer.Add( Export_Sizer );
+   EnvGroup_Sizer.Add( ExportHint_Sizer );
    EnvGroup_Sizer.AddSpacing( 4 );
    EnvGroup_Sizer.Add( Author_Sizer );
    EnvGroup_Sizer.Add( AuthorHint_Sizer );
@@ -370,6 +396,16 @@ void SettingsDialog::e_Click( Button& sender, bool )
       if ( d.Execute() )
          Workspace_Edit.SetText( d.Directory() );
    }
+   else if ( sender == Export_ToolButton )
+   {
+      GetDirectoryDialog d;
+      d.SetCaption( "Astroagent: export folder" );
+      String now = Export_Edit.Text().Trimmed();
+      if ( !now.IsEmpty() && now.Find( "{year}" ) == String::notFound )
+         d.SetInitialPath( now );
+      if ( d.Execute() )
+         Export_Edit.SetText( d.Directory() );
+   }
    else if ( sender == EditAgents_PushButton )
    {
       if ( m_editAgents != nullptr )
@@ -386,6 +422,7 @@ void SettingsDialog::e_Click( Button& sender, bool )
       m_settings.npx = ToUTF8( Npx_Edit.Text().Trimmed() );
       m_settings.workspace = ToUTF8( Workspace_Edit.Text().Trimmed() );
       m_settings.author = ToUTF8( Author_Edit.Text().Trimmed() );
+      m_settings.exportDir = ToUTF8( Export_Edit.Text().Trimmed() );
       m_settings.tidyWorkspace = Tidy_CheckBox.IsChecked();
       m_settings.soundWhenWaiting = Sound_CheckBox.IsChecked();
       Ok();

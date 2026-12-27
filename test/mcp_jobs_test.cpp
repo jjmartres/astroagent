@@ -326,6 +326,24 @@ static void ProjectDocTests()
              r["tool"]["name"].s == "PixInsight" && r["target"]["name"].s == "M20" &&
              r["createdAt"].s == "2026-12-25T00:00:00Z" && r["summary"].s.find( "EQUIPMENT\n" ) != std::string::npos,
              "the Nebulis report: format, tool, target, summary on lines: " + json.substr( 0, 300 ) );
+      {
+         LocalExportText lt;
+         lt.title = "Trifid Nebula (M20)";
+         lt.imageFile = "M20_HOG_2026-12-25.jpg";
+         mjson::Value ab;
+         std::string a = AstrobinJSON( st, lt, "1.9.6" ), post = RedditPost( st, lt, "1.9.6" );
+         Check( mjson::Parse( a, ab ) && ab["title"].s == "Trifid Nebula (M20)" && ab["subject_type"].s == "DEEP_SKY" &&
+                ab["imaging_telescopes"].a.size() == 1 && ab["filters"].a.size() == 2 &&
+                ab["acquisition_details"].a.size() == 2 && ab["acquisition_details"].a[0]["number"].n == 26 &&
+                ab["software"].a[0]["name"].s == "PixInsight" && ab["first_acquisition_date"].s == "2022-04-30",
+                "astrobin.json from the state: " + a.substr( 0, 300 ) );
+         Check( post.find( "## Title\n\nTrifid Nebula (M20)" ) != std::string::npos &&
+                post.find( "`M20_HOG_2026-12-25.jpg`" ) != std::string::npos &&
+                post.find( "Ha: 26 \xC3\x97 600 s" ) != std::string::npos && post.find( "PixInsight 1.9.6" ) != std::string::npos,
+                "reddit_post.md from the state: " + post.substr( 0, 400 ) );
+         Check( (a + post).find( "Astroagent" ) == std::string::npos && (a + post).find( "astroagent" ) == std::string::npos &&
+                (a + post).find( "latitude" ) == std::string::npos, "the local export names neither the panel nor a site" );
+      }
       const mjson::Value& stages = r["stages"];
       Check( stages.a.size() == 2 && stages.a[0]["name"].s.compare( 0, 3, "1. " ) == 0 &&
              stages.a[1]["name"].s == "5. Stack (WBPP)" && stages.a[1]["decision"].s == "accepted" &&

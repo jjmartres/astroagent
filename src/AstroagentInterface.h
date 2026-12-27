@@ -177,6 +177,7 @@ private:
    std::string BuildCompare( const std::vector<std::string>& views, const std::vector<std::string>& labels );
    bool CloseCompare();
    astroagent::ToolResult ArchiveProject( const mjson::Value& args );
+   astroagent::ToolResult ExportLocal( const mjson::Value& args );   // Settings: Export folder
    void WriteSessionSnapshot( const std::string& html );
    void HideIcons();   // Settings: Tidy the workspace; when the agent is ready and after load_project
    std::string      m_chosenResume;         // the project conversation the user chose to resume (resumeChoices)

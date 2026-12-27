@@ -24,7 +24,7 @@ The earlier Claude Code plugin is archived as [astroagent-classic](https://githu
 - **You stay in control**: choices come as cards in the panel (the recommended option first); what changes your Nebulis library waits for your *Approve*; when no tool fits, the agent writes a script, and with Astroagent's tools only the first one waits for you.
 - **Images in PixInsight**: the view being worked on comes to the front, candidates are shown side by side in one comparison image, previews appear in the conversation.
 - **Sessions that resume**: each object keeps its state (stages done, decisions, the capture); the PixInsight project is saved with its history, a description and a documentation page; *File → Load Project* or the panel's *Sessions* page takes you back where you were.
-- **Delivery**: the finals, a web JPEG, and a project archive (the PixInsight project, the finals, the documentation page, the conversation) ready to store in Nebulis. What Nebulis shows is in English, or in the conversation's language if you choose it (asked once per object), and names PixInsight, not Astroagent.
+- **Delivery**: the finals (XISF, TIFF, a full-size and a web JPEG), copied with `astrobin.json` and `reddit_post.md` to your own export folder if you set one, and a project archive (the PixInsight project, the finals, the documentation page, the conversation) ready to store in Nebulis. What Nebulis shows is in English, or in the conversation's language if you choose it (asked once per object), and names PixInsight, not Astroagent.
 
 ## How a session runs
 
@@ -80,7 +80,7 @@ Four campaigns processed with astroagent before it became a module (with the Cla
    npm install --prefix ~/.astroagent/adapters @agentclientprotocol/claude-agent-acp
    ```
    (`pi-acp` for Pi or fw, `@zed-industries/codex-acp` for Codex; `npm install -g` works too; an installed adapter is always used first.) Sign in to the agent itself once (`claude` for Claude).
-6. **First conversation**: the panel asks once what it may send to the agent (with or without image previews), then the agent starts.
+6. **First conversation**: pick the agent in Settings (and an export folder if you want the finals in your own library), then write what you want.
 
 Keep a copy of the PixInsight version the module works with: a future PixInsight may refuse to run the scripts the panel's tools rely on.
 
@@ -95,6 +95,7 @@ Open the panel, pick the agent in *Settings*, and write what you want: *"start p
 | Web access | With tools only, Claude keeps its web search and page reading |
 | Programs folder | Where the agent's adapter and Node.js are, if not in the usual folders |
 | Workspace | Where the tools write: `agentic/` (working files) and `output/` (results) |
+| Export folder | Optional: at stage 11 the finals (XISF, TIFF, full-size and web JPEG), `astrobin.json` and `reddit_post.md` are copied to `<folder>/<object>/`; `{year}` in the path becomes the year |
 | Author | Your name, on the saved PixInsight projects |
 | Tidy the workspace | The view being worked on in front after each tool, the console hidden |
 | Sound | A chime when the agent waits for you |
@@ -112,7 +113,7 @@ What the panel sends, connects to, runs and writes is listed in [`docs/CONNECTIO
 
 ## Status
 
-Version 1.0.5. Built and used on macOS (Apple silicon) with PixInsight 1.9.6. M20 (HOG) and NGC 6188 were processed end to end in the panel with Claude. The tools added last (environment, Nebulis, local folders, gates, PixelMath, masks, stretch, registration, subframes, `fetch_url`) have not all run in a full session yet; the self-test (`astroagent_selftest`) runs most of them on a synthetic image.
+Version 1.0.6. Built and used on macOS (Apple silicon) with PixInsight 1.9.6. M20 (HOG) and NGC 6188 were processed end to end in the panel with Claude. The tools added last (environment, Nebulis, local folders, gates, PixelMath, masks, stretch, registration, subframes, `fetch_url`) have not all run in a full session yet; the self-test (`astroagent_selftest`) runs most of them on a synthetic image.
 
 ## Credits
 

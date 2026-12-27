@@ -31,6 +31,7 @@ struct PanelSettings
    std::string                        npx;         // a folder searched first for the adapter and Node.js, empty: the usual ones
    std::string                        workspace;   // where the tools write, empty: <home>/Astroagent
    std::string                        author;      // the PixInsight projects' author, empty: none
+   std::string                        exportDir;   // export_local's folder ({year} replaced), empty: no local export
    bool                               soundWhenWaiting = true;   // a chime when the agent waits for the user
    bool                               tidyWorkspace = true;   // console hidden, working view in front (WorkspaceTidy.h)
 
@@ -93,6 +94,12 @@ private:
          ToolButton      Workspace_ToolButton;
       HorizontalSizer WorkspaceHint_Sizer;
          Label           WorkspaceHint_Label;
+      HorizontalSizer Export_Sizer;
+         Label           Export_Label;
+         Edit            Export_Edit;
+         ToolButton      Export_ToolButton;
+      HorizontalSizer ExportHint_Sizer;
+         Label           ExportHint_Label;
       HorizontalSizer Author_Sizer;
          Label           Author_Label;
          Edit            Author_Edit;

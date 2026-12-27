@@ -305,12 +305,13 @@ var AA = (function () {
     });
 
   def("export_image",
-    "Write an image to a file in the workspace's output or state folder. A relative file_path is resolved under the output folder; an absolute one must lie inside the output or state folder, and a path anywhere else is refused. Format comes from the extension: .tif/.tiff, .png, .jpg/.jpeg, .xisf, .fits. TIFF and PNG default to 16-bit, JPEG to 8-bit; use 32 for float. The file keeps the image's FITS keywords, astrometric solution and view properties (formats that cannot store them drop them). The working image is not changed. Missing parent folders are created. long_side writes a reduced copy (the web JPEG: long_side 2048); never resample with run_pjsr for an export.",
+    "Write an image to a file in the workspace's output or state folder. A relative file_path is resolved under the output folder; an absolute one must lie inside the output or state folder, and a path anywhere else is refused. Format comes from the extension: .tif/.tiff, .png, .jpg/.jpeg, .xisf, .fits. TIFF and PNG default to 16-bit, JPEG to 8-bit; use 32 for float. The file keeps the image's FITS keywords, astrometric solution and view properties (formats that cannot store them drop them). The working image is not changed. Missing parent folders are created. long_side writes a reduced copy (the web JPEG: long_side 2048); never resample with run_pjsr for an export. quality sets a JPEG's quality (the full-size JPEG for AstroBin and Reddit: 95).",
     { type: "object", properties: {
         view_id: { type: "string", description: "View ID to export" },
         file_path: { type: "string", description: "Output file path: relative to the output folder, or absolute inside the output or state folder" },
         bits: { type: "number", enum: [8, 16, 32], description: "Sample depth for tif/png/xisf/fits (default 16 for tif/png, 32 otherwise)" },
-        long_side: { type: "number", description: "Reduce the written copy so its longer side is this many pixels (e.g. 2048 for the web); never enlarges" } },
+        long_side: { type: "number", description: "Reduce the written copy so its longer side is this many pixels (e.g. 2048 for the web); never enlarges" },
+        quality: { type: "integer", description: "JPEG quality, 1 to 100 (default: PixInsight's JPEG setting)" } },
       required: ["view_id", "file_path"] },
     function (a, env) {
       var ext = extOf(a.file_path);
@@ -343,14 +344,29 @@ var AA = (function () {
           S.executeOn(c.mainView);
         }
         if (File.exists(file)) File.remove(file);
-        if (!c.saveAs(file, false, false, false, false)) throw new Error("PixInsight did not write " + file + " (saveAs returned false)");
+        var withQuality = false;
+        if (jpeg && given(a, "quality")) {
+          var q = int(a.quality, 95, "quality");
+          if (q < 1 || q > 100) return { isError: true, text: "quality must be 1 to 100." };
+          try {   // the JPEG format's own hint; the ICC profile goes with it
+            var fi = new FileFormatInstance(new FileFormat(".jpg", false/*read*/, true/*write*/));
+            if (fi.create(file, "quality " + q)) {
+              try { if (c.iccProfile) fi.writeICCProfile(c.iccProfile); } catch (e) {}
+              withQuality = fi.writeImage(c.mainView.image);
+              fi.close();
+            }
+          } catch (e) { withQuality = false; }
+          if (!withQuality && File.exists(file)) File.remove(file);
+        }
+        if (!withQuality && !c.saveAs(file, false, false, false, false)) throw new Error("PixInsight did not write " + file + " (saveAs returned false)");
       } finally {
         c.forceClose();
       }
       if (!File.exists(file)) throw new Error("File was not written");
       var size = new FileInfo(file).size;
       return { text: "Wrote " + file + " (" + (size / 1048576).toFixed(1) + " MB, " + (jpeg ? "8" : bits) + "-bit" +
-                     (scale < 1 ? ", long side " + Math.round(longSide * scale) + " px" : "") + ")." };
+                     (scale < 1 ? ", long side " + Math.round(longSide * scale) + " px" : "") +
+                     (withQuality ? ", quality " + a.quality : jpeg && given(a, "quality") ? ", quality not applied: PixInsight's JPEG setting used" : "") + ")." };
     });
 
   // ---------------------------------------------------------------- previews

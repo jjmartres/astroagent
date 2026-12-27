@@ -120,6 +120,7 @@ static const char* NATIVE_TOOLS_JSON = R"([
  {"name":"solve_image","description":"Plate-solve an image with PixInsight's ImageSolver (its engine, no dialog): the best local Gaia database, or online when none is installed, with distortion correction as set in ImageSolver. Writes the astrometric solution to the view, then copies it to copy_to (views aligned on it, same geometry: the other masters). Gate G3 reads the result.","inputSchema":{"type":"object","properties":{"id":{"type":"string","description":"The view to solve."},"ra":{"type":"number","description":"Approximate centre, right ascension in degrees (default: from the image's metadata)."},"dec":{"type":"number","description":"Approximate centre, declination in degrees."},"focal":{"type":"number","description":"Focal length in mm (default: from the metadata)."},"pixel":{"type":"number","description":"Pixel size in µm, of the image as it is (binning included)."},"copy_to":{"type":"array","items":{"type":"string"},"description":"Views that receive the same solution."},"distortion":{"type":"boolean","description":"Distortion correction (a spline model): default as set in ImageSolver. false for a mosaic's central panel before mosaic_canvas: a distortion model cannot be extended beyond the image, so the canvas would lose the solution."}},"required":["id"]}},
  {"name":"fetch_url","description":"Read a web page or a small text file (http or https, GET): a remote telescope's page, a filter's or a sensor's data. HTML comes back as plain text. For agents without their own web tools; never send the user's data in the URL.","inputSchema":{"type":"object","properties":{"url":{"type":"string","description":"The address, http:// or https://."},"max_chars":{"type":"integer","description":"Longest text returned (default 20000, at most 100000)."}},"required":["url"]}},
  {"name":"archive_project","description":"Build the project archive for Nebulis at stage 12: one .zip (files stored as they are, no size limit) in {output}/<object>/ holding the PixInsight project (saved first if images changed), the final files ({output}/<object>/final), the documentation page and the session: the conversation as the panel shows it and the object's state. Returns the archive's path and the NebulisAPI.uploadProject call to send it, as an async run_pjsr job, once the user approved.","inputSchema":{"type":"object","properties":{"object":{"type":"string","description":"The object, as in update_project_state (default: this conversation's object)."},"name":{"type":"string","description":"The archive's name, without _processing.zip: <OBJECT>_<PALETTE>_<YYYY-MM-DD>, e.g. M20_HOG_2026-12-25 (default: the object)."}}}},
+ {"name":"export_local","description":"Stage 11, when the user has set an Export folder in Settings: copy the final files of <name> ({output}/<object>/final/<name>.xisf, .tif, .jpg, _web.jpg) to <export folder>/<object>/ and write astrobin.json (AstroBin's form fields) and reddit_post.md (an r/astrophotography post) there, built from the object's state with your title and description (in the object's publish_language; never name Astroagent, the panel or the agent). Never a site's coordinates. Existing files are kept unless replace is true: ask the user first.","inputSchema":{"type":"object","properties":{"object":{"type":"string","description":"The object (default: this conversation's object)."},"name":{"type":"string","description":"<OBJECT>_<PALETTE>_<YYYY-MM-DD>, as exported."},"title":{"type":"string","description":"The image's title, e.g. Pleiades (M45)."},"description":{"type":"string","description":"A few sentences on the object and the data, for AstroBin's description and the post (empty: a placeholder for the user's own words)."},"subject_type":{"type":"string","description":"AstroBin's subject type (default DEEP_SKY)."},"data_source":{"type":"string","description":"AstroBin's data source (default BACKYARD, or AMATEUR_HOSTING with a remote provider)."},"astrobin":{"type":"boolean","description":"Write astrobin.json (default true)."},"reddit":{"type":"boolean","description":"Write reddit_post.md (default true)."},"replace":{"type":"boolean","description":"Overwrite files already there (default false)."}},"required":["name","title"]}},
  {"name":"arrange_workspace","description":"Arrange PixInsight's workspace for the user: the views in show are brought to the front (the first one on top, the others behind it: they overlap, a module cannot place windows side by side) and zoomed to fit (a hidden view is shown again), the other views are hidden (still open: the View Explorer and pixinsight_context list them), the Process Console is hidden or shown. Display only, never the pixels. After each tool the panel already puts the view being worked on in front (Settings: Tidy the workspace); call this to bring back views the user wants to look at in turn (they overlap: the user switches with the view list), or a view the user asks for; with compare, the views are side by side in one image.","inputSchema":{"type":"object","properties":{"show":{"type":"array","items":{"type":"string"},"description":"View ids, the first one on top."},"hide_others":{"type":"boolean","description":"Hide the other views (default true)."},"fit":{"type":"boolean","description":"Zoom the shown views to fit (default true)."},"console":{"type":"string","enum":["hide","show"],"description":"Hide or show the Process Console."},"compare":{"type":"boolean","description":"Instead, build one image, __aa_compare, holding the views in show side by side (2 to 6, left to right, reduced to one height, each as the user sees it with its screen stretch), and show it alone; the views stay open, hidden. Use it to compare candidates. The panel closes it when a tool next changes an image. Default false."},"labels":{"type":"array","items":{"type":"string"},"description":"With compare: a short label above each view (default its id), e.g. A: arcsinh (recommended)."}},"required":["show"]}},
  {"name":"pixinsight_context","description":"The active view, the open images (size, colour, bit depth, STF, plate solution, file, previews) and the astroagent project folder of the active image.","inputSchema":{"type":"object","properties":{}}}
 ])";
@@ -1094,6 +1095,119 @@ void AstroagentInterface::WriteSessionSnapshot( const std::string& html )
    out << html;
 }
 
+// PixInsight's version as people write it: 1.9.6.
+static std::string PixInsightVersionText()
+{
+   return std::to_string( PixInsightVersion::Major() ) + "." + std::to_string( PixInsightVersion::Minor() ) + "." +
+          std::to_string( PixInsightVersion::Release() );
+}
+
+// export_local: the finals of <name>, astrobin.json and reddit_post.md in <Settings: Export folder>/<object>/.
+astroagent::ToolResult AstroagentInterface::ExportLocal( const mjson::Value& args )
+{
+   std::string root = m_settings.exportDir;
+   if ( root.empty() )
+      return { "No export folder: the user can choose one in Settings (Export folder). The finals stay in "
+               "{output}/<object>/final.", true };
+   const std::string object = args["object"].IsString() && !args["object"].s.empty() ? args["object"].s : m_projectObject;
+   if ( !astroagent::ValidObjectName( object ) )
+      return { "No object: give object (as in update_project_state).", true };
+   const std::string name = args["name"].s;
+   if ( name.empty() || name.find_first_of( "/\\" ) != std::string::npos || name[0] == '.' )
+      return { "Give name, the exported files' name without extension (<OBJECT>_<PALETTE>_<YYYY-MM-DD>).", true };
+   if ( root.compare( 0, 2, "~/" ) == 0 )
+      root = std::string( File::HomeDirectory().ToUTF8().c_str() ) + root.substr( 1 );
+   {
+      char year[8];
+      time_t t = time( nullptr );
+      strftime( year, sizeof year, "%Y", localtime( &t ) );
+      for ( size_t at; (at = root.find( "{year}" )) != std::string::npos; )
+         root.replace( at, 6, year );
+   }
+   while ( root.size() > 1 && root.back() == '/' )
+      root.pop_back();
+   namespace fs = std::filesystem;
+   auto P = []( const std::string& s ) { return fs::path( std::u8string( s.begin(), s.end() ) ); };
+   std::error_code ec;
+   const astroagent::WbppPaths paths = WbppPathsNow();
+   const std::string finalDir = paths.outputRoot + "/" + object + "/final";
+   std::vector<std::string> finals;   // file names
+   for ( fs::directory_iterator it( P( finalDir ), ec ), end; !ec && it != end; it.increment( ec ) )
+   {
+      if ( !it->is_regular_file( ec ) )
+         continue;
+      std::u8string u = it->path().filename().u8string();
+      std::string f( u.begin(), u.end() );
+      if ( f.size() > name.size() && f.compare( 0, name.size(), name ) == 0 && (f[name.size()] == '.' || f[name.size()] == '_') )
+         finals.push_back( f );
+   }
+   std::sort( finals.begin(), finals.end() );
+   if ( finals.empty() )
+      return { "No final file named " + name + ".* in " + finalDir + ": export them first (stage 11, export_image).", true };
+   const bool astrobin = !args["astrobin"].IsBool() || args["astrobin"].b;
+   const bool reddit = !args["reddit"].IsBool() || args["reddit"].b;
+   const bool replace = args["replace"].IsBool() && args["replace"].b;
+   const std::string dest = root + "/" + object;
+   std::vector<std::string> writes = finals;
+   if ( astrobin )
+      writes.push_back( "astrobin.json" );
+   if ( reddit )
+      writes.push_back( "reddit_post.md" );
+   if ( !replace )
+   {
+      std::string there;
+      for ( const std::string& f : writes )
+         if ( fs::exists( P( dest + "/" + f ), ec ) )
+            there += (there.empty() ? "" : ", ") + f;
+      if ( !there.empty() )
+         return { "Already in " + dest + ": " + there + ". Nothing was written. Ask the user, then call again with "
+                  "replace true to overwrite them, or export under another name.", true };
+   }
+   fs::create_directories( P( dest ), ec );
+   if ( !fs::is_directory( P( dest ), ec ) )
+      return { "The export folder " + dest + " could not be created.", true };
+   Status( "exporting to " + dest, "busy" );
+   std::string written, failed;
+   for ( const std::string& f : finals )
+   {
+      std::error_code e;
+      fs::copy_file( P( finalDir + "/" + f ), P( dest + "/" + f ), fs::copy_options::overwrite_existing, e );
+      (e ? failed : written) += std::string( (e ? failed : written).empty() ? "" : ", " ) + f;
+   }
+   if ( astrobin || reddit )
+   {
+      mjson::Value state;
+      std::ifstream in( P( paths.stateRoot + "/work/" + object + "/state.json" ), std::ios::binary );
+      std::stringstream ss;
+      ss << in.rdbuf();
+      mjson::Parse( ss.str(), state );
+      astroagent::LocalExportText t;
+      t.title = args["title"].s;
+      t.description = args["description"].s;
+      t.subjectType = args["subject_type"].s;
+      t.dataSource = args["data_source"].s;
+      t.imageFile = std::find( finals.begin(), finals.end(), name + ".jpg" ) != finals.end() ? name + ".jpg" :
+                    std::find( finals.begin(), finals.end(), name + "_web.jpg" ) != finals.end() ? name + "_web.jpg" : std::string();
+      const std::string pi = PixInsightVersionText();
+      auto write = [&]( const std::string& f, const std::string& text ) {
+         std::ofstream out( P( dest + "/" + f ), std::ios::binary | std::ios::trunc );
+         out << text;
+         (out.good() ? written : failed) += std::string( (out.good() ? written : failed).empty() ? "" : ", " ) + f;
+      };
+      if ( astrobin )
+         write( "astrobin.json", astroagent::AstrobinJSON( state, t, pi ) );
+      if ( reddit )
+         write( "reddit_post.md", astroagent::RedditPost( state, t, pi ) );
+   }
+   Status( "thinking", "busy" );
+   std::string text = "Exported to " + dest + ": " + (written.empty() ? "nothing" : written) + ".";
+   if ( !failed.empty() )
+      text += " Not written: " + failed + ".";
+   if ( std::find( finals.begin(), finals.end(), name + ".jpg" ) == finals.end() )
+      text += " No full-size JPEG (" + name + ".jpg): export_image with quality 95 writes it, then call again with replace true.";
+   return { text, !failed.empty() };
+}
+
 // archive_project: the PixInsight project, the finals, the documentation page and the session in one stored zip.
 astroagent::ToolResult AstroagentInterface::ArchiveProject( const mjson::Value& args )
 {
@@ -1133,7 +1247,7 @@ astroagent::ToolResult AstroagentInterface::ArchiveProject( const mjson::Value& 
             names.push_back( f.name );
          const std::string report = work + "/nebulis-report.json";
          std::ofstream out( fs::path( std::u8string( report.begin(), report.end() ) ), std::ios::binary | std::ios::trunc );
-         out << astroagent::NebulisReport( state, names, PixInsightVersion::AsString().ToUTF8().c_str() );
+         out << astroagent::NebulisReport( state, names, PixInsightVersionText() );
          if ( out.good() )
          {
             out.close();
@@ -1494,6 +1608,8 @@ astroagent::ToolResult AstroagentInterface::RunTool( const std::string& name, co
    }
    if ( name == "archive_project" )
       return ArchiveProject( args );
+   if ( name == "export_local" )
+      return ExportLocal( args );
    if ( name == "pixinsight_context" )
       return { PixInsightContext(), false };
    if ( name == "get_guide" )
