@@ -34,7 +34,7 @@ std::string WorkTime( const mjson::Value& state );
 // the summary (the project description), the stages (decisions as measurements, the note, the first preview the
 // archive holds), the final files and the conversation as its log. archived: the archive's entry names.
 std::string NebulisReport( const mjson::Value& state, const std::vector<std::string>& archived,
-                           const std::string& toolVersion, const std::string& now = std::string() );
+                           const std::string& toolVersion, const std::string& now = std::string() );   // toolVersion: PixInsight's
 
 // The page, from the state (previews: the file names under img/ for each stage, as BuildProjectDoc copied them).
 std::string ProjectDocHTML( const mjson::Value& state, const std::string& author, const std::string& now );

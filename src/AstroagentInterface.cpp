@@ -10,6 +10,7 @@
 #include "WorkspaceTidy.h"
 #include "ZipWriter.h"
 
+#include <pcl/Version.h>
 #include <pcl/Console.h>
 #include <pcl/File.h>
 #include <pcl/ErrorHandler.h>
@@ -92,7 +93,8 @@ static const char* PANEL_INSTRUCTIONS =
    "What Nebulis shows (nebulis_publish's title and history, nebulis_upload_project's title and notes) is written in the "
    "object's publish_language: before the first of them, if the conversation is not in English and the object's state "
    "has no publish_language decision, ask the user with ask_user (English, recommended, or the conversation's language) "
-   "and record the answer with update_project_state; keep to it for that object. Write the object's state (capture, "
+   "and record the answer with update_project_state; keep to it for that object. Never name Astroagent, the panel or "
+   "the agent in those texts, in archive names or in the object's state: the image was processed in PixInsight. Write the object's state (capture, "
    "decisions) in English: the project's description, documentation page and Nebulis report are built from it. For facts from the web (a remote telescope's page, filter or sensor curves, "
    "an object's data), use your own web tools if you have them, else fetch_url; when neither finds it, ask the user "
    "with ask_user, saying what to look up and where. If the user declines a call, do not send it again unchanged. In run_pjsr code, mcpProgress(text) reports progress "
@@ -1131,7 +1133,7 @@ astroagent::ToolResult AstroagentInterface::ArchiveProject( const mjson::Value& 
             names.push_back( f.name );
          const std::string report = work + "/nebulis-report.json";
          std::ofstream out( fs::path( std::u8string( report.begin(), report.end() ) ), std::ios::binary | std::ios::trunc );
-         out << astroagent::NebulisReport( state, names, ASTROAGENT_PANEL_VERSION );
+         out << astroagent::NebulisReport( state, names, PixInsightVersion::AsString().ToUTF8().c_str() );
          if ( out.good() )
          {
             out.close();
