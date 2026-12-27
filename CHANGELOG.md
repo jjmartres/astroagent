@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.7 (2026-12-27)
+
+- **The conversation no longer freezes on screen** after a long tool (a large project archive, copying the finals): the panel redraws its page after any tool that held PixInsight for more than 1.5 s, when a job ends and at the end of each of the agent's turns, as it already did when shown again. Resizing the window by hand is no longer needed.
+- **`reddit_post.md` reads like a post**: the processing lines leave out file and folder paths, raw JSON and long decimals; a stage's note naming your folders is left out too. The guide asks the agent for a one-sentence note when a stage is done.
+
 ## 1.0.6 (2026-12-27)
 
 - **Local export, as before.** Settings: *Export folder* (`{year}` allowed, e.g. `~/Astro/library/{year}`). At stage 11, `export_local` copies the finals (XISF, TIFF, full-size and web JPEG) to `<folder>/<object>/` with `astrobin.json` (AstroBin's form fields) and `reddit_post.md` (an r/astrophotography post), built from the object's state: no site coordinates, no mention of Astroagent. Files already there are kept unless the user agrees to replace them.

@@ -248,6 +248,8 @@ C++ stays for what PJSR cannot do well: the MCP/ACP plumbing, long jobs, images 
     only; the view display property is Display:Stretch.
 30. **Local export, 1.0.6** (done, 2026-12-27). Settings: *Export folder*; export_local copies the finals to
     <folder>/<object>/ with astrobin.json and reddit_post.md built from the state (ProjectDoc); export_image takes quality.
+31. **Web view freeze while in view, 1.0.7** (done, 2026-12-27). The one-pixel resize that wakes Qt WebEngine also runs
+    after a tool that held the GUI thread over 1.5 s, at a job's end and at each turn's end. reddit_post.md: public decisions only.
 7. **Help** (done). The footer's *Help* link shows a help page over the conversation (Close or Escape): the
    current agent, tools-only state, workspace and agents.json path, then how to talk to the agent, the stop
    button, Settings, setting up an agent and troubleshooting.
