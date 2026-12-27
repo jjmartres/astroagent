@@ -295,7 +295,7 @@ static void ProjectDocTests()
                               "  Ha           26 \xC3\x97 600 s    4.3 h", "  OIII         27 \xC3\x97 600 s    4.5 h", "",
                               "PROCESSING", "  Stacking     WBPP (PixInsight), rejection ESD", "  Stages       5 of 12 done",
                               "  Dates        2026-12-24", "",
-                              "Astroagent module \xC2\xB7 AI-assisted, not AI-processed",
+                              "Processed in PixInsight \xC2\xB7 AI-assisted, not AI-processed",
                               "Documentation: File \xE2\x86\x92 Project Documentation" };
       std::string want;
       for ( size_t i = 0; i < sizeof lines / sizeof *lines; ++i )
@@ -321,9 +321,9 @@ static void ProjectDocTests()
       Check( st["processing"]["active_s"].n == 3785 && st["processing"]["turns"].n == 4, "the work time is kept in the state" );
       std::string json = NebulisReport( st, { "doc/index.html", "doc/img/s05_01_s05_Ha.jpg", "final/M20_web.jpg",
                                               "final/M20.xisf", "final/notes.txt", "session/conversation-abc.html" },
-                                        "0.1.0", "2026-12-25T00:00:00Z" );
+                                        "1.9.6", "2026-12-25T00:00:00Z" );
       Check( mjson::Parse( json, r ) && r["format"].s == "nebulis-processing-report" && r["version"].n == 1 &&
-             r["tool"]["name"].s == "Astroagent module" && r["target"]["name"].s == "M20" &&
+             r["tool"]["name"].s == "PixInsight" && r["target"]["name"].s == "M20" &&
              r["createdAt"].s == "2026-12-25T00:00:00Z" && r["summary"].s.find( "EQUIPMENT\n" ) != std::string::npos,
              "the Nebulis report: format, tool, target, summary on lines: " + json.substr( 0, 300 ) );
       const mjson::Value& stages = r["stages"];

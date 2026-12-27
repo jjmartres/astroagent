@@ -220,6 +220,8 @@ img.preview { display:block; max-width:100%; max-height:420px; margin:0 0 12px 1
     <li>What Nebulis shows (the image's title and history, the archive's title and notes) is in English, or in the
       conversation's language if you choose it: the agent asks once per object, before the first publication. The
       project's description and the report stay in English.</li>
+    <li>Nothing published or archived names Astroagent: Nebulis, the project's description, its documentation page,
+      the report and the archived conversation say the image was processed in PixInsight.</li>
     <li>The processing time (the time the agent and PixInsight worked, your reading and choices not counted) is kept
       with the object and shown in the project's description, its documentation page and the Nebulis report.</li>
     <li>When the panel opens, a card offers to resume the conversation of a recent project, or to start a new one.
@@ -425,9 +427,14 @@ function snapshotLog() {
   log.querySelectorAll('.tool .tdet').forEach(function (d) { d.classList.add('open'); });
   log.querySelectorAll('details').forEach(function (d) { d.setAttribute('open', ''); });
   log.querySelectorAll('.ask, .approval, button').forEach(function (b) { b.remove(); });
+  // The archived session names the processing, not the tool: MCP prefixes and the panel's name go (paths are kept).
+  var walk = document.createTreeWalker(log, NodeFilter.SHOW_TEXT), n;
+  while ((n = walk.nextNode()))
+    n.nodeValue = n.nodeValue.replace(/mcp__astroagent__/g, '')
+      .replace(/(^|[^\/\\\w.-])Astroagent('s)?(?: module| panel)?(?![\/\\\w:])/g, '$1the panel$2');
   var css = document.querySelector('style').textContent +
     'html,body{height:auto;overflow:auto}main{overflow:visible}';
-  outbox.push({t: 'log', html: '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Astroagent session</title><style>' +
+  outbox.push({t: 'log', html: '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Processing session</title><style>' +
     css + '</style></head><body><main id="log">' + log.innerHTML + '</main></body></html>'});
 }
 function takeOutbox() { var o = JSON.stringify(outbox); outbox = []; return o; }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.5 (2026-12-27)
+
+- **No Astroagent in what is published.** Nebulis (the archive's notes and software, the report's tool), the PixInsight project's description, its documentation page and the archived conversation now say *Processed in PixInsight*; the agent is told never to name Astroagent, the panel or itself in titles, notes, history, archive names or the state. The display state of a view is the `Display:Stretch` property (`Astroagent:Display` is read and replaced).
+
 ## 1.0.4 (2026-12-26)
 
 - **Publishing language**: what Nebulis shows (the image's title and history, the archive's title and notes) is in English, or in the conversation's language if you choose it. The agent asks once per object, before the first publication, and records the answer (`publish_language`) in the object's state. The state itself, and so the project's description, documentation page and Nebulis report, stay in English.

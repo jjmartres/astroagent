@@ -2169,15 +2169,15 @@ var AA = (function () {
     "Store a project archive (.zip from archive_project, .xpsm or .pxiproject) under the object's Project archives in Nebulis (admin key), always as a job; large files go in parts, a stopped upload resumes when the same call runs again. Only files under the panel's output or working folder. Check nebulis_object's projects first. title and notes in the object's publish_language. The user approves it in the panel.",
     { type: "object", properties: {
         path: { type: "string" }, object: { type: "string" }, title: { type: "string" },
-        notes: { type: "string", description: "Default (English): Processed in PixInsight with the Astroagent module." } },
+        notes: { type: "string", description: "Default (English): Processed in PixInsight." } },
       required: ["path", "object", "title"] },
     function (a, env) {
       var path = resolveWritable(a.path, env, "path");
       if (!File.exists(path)) return { isError: true, text: "not found: " + path };
       var api = nebulis(env);
       return nebulisCall(function () {
-        var o = { title: String(a.title), notes: a.notes || "Processed in PixInsight with the Astroagent module",
-                  software: "PixInsight " + CoreApplication.versionMajor + "." + CoreApplication.versionMinor + "." + CoreApplication.versionRelease + ", Astroagent module" };
+        var o = { title: String(a.title), notes: a.notes || "Processed in PixInsight",
+                  software: "PixInsight " + CoreApplication.versionMajor + "." + CoreApplication.versionMinor + "." + CoreApplication.versionRelease };
         return jsonText(api.uploadProject(path, a.object, nebulisHooks(o)));
       });
     });
@@ -2279,7 +2279,7 @@ var AA = (function () {
   // ---------------------------------------------------------------- display stretch
   // Every view a tool opens, creates or changes is shown as the user expects: a linear image with PixInsight's
   // auto-STF (shadows clipping -2.8 sigma, background 0.25, linked), a stretched image or a mask without one. The
-  // pixels never change. Astroagent:Display records the state: "auto" (Astroagent's auto-STF, refreshed after each
+  // pixels never change. The Display:Stretch property (Astroagent:Display before 1.0.5, read and replaced) records the state: "auto" (Astroagent's auto-STF, refreshed after each
   // tool), "manual" (set_stf with from_view_id or mode none: kept), "stretched" (a stretch tool ran, or a mask).
   // A view without the property whose STF is not the identity got it from the user or its file: it is kept.
 
@@ -2290,9 +2290,9 @@ var AA = (function () {
   }
   function identityStf() { return [0, 1, 2, 3].map(function () { return IDENTITY_ROW.slice(); }); }
   function displayOf(v) {
-    try { var d = v.propertyValue("Astroagent:Display"); return typeof d === "string" ? d : null; } catch (e) { return null; }
+    try { var d = v.propertyValue("Display:Stretch"); if (typeof d !== "string") d = v.propertyValue("Astroagent:Display"); return typeof d === "string" ? d : null; } catch (e) { return null; }
   }
-  function setDisplay(v, d) { try { v.setPropertyValue("Astroagent:Display", d); } catch (e) {} }
+  function setDisplay(v, d) { try { v.setPropertyValue("Display:Stretch", d); if (v.hasProperty("Astroagent:Display")) v.deleteProperty("Astroagent:Display"); } catch (e) {} }
 
   // Median and normalized MAD per channel (3 at most), zero samples left out: the empty borders of a reprojected
   // panel or a mosaic canvas must not pull the statistics down.
