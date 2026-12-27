@@ -764,4 +764,146 @@ std::string NebulisReport( const mjson::Value& state, const std::vector<std::str
    return out + "}";
 }
 
+// ---- The local export (export_local): astrobin.json and reddit_post.md, from the state. Never a site's
+// coordinates, never the panel's name: the image was processed in PixInsight.
+
+static std::string Hm( double seconds )
+{
+   long m = long( seconds / 60 + 0.5 );
+   char b[32];
+   snprintf( b, sizeof b, "%ld h %02ld min", m / 60, m % 60 );
+   return b;
+}
+
+std::string AstrobinJSON( const mjson::Value& state, const LocalExportText& t, const std::string& pixinsightVersion )
+{
+   const mjson::Value& c = state["capture"];
+   std::vector<FilterLine> filters = Filters( c );
+   std::vector<std::string> nights = Nights( c );
+   std::string remote = c["provider"].s;
+   std::string out = "{\n  \"title\": " + mjson::Quote( t.title ) + ",\n  \"description\": " + mjson::Quote( t.description ) +
+                     ",\n  \"link\": \"\",\n  \"image_file\": " + mjson::Quote( t.imageFile ) +
+                     ",\n  \"subject_type\": " + mjson::Quote( t.subjectType.empty() ? "DEEP_SKY" : t.subjectType ) +
+                     ",\n  \"data_source\": " + mjson::Quote( !t.dataSource.empty() ? t.dataSource : remote.empty() ? "BACKYARD" : "AMATEUR_HOSTING" ) +
+                     ",\n  \"remote_source\": " + mjson::Quote( remote ) + ",\n  \"imaging_telescopes\": [";
+   if ( !c["telescope"].s.empty() )
+   {
+      out += "\n    {\"name\": " + mjson::Quote( c["telescope"].s );
+      if ( c["aperture_mm"].IsNumber() )
+         out += ", \"aperture\": " + Num( c["aperture_mm"] );
+      if ( c["focal_mm"].IsNumber() )
+         out += ", \"focal_length\": " + Num( c["focal_mm"] );
+      out += "}\n  ";
+   }
+   out += "],\n  \"imaging_cameras\": [";
+   if ( !c["camera"].s.empty() )
+   {
+      out += "\n    {\"name\": " + mjson::Quote( c["camera"].s );
+      if ( c["pixel_um"].IsNumber() )
+         out += ", \"pixel_size_um\": " + Num( c["pixel_um"] );
+      out += "}\n  ";
+   }
+   out += "],\n  \"filters\": [";
+   for ( size_t i = 0; i < filters.size(); ++i )
+      out += std::string( i ? "," : "" ) + "\n    {\"name\": " + mjson::Quote( filters[i].name ) + "}";
+   out += std::string( filters.empty() ? "" : "\n  " ) + "],\n  \"software\": [\n    {\"name\": \"PixInsight\", \"version\": " +
+          mjson::Quote( pixinsightVersion ) + "}";
+   if ( c["source"].s == "nebulis" )
+      out += ",\n    {\"name\": \"Nebulis\"}";
+   out += "\n  ],\n  \"first_acquisition_date\": " + mjson::Quote( nights.empty() ? "" : nights.front() ) +
+          ",\n  \"last_acquisition_date\": " + mjson::Quote( nights.empty() ? "" : nights.back() ) +
+          ",\n  \"nights\": [";
+   for ( size_t i = 0; i < nights.size(); ++i )
+      out += std::string( i ? ", " : "" ) + mjson::Quote( nights[i] );
+   out += "],\n  \"acquisition_details\": [";
+   for ( size_t i = 0; i < filters.size(); ++i )
+   {
+      const FilterLine& f = filters[i];
+      out += std::string( i ? "," : "" ) + "\n    {\"filter\": " + mjson::Quote( f.name ) + ", \"number\": " + Fmt( f.subs, 0 ) +
+             ", \"duration\": " + Fmt( f.exposure, f.exposure == double( (long long)f.exposure ) ? 0 : 2 );
+      if ( !Num( c["gain"] ).empty() )
+         out += ", \"gain\": " + (c["gain"].IsNumber() ? Num( c["gain"] ) : mjson::Quote( c["gain"].s ));
+      if ( c["sensor_temp_c"].IsNumber() )
+         out += ", \"sensor_cooling\": " + Num( c["sensor_temp_c"] );
+      out += "}";
+   }
+   return out + std::string( filters.empty() ? "" : "\n  " ) + "]\n}\n";
+}
+
+std::string RedditPost( const mjson::Value& state, const LocalExportText& t, const std::string& pixinsightVersion )
+{
+   const mjson::Value& c = state["capture"];
+   std::vector<FilterLine> filters = Filters( c );
+   std::vector<std::string> nights = Nights( c );
+   std::string m = "# Reddit post \xE2\x80\x94 r/astrophotography\n\n";
+   if ( !t.imageFile.empty() )
+      m += "**Post type:** image post (upload `" + t.imageFile + "` in the post itself, no external links)\n\n";
+   m += "## Title\n\n" + t.title + "\n\n## Body (post text, or first comment right after posting)\n\n" +
+        (t.description.empty() ? std::string( "[A few lines in your own words: the target, why you chose it, what was hard.]" ) : t.description) +
+        "\n\n**Acquisition**\n\n";
+   std::string scope = c["telescope"].s;
+   std::string optics;
+   if ( c["aperture_mm"].IsNumber() )
+      optics = Num( c["aperture_mm"] ) + " mm";
+   if ( c["focal_mm"].IsNumber() )
+   {
+      optics += (optics.empty() ? "" : ", ") + Num( c["focal_mm"] ) + " mm";
+      if ( c["aperture_mm"].IsNumber() && c["aperture_mm"].n > 0 )
+         optics += " f/" + Fmt( c["focal_mm"].n / c["aperture_mm"].n, 1 );
+   }
+   if ( !scope.empty() )
+      m += "- Telescope: " + scope + (optics.empty() ? "" : " (" + optics + ")") + "\n";
+   if ( !c["camera"].s.empty() )
+      m += "- Camera: " + c["camera"].s + (c["sensor_temp_c"].IsNumber() ? ", cooled to " + Num( c["sensor_temp_c"] ) + " \xC2\xB0" "C" : "") + "\n";
+   if ( !c["provider"].s.empty() )
+      m += "- Data: " + c["provider"].s + "\n";
+   double total = 0, subs = 0;
+   for ( const FilterLine& f : filters )
+   {
+      total += f.subs * f.exposure;
+      subs += f.subs;
+   }
+   if ( !filters.empty() )
+   {
+      m += "- Lights: " + Fmt( subs, 0 ) + " subs, " + Hm( total );
+      if ( !nights.empty() )
+         m += ", " + std::to_string( nights.size() ) + (nights.size() == 1 ? " night (" + nights.front() + ")" :
+              " nights (" + nights.front() + " to " + nights.back() + ")");
+      m += "\n";
+      for ( const FilterLine& f : filters )
+         m += "    - " + f.name + ": " + Fmt( f.subs, 0 ) + " \xC3\x97 " + Fmt( f.exposure, 0 ) + " s" +
+              (Num( c["gain"] ).empty() ? "" : ", gain " + Num( c["gain"] )) + " = " + Hm( f.subs * f.exposure ) + "\n";
+   }
+   std::string cal = Short( Decision( state, "calibration" ) );
+   if ( !cal.empty() )
+      m += "- Calibration: " + cal + "\n";
+   m += "\n**Processing**\n\n- Software: PixInsight " + pixinsightVersion +
+        (c["source"].s == "nebulis" ? ", Nebulis" : "") + "\n";
+   std::vector<std::pair<int, const mjson::Value*>> order;
+   for ( const auto& kv : state["stages"].o )
+      order.push_back( { std::atoi( kv.first.c_str() ), &kv.second } );
+   std::stable_sort( order.begin(), order.end(), []( const auto& a, const auto& b ) { return a.first < b.first; } );
+   for ( const auto& st : order )
+   {
+      const mjson::Value& e = *st.second;
+      if ( st.first == 0 || st.first == 12 || e["status"].s == "skipped" || e["status"].s == "redo" )
+         continue;
+      std::string what = e["note"].s;
+      if ( what.empty() )
+      {
+         size_t n = 0;
+         for ( const auto& kv : e["decisions"].o )
+         {
+            std::string v = Clip( Text( kv.second, 200 ), 120 );
+            if ( v.empty() || n >= 4 )
+               continue;
+            what += std::string( n++ ? "; " : "" ) + Label( kv.first ) + " " + v;
+         }
+      }
+      if ( !what.empty() )
+         m += "- " + StageName( e, st.first ) + ": " + Clip( what, 600 ) + "\n";
+   }
+   return m;
+}
+
 } // namespace astroagent

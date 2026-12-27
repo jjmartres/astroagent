@@ -31,7 +31,7 @@ Nothing is sent to Astroagent's author. There is no telemetry.
 
 ## Files outside PixInsight's installation
 
-- The workspace (Settings; default `~/Astroagent`): `agentic/` for working files and previews, `output/` for results. The tools write only there.
+- The workspace (Settings; default `~/Astroagent`): `agentic/` for working files and previews, `output/` for results. The tools write only there, and in the export folder when the user sets one (Settings: *Export folder*): `export_local` copies the finals there with `astrobin.json` and `reddit_post.md`, never overwriting a file unless the user agrees.
 - `~/.astroagent/agents.json`: the agents' definitions, which the user edits.
 - The panel's settings, through PixInsight's settings API.
 - Short-lived files in the system's temporary folder (scripts the panel runs, job results, a wrapper for some agents).

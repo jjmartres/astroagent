@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.6 (2026-12-27)
+
+- **Local export, as before.** Settings: *Export folder* (`{year}` allowed, e.g. `~/Astro/library/{year}`). At stage 11, `export_local` copies the finals (XISF, TIFF, full-size and web JPEG) to `<folder>/<object>/` with `astrobin.json` (AstroBin's form fields) and `reddit_post.md` (an r/astrophotography post), built from the object's state: no site coordinates, no mention of Astroagent. Files already there are kept unless the user agrees to replace them.
+- **`export_image` `quality`** for a JPEG: the full-size JPEG is written at 95.
+- The site no longer mentions the consent box removed in 1.0.3.
+
 ## 1.0.5 (2026-12-27)
 
 - **No Astroagent in what is published.** Nebulis (the archive's notes and software, the report's tool), the PixInsight project's description, its documentation page and the archived conversation now say *Processed in PixInsight*; the agent is told never to name Astroagent, the panel or itself in titles, notes, history, archive names or the state. The display state of a view is the `Display:Stretch` property (`Astroagent:Display` is read and replaced).

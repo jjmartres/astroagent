@@ -246,6 +246,8 @@ C++ stays for what PJSR cannot do well: the MCP/ACP plumbing, long jobs, images 
 29. **No Astroagent in what is published, 1.0.5** (done, 2026-12-27). Nebulis (archive notes and software, the
     report's tool), the project's description, its documentation page and the archived conversation credit PixInsight
     only; the view display property is Display:Stretch.
+30. **Local export, 1.0.6** (done, 2026-12-27). Settings: *Export folder*; export_local copies the finals to
+    <folder>/<object>/ with astrobin.json and reddit_post.md built from the state (ProjectDoc); export_image takes quality.
 7. **Help** (done). The footer's *Help* link shows a help page over the conversation (Close or Escape): the
    current agent, tools-only state, workspace and agents.json path, then how to talk to the agent, the stop
    button, Settings, setting up an agent and troubleshooting.

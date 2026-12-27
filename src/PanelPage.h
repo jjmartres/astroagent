@@ -259,6 +259,9 @@ img.preview { display:block; max-width:100%; max-height:420px; margin:0 0 12px 1
     <li><b>Programs folder</b>: where the agent's ACP adapter and Node.js are, if not in the usual folders.</li>
     <li><b>Workspace</b>: where the tools write: <code>agentic/</code> (working files and previews) and
       <code>output/</code> (results). The agent starts there.</li>
+    <li><b>Export folder</b> (optional): at the export stage, the final files (XISF, TIFF, full-size and web JPEG),
+      <code>astrobin.json</code> and <code>reddit_post.md</code> are copied to <code>&lt;folder&gt;/&lt;object&gt;/</code>;
+      <code>{year}</code> in the path becomes the year. Files already there are kept unless you agree to replace them.</li>
     <li><b>Author</b>: your name, as the author of the saved PixInsight projects.</li>
     <li><b>Tidy the workspace</b>: the console hidden and the view being worked on in front after each tool.</li>
     <li><b>Play a sound when the agent waits for you</b>: a short chime for a choice, a script to approve, or the end
