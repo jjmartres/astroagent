@@ -99,7 +99,7 @@ private:
    bool                                   m_panelHidden = false;
    bool                                   m_pollPending = false;
    int                                    m_pollWait = 0;          // ticks since the pending poll was sent
-   bool                                   m_wakeWebView = false;   // shown again (unshaded): redraw the page
+   bool                                   m_wakeWebView = false;   // shown again, a long tool, a job or a turn ended: redraw the page
    int                                    m_wakeStep = 0;          // 1 while the panel is one pixel smaller
    // The processing time: each turn's, less the user's approvals, added to the object's state (before the object is
    // known, kept until it is).

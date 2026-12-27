@@ -343,6 +343,16 @@ static void ProjectDocTests()
                 "reddit_post.md from the state: " + post.substr( 0, 400 ) );
          Check( (a + post).find( "Astroagent" ) == std::string::npos && (a + post).find( "astroagent" ) == std::string::npos &&
                 (a + post).find( "latitude" ) == std::string::npos, "the local export names neither the panel nor a site" );
+         mjson::Value s2;
+         mjson::Parse( R"J({"capture":{"telescope":"CDK24 (Telescope.live)","focal_mm":3962},"stages":{
+            "5":{"name":"Stack","status":"done","decisions":{"wbpp_output_dir":"/Users/x/Astroagent/output/M20/wbpp",
+                 "wbpp_settings":{"weights":"PSFSignal"},"rejection":"ESD","masters":["/Users/x/a.xisf"]}},
+            "8":{"name":"Linear","status":"done","note":"saved to /Users/x/Astroagent/agentic/work/M20/linear","decisions":{"nxt_denoise":0.29999999999999999}}}})J", s2 );
+         std::string p2 = RedditPost( s2, lt, "1.9.6" );
+         Check( p2.find( "/Users/" ) == std::string::npos && p2.find( "{" ) == std::string::npos &&
+                p2.find( "- Stack: Rejection ESD" ) != std::string::npos && p2.find( "- Linear: Nxt denoise 0.30" ) != std::string::npos &&
+                p2.find( "CDK24 (Telescope.live), 3962 mm" ) != std::string::npos,
+                "the post's processing: no folders, no raw JSON, numbers rounded: " + p2 );
       }
       const mjson::Value& stages = r["stages"];
       Check( stages.a.size() == 2 && stages.a[0]["name"].s.compare( 0, 3, "1. " ) == 0 &&

@@ -64,7 +64,7 @@ LANGS = {
         "in6": "Start a conversation", "in6d": "Open the panel, pick the agent in Settings and write what you want. Choose an export folder there too, to get the finals, astrobin.json and reddit_post.md in one folder per object.",
         "in_keep": "Keep a copy of the PixInsight version the module works with: a future PixInsight may refuse to run the scripts the panel's tools rely on.",
         "in_classic": "The earlier Claude Code plugin is archived as",
-        "rq_title": "Requirements", "ver": "Version", "st": "1.0.6",
+        "rq_title": "Requirements", "ver": "Version", "st": "1.0.7",
         "rq": [
             "macOS on Apple silicon. Windows and Linux builds are not done yet.",
             "PixInsight 1.9.6 with your licence activated on the Mac. BlurXTerminator, NoiseXTerminator and StarXTerminator are used when installed; a local Gaia database (DR3 or DR4) for plate solving and SPCC, MARS for MGC.",
@@ -136,7 +136,7 @@ LANGS = {
         "in6": "Lancer une conversation", "in6d": "Ouvrez le panneau, choisissez l'agent dans Settings et écrivez ce que vous voulez. Choisissez-y aussi un dossier d'export, pour retrouver les finals, astrobin.json et reddit_post.md dans un dossier par objet.",
         "in_keep": "Gardez une copie de la version de PixInsight avec laquelle le module fonctionne : une future version pourrait refuser d'exécuter les scripts sur lesquels reposent les outils du panneau.",
         "in_classic": "L'ancien plugin Claude Code est archivé sous le nom",
-        "rq_title": "Prérequis", "ver": "Version", "st": "1.0.6",
+        "rq_title": "Prérequis", "ver": "Version", "st": "1.0.7",
         "rq": [
             "macOS sur Apple silicon. Les versions Windows et Linux ne sont pas encore faites.",
             "PixInsight 1.9.6 avec votre licence activée sur le Mac. BlurXTerminator, NoiseXTerminator et StarXTerminator sont utilisés s'ils sont installés ; une base Gaia locale (DR3 ou DR4) pour l'astrométrie et SPCC, MARS pour MGC.",
@@ -208,7 +208,7 @@ LANGS = {
         "in6": "Empezar una conversación", "in6d": "Abre el panel, elige el agente en Settings y escribe lo que quieras. Elige ahí también una carpeta de exportación, para tener los finales, astrobin.json y reddit_post.md en una carpeta por objeto.",
         "in_keep": "Guarda una copia de la versión de PixInsight con la que funciona el módulo: una versión futura podría negarse a ejecutar los scripts en los que se basan las herramientas del panel.",
         "in_classic": "El antiguo plugin para Claude Code está archivado como",
-        "rq_title": "Requisitos", "ver": "Versión", "st": "1.0.6",
+        "rq_title": "Requisitos", "ver": "Versión", "st": "1.0.7",
         "rq": [
             "macOS en Apple silicon. Las versiones para Windows y Linux aún no están hechas.",
             "PixInsight 1.9.6 con tu licencia activada en el Mac. BlurXTerminator, NoiseXTerminator y StarXTerminator se usan si están instalados; una base Gaia local (DR3 o DR4) para la astrometría y SPCC, MARS para MGC.",
@@ -280,7 +280,7 @@ LANGS = {
         "in6": "Avviare una conversazione", "in6d": "Apri il pannello, scegli l'agente in Settings e scrivi ciò che vuoi. Scegli lì anche una cartella di esportazione, per avere i finali, astrobin.json e reddit_post.md in una cartella per oggetto.",
         "in_keep": "Conserva una copia della versione di PixInsight con cui il modulo funziona: una versione futura potrebbe rifiutarsi di eseguire gli script su cui si basano gli strumenti del pannello.",
         "in_classic": "Il precedente plugin per Claude Code è archiviato come",
-        "rq_title": "Requisiti", "ver": "Versione", "st": "1.0.6",
+        "rq_title": "Requisiti", "ver": "Versione", "st": "1.0.7",
         "rq": [
             "macOS su Apple silicon. Le versioni per Windows e Linux non sono ancora pronte.",
             "PixInsight 1.9.6 con la tua licenza attivata sul Mac. BlurXTerminator, NoiseXTerminator e StarXTerminator vengono usati se installati; un database Gaia locale (DR3 o DR4) per l'astrometria e SPCC, MARS per MGC.",

@@ -113,7 +113,7 @@ What the panel sends, connects to, runs and writes is listed in [`docs/CONNECTIO
 
 ## Status
 
-Version 1.0.6. Built and used on macOS (Apple silicon) with PixInsight 1.9.6. M20 (HOG) and NGC 6188 were processed end to end in the panel with Claude. The tools added last (environment, Nebulis, local folders, gates, PixelMath, masks, stretch, registration, subframes, `fetch_url`) have not all run in a full session yet; the self-test (`astroagent_selftest`) runs most of them on a synthetic image.
+Version 1.0.7. Built and used on macOS (Apple silicon) with PixInsight 1.9.6. M20 (HOG) and NGC 6188 were processed end to end in the panel with Claude. The tools added last (environment, Nebulis, local folders, gates, PixelMath, masks, stretch, registration, subframes, `fetch_url`) have not all run in a full session yet; the self-test (`astroagent_selftest`) runs most of them on a synthetic image.
 
 ## Credits
 

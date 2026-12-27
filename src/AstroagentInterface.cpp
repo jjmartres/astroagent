@@ -28,6 +28,7 @@
 #include <algorithm>
 #include <iterator>
 #include <cstdlib>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -2050,6 +2051,7 @@ void AstroagentInterface::RecordTurnWork()
 void AstroagentInterface::OnTurnEnd( const std::string& stopReason )
 {
    m_turnText.clear();
+   m_wakeWebView = true;   // the user reads now: make sure the page shows the end of the turn
    if ( !m_acp->Replaying() )
       RecordTurnWork();
    // After the first answer: if the agent never connected to the tools, say how to give them.
@@ -2230,7 +2232,9 @@ void AstroagentInterface::SendPrompt( const std::string& prompt, bool automatic 
 // The same timer runs the tool calls the agent made through the MCP server, on the GUI thread.
 // The panel shaded (collapsed to its title bar) or hidden, then shown again: Qt WebEngine can keep a frozen page
 // that no longer scrolls or takes input until the panel is resized. The next two timer ticks shrink the panel by one
-// pixel and restore it (hiding and showing the web view instead sent the conversation back to its top).
+// pixel and restore it (hiding and showing the web view instead sent the conversation back to its top). The page
+// also froze while the panel stayed in view, after tools that kept the GUI thread for seconds (a 5.8 GB archive,
+// copying the finals): the same two ticks run after such a tool, when a job ends and when the agent's turn ends.
 void AstroagentInterface::e_Shown( Control& )
 {
    m_panelHidden = false;
@@ -2427,13 +2431,17 @@ void AstroagentInterface::e_Timer( Timer& )
             m_waitFrom = m_clock();   // the user's time, not the processing's
          Status( "waiting for you", "busy" );
       }
+      auto busyFrom = std::chrono::steady_clock::now();
       m_mcp->ProcessPending();
       SaveProjectIfDirty();
+      if ( std::chrono::steady_clock::now() - busyFrom > std::chrono::milliseconds( 1500 ) )
+         m_wakeWebView = true;   // the GUI thread was held: the page may have stopped drawing
       WatchJobs();
       OfferLoadedProject();
       if ( m_shownJob != 0 && m_mcp->ActiveJob().id == 0 )
       {
          m_shownJob = 0;
+         m_wakeWebView = true;
          FlushDeferred();
          if ( m_acp->IsBusy() )
             Status( "thinking", "busy" );

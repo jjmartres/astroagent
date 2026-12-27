@@ -830,6 +830,28 @@ std::string AstrobinJSON( const mjson::Value& state, const LocalExportText& t, c
    return out + std::string( filters.empty() ? "" : "\n  " ) + "]\n}\n";
 }
 
+// A decision fit for a public post: no file or folder, no raw JSON, numbers rounded.
+static bool PublicDecision( const std::string& key, const mjson::Value& v )
+{
+   static const char* hidden[] = { "_dir", "_file", "_files", "_folder", "_path", "file", "folder", "path", "views",
+                                   "masters", "input", "id" };
+   for ( const char* h : hidden )
+      if ( key.size() >= strlen( h ) && key.compare( key.size() - strlen( h ), strlen( h ), h ) == 0 )
+         return false;
+   if ( v.IsObject() )
+      return false;
+   if ( v.IsArray() )
+      return std::all_of( v.a.begin(), v.a.end(), []( const mjson::Value& x ) { return x.IsString() || x.IsNumber(); } );
+   if ( v.IsString() )
+   {
+      const std::string& s = v.s;
+      return !s.empty() && s[0] != '/' && s[0] != '~' && s[0] != '{' && s[0] != '[' &&
+             s.find( ":/" ) == std::string::npos && s.find( ":\\" ) == std::string::npos && s.find( "/Users/" ) == std::string::npos &&
+             s.find( "/home/" ) == std::string::npos;
+   }
+   return v.IsNumber() || v.IsBool();
+}
+
 std::string RedditPost( const mjson::Value& state, const LocalExportText& t, const std::string& pixinsightVersion )
 {
    const mjson::Value& c = state["capture"];
@@ -852,7 +874,7 @@ std::string RedditPost( const mjson::Value& state, const LocalExportText& t, con
          optics += " f/" + Fmt( c["focal_mm"].n / c["aperture_mm"].n, 1 );
    }
    if ( !scope.empty() )
-      m += "- Telescope: " + scope + (optics.empty() ? "" : " (" + optics + ")") + "\n";
+      m += "- Telescope: " + scope + (optics.empty() ? "" : (!scope.empty() && scope.back() == ')' ? ", " + optics : " (" + optics + ")")) + "\n";
    if ( !c["camera"].s.empty() )
       m += "- Camera: " + c["camera"].s + (c["sensor_temp_c"].IsNumber() ? ", cooled to " + Num( c["sensor_temp_c"] ) + " \xC2\xB0" "C" : "") + "\n";
    if ( !c["provider"].s.empty() )
@@ -889,13 +911,18 @@ std::string RedditPost( const mjson::Value& state, const LocalExportText& t, con
       if ( st.first == 0 || st.first == 12 || e["status"].s == "skipped" || e["status"].s == "redo" )
          continue;
       std::string what = e["note"].s;
+      if ( what.find( "/Users/" ) != std::string::npos || what.find( "/home/" ) != std::string::npos ||
+           what.find( ":\\" ) != std::string::npos )
+         what.clear();   // a note naming the user's folders stays out of a public post
       if ( what.empty() )
       {
          size_t n = 0;
          for ( const auto& kv : e["decisions"].o )
          {
+            if ( !PublicDecision( kv.first, kv.second ) || n >= 4 )
+               continue;
             std::string v = Clip( Text( kv.second, 200 ), 120 );
-            if ( v.empty() || n >= 4 )
+            if ( v.empty() )
                continue;
             what += std::string( n++ ? "; " : "" ) + Label( kv.first ) + " " + v;
          }
