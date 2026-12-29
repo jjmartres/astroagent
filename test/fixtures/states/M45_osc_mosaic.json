@@ -1,0 +1,822 @@
+{
+ "object": "M45",
+ "created": "Z",
+ "stages": {
+  "0": {
+   "name": "Setup",
+   "status": "done",
+   "at": "2026-12-27T11:05:03Z",
+   "decisions": {
+    "mode": "step by step",
+    "look": "vivid",
+    "source": "nebulis",
+    "nebulis_object": "M45_mosaic",
+    "mosaic": true,
+    "filaments_priority": "both: the blue striations around the bright stars and the faint surrounding dust must be clearly present in the final image"
+   },
+   "note": "Mosaic, broadband colour camera without filter; preserve filaments at every stage"
+  },
+  "1": {
+   "name": "Target and nights",
+   "status": "done",
+   "at": "2026-12-27T11:15:13Z",
+   "note": "Mosaic 2x2, all 4 panels kept (2-2 shorter, noise step accepted). WBPP input of links built.",
+   "decisions": {
+    "nights": [
+     "2026-12-12",
+     "2026-12-15",
+     "2026-12-16"
+    ],
+    "filters": [
+     "None"
+    ],
+    "path": "broadband OSC",
+    "new_version": true,
+    "nebulis_object_id": "M45_mosaic",
+    "nebulis_object": "M45_mosaic",
+    "mosaic": {
+     "layout": "2x2",
+     "panels": [
+      "1-1",
+      "1-2",
+      "2-1",
+      "2-2"
+     ],
+     "hours": {
+      "1-1": 3.6,
+      "1-2": 3.67,
+      "2-1": 3.73,
+      "2-2": 1.53
+     },
+     "accepted_noise_step": true,
+     "wbpp_input": "/Users/someone/Astroagent/agentic/work/M45/wbpp_input",
+     "panels_json": "/Users/someone/Astroagent/agentic/work/M45/panels.json"
+    },
+    "new_processing": true,
+    "data_dest": "/Users/someone/Astroagent/data/M45",
+    "reprocess": "new full processing; 2026-12-20 archives untouched",
+    "mosaic_suspected": true,
+    "panels": {
+     "layout": "2x2",
+     "kept_subs": {
+      "1-1": 108,
+      "1-2": 110,
+      "2-1": 112,
+      "2-2": 46
+     },
+     "kept_hours": {
+      "1-1": 3.6,
+      "1-2": 3.67,
+      "2-1": 3.73,
+      "2-2": 1.53
+     }
+    },
+    "panel_2_2": "User accepted the shorter integration (1.53 h); expect about 1.5x more noise there, tune noise reduction on it"
+   }
+  },
+  "2": {
+   "name": "Sub review",
+   "status": "done",
+   "at": "2026-12-27T11:15:14Z",
+   "decisions": {
+    "rejected_subs": "155 of 531, the Nebulis selection unchanged; 14 cloud-flagged subs of panel 2-2 (2026-12-16) kept by the user",
+    "mosaic": {
+     "layout": "2x2",
+     "panels": [
+      "1-1",
+      "1-2",
+      "2-1",
+      "2-2"
+     ],
+     "kept_per_panel": {
+      "1-1": 108,
+      "1-2": 110,
+      "2-1": 112,
+      "2-2": 46
+     }
+    },
+    "panels": {
+     "1-1": {
+      "nights": [
+       "2026-12-12",
+       "2026-12-15"
+      ],
+      "kept": 325
+     },
+     "2-1": {
+      "nights": [
+       "2026-12-16"
+      ],
+      "kept": 34
+     }
+    },
+    "mosaic_layout": "2x2 panels 1-1, 1-2, 2-1, 2-2 (12-12 and 12-15 all panels; 12-16 panels 2-1, 2-2)",
+    "camera": "ZWO ASI585MC Air",
+    "review_2026-12-16": {
+     "kept_added": "panel 2-1 frames 0002,0003,0005,0006,0007,0009-0014,0018-0021,0023,0037 (only flag faint, FWHM 2.2-2.5 vs ref 2.46)",
+     "rejected_added": "panel 2-2 frames 0001,0003-0014,0021 (clouds flag, were kept)"
+    },
+    "subs_kept": 362,
+    "kept": {
+     "2026-12-12": 134,
+     "2026-12-15": 191,
+     "2026-12-16": 51
+    },
+    "kept_total": 376,
+    "binning_note": "frames 1920x1080, metrics binning 2 (file names say Bin1): 2.9 um x2 = 5.8 um, 2.6 arcsec/px"
+   },
+   "note": "Unchanged (re-marked after the mosaic decision was added to stage 1)."
+  },
+  "3": {
+   "name": "Calibration plan",
+   "status": "done",
+   "at": "2026-12-27T11:15:16Z",
+   "decisions": {
+    "calibration": {
+     "dark": "Darks_120s_Bin1_gain100_-8C (25)",
+     "flat": "Flats_0.01s_Bin1_gain100_-7.9C (100)",
+     "bias": "Bias_5s_Bin1_gain100_-8C (25)",
+     "errors": 0,
+     "warnings": 0
+    }
+   },
+   "note": "Unchanged; calibration folder holds only the 3 matched sets."
+  },
+  "4": {
+   "name": "Download",
+   "status": "done",
+   "at": "2026-12-27T11:28:33Z",
+   "decisions": {
+    "lights_folder": "/Users/someone/Astroagent/data/M45/lights",
+    "calibrations_folder": "/Users/someone/AstroProjects/Calibrations",
+    "mosaic": true,
+    "layout": "2x2",
+    "panel_keyword": "OBJECT (M 45_<row>-<col>)",
+    "panels": {
+     "1-1": {
+      "subs": 108,
+      "nights": {
+       "2026-12-12": 53,
+       "2026-12-15": 55
+      },
+      "hours": 3.6
+     },
+     "1-2": {
+      "subs": 110,
+      "nights": {
+       "2026-12-12": 55,
+       "2026-12-15": 55
+      },
+      "hours": 3.67
+     },
+     "2-1": {
+      "subs": 95,
+      "nights": {
+       "2026-12-12": 26,
+       "2026-12-15": 49,
+       "2026-12-16": 20
+      },
+      "hours": 3.17
+     },
+     "2-2": {
+      "subs": 46,
+      "nights": {
+       "2026-12-15": 32,
+       "2026-12-16": 14
+      },
+      "hours": 1.53
+     }
+    },
+    "manifest": "/Users/someone/Astroagent/data/M45/manifest.json",
+    "lights": 362,
+    "calibration_sets": 3,
+    "lightsFolder": "/Users/someone/Astroagent/data/M45/lights",
+    "calibrationsFolder": "/Users/someone/AstroProjects/Calibrations",
+    "lights_downloaded": 376,
+    "failed": 0,
+    "download_dest": "/Users/someone/Astroagent/data/M45",
+    "download_bytes": 8729804160,
+    "download": "376 lights, 3 calibration sets, no failure"
+   },
+   "note": "Unchanged."
+  },
+  "5": {
+   "name": "Stack (WBPP)",
+   "status": "done",
+   "at": "2026-12-27T12:13:26Z",
+   "decisions": {
+    "wbpp_output_dir": "/Users/someone/Astroagent/output/M45/wbpp",
+    "join_method": "scripts (user will enable run_pjsr)",
+    "wbpp": {
+     "keywords": [
+      {
+       "name": "OBJECT",
+       "mode": "post"
+      }
+     ],
+     "reference": "auto_by_keyword OBJECT",
+     "weights": "PSFSignal",
+     "local_normalization": true,
+     "rejection": "ESD",
+     "autocrop": false,
+     "optimize_darks": false
+    },
+    "masters": {
+     "RGB_1_1": "masterLight_BIN-1_3840x2160_EXPOSURE-120.00s_FILTER-None_RGB_PANEL-1-1.xisf",
+     "RGB_1_2": "masterLight_BIN-1_3840x2160_EXPOSURE-120.00s_FILTER-None_RGB_PANEL-1-2.xisf",
+     "RGB_2_1": "masterLight_BIN-1_3840x2160_EXPOSURE-120.00s_FILTER-None_RGB_PANEL-2-1.xisf",
+     "RGB_2_2": "masterLight_BIN-1_3840x2160_EXPOSURE-120.00s_FILTER-None_RGB_PANEL-2-2.xisf"
+    },
+    "gate_G2": "PASS: 4 masters 3840x2160 RGB (debayered), exit 0, ESD + PSF Signal Weight + local normalization in log, 376/376 registered",
+    "wbpp_input": "/Users/someone/Astroagent/agentic/work/M45/wbpp_input",
+    "panels": {
+     "1-1": "108 subs 3.60 h",
+     "1-2": "110 subs 3.67 h",
+     "2-1": "112 subs 3.73 h",
+     "2-2": "46 subs 1.53 h"
+    },
+    "subs_kept": 376,
+    "review_2026-12-16_2-2": "14 cloud-flagged frames restored (keep true) to lift panel 2-2 from 1.07 h to 1.53 h",
+    "wbpp_settings": {
+     "keywords": "PANEL post",
+     "reference": "auto_by_keyword PANEL",
+     "rejection": "ESD",
+     "weights": "PSFSignal",
+     "local_normalization": true,
+     "autocrop": false,
+     "drizzle": "none"
+    },
+    "G2": "pass: ESD, PSF Signal Weight, local normalization in log; 376/376 calibrated, debayered, registered; no fastIntegration",
+    "integrated": {
+     "1-1": 108,
+     "1-2": 110,
+     "2-1": 112,
+     "2-2": 46
+    },
+    "binning_note": "masters are 3840x2160 bin1 (Nebulis measured at bin2); scale 1.31 arcsec/px",
+    "estimated_overlaps": {
+     "1-1/2-1": 0.163,
+     "1-2/2-2": 0.159,
+     "1-1/1-2": 0.093,
+     "2-1/2-2": 0.093
+    },
+    "g2": "PASS: 4 colour masters, integrated 108/110/112/46 subs, log shows ESD, PSF Signal Weight, Local normalization",
+    "master_fwhm_px": {
+     "1-1": 3.35,
+     "1-2": 3.69,
+     "2-1": 4.23,
+     "2-2": 4.74
+    }
+   },
+   "note": "Merope nebula and its striations are in panel 2-2, the shortest and softest panel"
+  },
+  "6": {
+   "name": "Masters: crop, correct, solve",
+   "status": "done",
+   "at": "2026-12-27T12:16:30Z",
+   "decisions": {
+    "crop": "10 px per side on each panel (3820x2140)",
+    "bxt": "correct_only on each panel",
+    "views": [
+     "RGB_1_1",
+     "RGB_1_2",
+     "RGB_2_1",
+     "RGB_2_2"
+    ],
+    "astrometry": "all 4 solved, Gaia DR4, thin plate spline, 1.301 arcsec/px, 1329 to 2998 control points; G3 residual not reported by the solver, to be checked on the join",
+    "files": "/Users/someone/Astroagent/agentic/work/M45/RGB_<panel>_s06.xisf",
+    "gate_G3": "all 4 solved on Gaia DR4, consistent scale/focal; residual not reported by solve_image",
+    "solve": {
+     "RGB_2_1": "central, distortion false, 1.301 arcsec/px, rot -20.64",
+     "RGB_1_1": "spline, 2998 pts, rot 160.07 (flipped side)",
+     "RGB_1_2": "spline, 2395 pts, rot -20.55",
+     "RGB_2_2": "spline, 1329 pts, rot -20.75"
+    },
+    "G3": "all 4 solved (thin plate spline, focal 459.7 mm); median deviation not reported by solve_image",
+    "checkpoints": [
+     "RGB_1_1_cp06",
+     "RGB_1_2_cp06",
+     "RGB_2_1_cp06",
+     "RGB_2_2_cp06"
+    ],
+    "central_panel": "2-1",
+    "files_s06": "/Users/someone/Astroagent/agentic/work/M45/RGB_<panel>_s06.xisf",
+    "bxt_correct_only": true,
+    "s06_files": "/Users/someone/Astroagent/agentic/work/M45/RGB_<panel>_s06.xisf",
+    "overlaps_from_solutions": "about 13 to 14.5 % on the four adjacent pairs (computed from solved centres and rotation)"
+   },
+   "note": "4 panels cropped, BXT correct-only, solved on Gaia DR4 (1.301\\\"/px), saved as _s06."
+  },
+  "7": {
+   "name": "Gradient and mosaic join",
+   "status": "done",
+   "at": "2026-12-27T12:28:30Z",
+   "decisions": {
+    "gradient": "MGC scale 1024, auto scale factors on 1-1, 1-2, 2-2; fixed scale factor 1 on 2-1 (auto dug dark holes in the Alcyone nebulosity)",
+    "files_s07": "/Users/someone/Astroagent/agentic/work/M45/RGB_<panel>_s07.xisf",
+    "checkpoints": "RGB_<panel>_cp07 (before MGC)",
+    "mosaic_join": {
+     "canvas": "central RGB_2_1 (distortion false), 7226x4115",
+     "reproject": "Lanczos3 clamp 0.3",
+     "G10": "PASS, overlaps 12.9-14.4 %",
+     "levelling": "offset only (slope 1), per-channel median of overlap differences, chain 2-1 -> 1-1, 2-2 -> 1-2 (avg vs 1-1 and 2-2); mosaic_level Deming fit rejected (1-2 red slope 6.73, low dynamic range overlaps)",
+     "G11": "residual median difference 0 / +-1.5e-5 (~0.1 sigma)",
+     "merge": "feathered pixel blend (weights = Gaussian sigma 60 blurred footprint, ramp ~140 px), GMM average and overlay rejected (dark shadows at bright stars on seams)",
+     "G12": "PASS, Gaia DR4, 8048 control points, 1.301 arcsec/px",
+     "crop": {
+      "left": 92,
+      "top": 171,
+      "right": 79,
+      "bottom": 101,
+      "size": "7055x3843"
+     }
+    },
+    "view": "RGB",
+    "file_s07b": "/Users/someone/Astroagent/agentic/work/M45/RGB_s07b_mosaic.xisf",
+    "filter_curves": "Sony IMX 462-662-585-UVIRCut R/G/B, QE Sony IMX585 (UV/IR cut confirmed by the user)",
+    "join_candidate": {
+     "flux_scale_from_common_stars": {
+      "1-1": [
+       1.07,
+       1.067,
+       1.09
+      ],
+      "2-1": [
+       1.068,
+       1.062,
+       1.101
+      ],
+      "2-2": [
+       1.055,
+       1.074,
+       1.187
+      ]
+     },
+     "offsets": {
+      "1-1": [
+       -0.0005511,
+       -0.0004708,
+       -0.000346
+      ],
+      "2-1": [
+       -0.0002904,
+       -0.0001917,
+       -0.0002568
+      ],
+      "2-2": [
+       -0.0011395,
+       -0.0010016,
+       -0.0004697
+      ]
+     },
+     "method": "distance-weighted feather over the full overlap (view RGB, file mosaic/RGB_blend_s07b.xisf)",
+     "rejected": "mosaic_level slopes (biased by residual gradients, R 1.33) and GradientMergeMosaic (dark dipoles at bright stars on seams, view RGB_gmm)"
+    },
+    "g10": "PASS, overlaps 0.129 to 0.144",
+    "join": "Flux scales from 68 to 105 common stars per seam, offsets solved around the four overlaps, distance-weighted feather over the full overlap; approved by the user. GradientMergeMosaic rejected (dark dipoles at bright stars)",
+    "crop": "mosaic: left 63, top 79, right 47, bottom 72 px, full field 7081x3923 (2.56 x 1.42 deg); panels: 10 px per side",
+    "views": [
+     "RGB"
+    ],
+    "s07_file": "/Users/someone/Astroagent/agentic/work/M45/RGB_s07.xisf",
+    "g12": "solved, 8252 control points, 1.301 arcsec/px; residual not reported by the solver; no doubled stars seen at 1:1"
+   },
+   "note": "MGC accepted on the 4 panels."
+  },
+  "8": {
+   "name": "Linear processing",
+   "status": "done",
+   "at": "2026-12-27T12:31:54Z",
+   "note": "Join blocked at the canvas; waiting for run_pjsr to be available.",
+   "decisions": {
+    "mosaic_join": {
+     "central": "RGB_2_1",
+     "blocker": "mosaic_canvas loses the astrometric solution (panels solved with DDM thin plate spline; solve_image ignores ImageSolver's Distortion correction setting)",
+     "next": "build mosaic_canvas with a linear WCS from RGB_2_1 via run_pjsr (user allowed scripts), then reproject_to_reference x4, mosaic_level dry_run, mosaic_level, mosaic_merge output RGB",
+     "inputs": "/Users/someone/Astroagent/agentic/work/M45/RGB_<panel>_s07.xisf"
+    },
+    "spcc": "G2V Star white reference, Sony IMX585 QE, Sony IMX 462-662-585-UVIRCut R/G/B; approved",
+    "bxt": "sharpen_stellar 0.5, sharpen_nonstellar 0.5; FWHM 2.84-3.14 to 1.74-1.82 px; approved",
+    "nxt": "denoise 0.75, detail 0.15; approved",
+    "linear_file": "/Users/someone/Astroagent/agentic/work/M45/linear/RGB.xisf",
+    "nxt_candidates": null
+   }
+  },
+  "9": {
+   "name": "Stars out, stretch",
+   "status": "done",
+   "at": "2026-12-27T12:35:12Z",
+   "decisions": {
+    "sxt": "linear, overlap 0.5 default; stars kept as Stars",
+    "starless_background": "no extra ABE/GC: spans follow nebula/IFN",
+    "stretch": "S5 fusion chosen by the user: colour of MultiscaleAdaptiveStretch (defaults) with the luminance of a linked robust_median_stretch (target 0.15, 2.8 sigma, knee 0.6, highlight midtones 0.65); view Neb, file Neb_s09.xisf",
+    "views": {
+     "Starless": "stretched starless (s3)",
+     "Stars": "linear stars"
+    },
+    "linear_files": [
+     "linear/RGB_starless.xisf",
+     "linear/Stars.xisf"
+    ],
+    "star_removal": "SXT on linear RGB; files linear/Starless.xisf and linear/Stars.xisf",
+    "stretch_candidates": null,
+    "g7": "no clipping; subject p99 0.785; a few blue pixels at 0.96, above the 0.95 limit, watched at stage 10"
+   }
+  },
+  "10": {
+   "name": "Finish",
+   "status": "done",
+   "at": "2026-12-27T13:46:03Z",
+   "decisions": {
+    "local_contrast": "luminance mask low 0.16 high 0.4 blur 5; LHE r48 a0.5 s2.0, r128 a0.5 s1.6 (r16 pass dropped: amplified grain); curves L [[0,0],[0.25,0.22],[0.75,0.8],[1,1]]",
+    "look": {
+     "intent": "warm",
+     "strength": 0.75,
+     "highlight_shoulder": "curves RGB [[0,0],[0.7,0.7],[0.9,0.86],[1,0.95]]",
+     "G13": "p5 0.087, brightest p99 0.88, 0 clipped blocks, mid sat 0.14->0.19, mid R/G 0.95->1.07",
+     "rejected": "strength 1.0 (29 clipped blocks), 0.6 (4 blocks)"
+    },
+    "stars": {
+     "stretch": "mtf(0.0015) on linear Stars",
+     "blend": "screen, in place on starless",
+     "G8": "4 clipped blocks = cores of Merope/Maia/Electra (starless 0)",
+     "alcyone": "round, no hollow core"
+    },
+    "G9": "PASS medians 0.224/0.201/0.189",
+    "final_view": "M45_Final",
+    "finish_recipe": "highlight compression above 0.5; masked LHE r24 (0.45, slope 2.0) and r64 (0.35, slope 1.8); vivid look at strength 0.35; second highlight compression above 0.8; SCNR 0.7 nebula, 0.9 stars; stars screened back",
+    "finish_candidates": "F_full (star mtf 0.003), F_soft (star mtf 0.01)",
+    "finish": "FD1: filaments V1, moderate dust lift, discreet stars; approved by the user (replaces the first finish)",
+    "final_trim": "10 px off the bottom edge",
+    "finish_redo": "User found the filaments not preserved: the first finish flattened the Merope and Maia cores. Redone from Neb: luminance split at 2, 12 and 50 px, broad glow compressed above 0.3, filament bands amplified (V1 x2.5/x1.7, V2 x3.5/x2.2), SCNR 0.8, contrast and saturation curves, St_soft stars screened (FV1, FV2)",
+    "filaments_choice": "V1 (approved by the user)",
+    "dust_candidates": "from V1, smooth layers 12 and 100 px: D1/FD1 (lift 0.7, structure 0.8, saturation 1.2), D2/FD2 (1.1, 1.5, 1.35); no clipped block in either",
+    "filament_contrast_x1e-3": {
+     "first_finish": {
+      "merope": 6,
+      "maia": 13,
+      "alcyone": 14.5,
+      "electra": 11.5
+     },
+     "V1": {
+      "merope": 13.2,
+      "maia": 25.9,
+      "alcyone": 18.7,
+      "electra": 14.9
+     }
+    }
+   },
+   "note": "Second finish approved: filaments restored, dust brought out moderately."
+  },
+  "11": {
+   "name": "Export",
+   "status": "done",
+   "at": "2026-12-27T13:46:30Z",
+   "decisions": {
+    "name": "M45_RGB_2026-12-26",
+    "icc": "sRGB IEC61966-2.1",
+    "files": [
+     "output/M45/final/M45_RGB_2026-12-26.xisf (32-bit)",
+     "output/M45/final/M45_RGB_2026-12-26.tif (16-bit)",
+     "output/M45/final/M45_RGB_2026-12-26_web.jpg (2048 px)"
+    ],
+    "G9": "PASS",
+    "final_view": "M45_final_v2 (7081x3913, plate-solved again after the trim)",
+    "final_files": [
+     "/Users/someone/Astroagent/output/M45/final/M45_RGB_2026-12-27_v2.xisf",
+     "/Users/someone/Astroagent/output/M45/final/M45_RGB_2026-12-27_v2.tif",
+     "/Users/someone/Astroagent/output/M45/final/M45_RGB_2026-12-27_v2_web.jpg"
+    ],
+    "g9": "PASS: medians R 0.167, G 0.175, B 0.182",
+    "web_profile": "sRGB IEC61966-2.1 (view M45_web)"
+   },
+   "note": "Version 2 exported next to the first version, which is kept."
+  },
+  "12": {
+   "name": "Publish and archive",
+   "status": "done",
+   "at": "2026-12-27T13:47:36Z",
+   "decisions": {
+    "nebulis_image": "proc_1798315472240_yzx0yl (JPEG, nights 2026-12-12/15/16 marked processed)",
+    "archive": "output/M45/M45_RGB_2026-12-26_processing.zip (713.9 MB, after purging M45_Final undo history: 8.7 GB -> 0.7 GB)",
+    "nebulis_project": "proj_1798315866542_5qzawo",
+    "publish_language": "English",
+    "nebulis_publish": "final image and project archive, 3 nights marked processed; approved by the user",
+    "nebulis_image_id": "proc_1798379253028_qq7f6n",
+    "nebulis_archive_id": "proj_1798378244480_pzodxk",
+    "archive_file": "/Users/someone/Astroagent/output/M45/M45_RGB_2026-12-27_processing.zip",
+    "nebulis_previous_image_id": "proc_1798377512488_c7iqw7",
+    "archive_status": "the archive in Nebulis holds the first version only; no new archive sent"
+   },
+   "note": "Version 2 published under the 3 nights; the first image is still in Nebulis."
+  }
+ },
+ "decisions": {
+  "mode": "step by step",
+  "look": "vivid",
+  "source": "nebulis",
+  "nights": [
+   "2026-12-12",
+   "2026-12-15",
+   "2026-12-16"
+  ],
+  "filters": [
+   "None"
+  ],
+  "path": "broadband OSC",
+  "new_version": true,
+  "nebulis_object_id": "M45_mosaic",
+  "rejected_subs": "155 of 531, the Nebulis selection unchanged; 14 cloud-flagged subs of panel 2-2 (2026-12-16) kept by the user",
+  "mosaic": true,
+  "panels": {
+   "layout": "2x2",
+   "kept_subs": {
+    "1-1": 108,
+    "1-2": 110,
+    "2-1": 112,
+    "2-2": 46
+   },
+   "kept_hours": {
+    "1-1": 3.6,
+    "1-2": 3.67,
+    "2-1": 3.73,
+    "2-2": 1.53
+   }
+  },
+  "calibration": {
+   "dark": "Darks_120s_Bin1_gain100_-8C (25)",
+   "flat": "Flats_0.01s_Bin1_gain100_-7.9C (100)",
+   "bias": "Bias_5s_Bin1_gain100_-8C (25)",
+   "errors": 0,
+   "warnings": 0
+  },
+  "lights_folder": "/Users/someone/Astroagent/data/M45/lights",
+  "calibrations_folder": "/Users/someone/AstroProjects/Calibrations",
+  "layout": "2x2",
+  "panel_keyword": "OBJECT (M 45_<row>-<col>)",
+  "wbpp_output_dir": "/Users/someone/Astroagent/output/M45/wbpp",
+  "join_method": "scripts (user will enable run_pjsr)",
+  "wbpp": {
+   "keywords": [
+    {
+     "name": "OBJECT",
+     "mode": "post"
+    }
+   ],
+   "reference": "auto_by_keyword OBJECT",
+   "weights": "PSFSignal",
+   "local_normalization": true,
+   "rejection": "ESD",
+   "autocrop": false,
+   "optimize_darks": false
+  },
+  "masters": {
+   "RGB_1_1": "masterLight_BIN-1_3840x2160_EXPOSURE-120.00s_FILTER-None_RGB_PANEL-1-1.xisf",
+   "RGB_1_2": "masterLight_BIN-1_3840x2160_EXPOSURE-120.00s_FILTER-None_RGB_PANEL-1-2.xisf",
+   "RGB_2_1": "masterLight_BIN-1_3840x2160_EXPOSURE-120.00s_FILTER-None_RGB_PANEL-2-1.xisf",
+   "RGB_2_2": "masterLight_BIN-1_3840x2160_EXPOSURE-120.00s_FILTER-None_RGB_PANEL-2-2.xisf"
+  },
+  "gate_G2": "PASS: 4 masters 3840x2160 RGB (debayered), exit 0, ESD + PSF Signal Weight + local normalization in log, 376/376 registered",
+  "crop": "mosaic: left 63, top 79, right 47, bottom 72 px, full field 7081x3923 (2.56 x 1.42 deg); panels: 10 px per side",
+  "bxt": "sharpen_stellar 0.5, sharpen_nonstellar 0.5; FWHM 2.84-3.14 to 1.74-1.82 px; approved",
+  "views": [
+   "RGB"
+  ],
+  "astrometry": "all 4 solved, Gaia DR4, thin plate spline, 1.301 arcsec/px, 1329 to 2998 control points; G3 residual not reported by the solver, to be checked on the join",
+  "files": [
+   "output/M45/final/M45_RGB_2026-12-26.xisf (32-bit)",
+   "output/M45/final/M45_RGB_2026-12-26.tif (16-bit)",
+   "output/M45/final/M45_RGB_2026-12-26_web.jpg (2048 px)"
+  ],
+  "gate_G3": "all 4 solved on Gaia DR4, consistent scale/focal; residual not reported by solve_image",
+  "nebulis_object": "M45_mosaic",
+  "new_processing": true,
+  "data_dest": "/Users/someone/Astroagent/data/M45",
+  "mosaic_layout": "2x2 panels 1-1, 1-2, 2-1, 2-2 (12-12 and 12-15 all panels; 12-16 panels 2-1, 2-2)",
+  "camera": "ZWO ASI585MC Air",
+  "review_2026-12-16": {
+   "kept_added": "panel 2-1 frames 0002,0003,0005,0006,0007,0009-0014,0018-0021,0023,0037 (only flag faint, FWHM 2.2-2.5 vs ref 2.46)",
+   "rejected_added": "panel 2-2 frames 0001,0003-0014,0021 (clouds flag, were kept)"
+  },
+  "subs_kept": 376,
+  "manifest": "/Users/someone/Astroagent/data/M45/manifest.json",
+  "lights": 362,
+  "calibration_sets": 3,
+  "wbpp_input": "/Users/someone/Astroagent/agentic/work/M45/wbpp_input",
+  "review_2026-12-16_2-2": "14 cloud-flagged frames restored (keep true) to lift panel 2-2 from 1.07 h to 1.53 h",
+  "wbpp_settings": {
+   "keywords": "PANEL post",
+   "reference": "auto_by_keyword PANEL",
+   "rejection": "ESD",
+   "weights": "PSFSignal",
+   "local_normalization": true,
+   "autocrop": false,
+   "drizzle": "none"
+  },
+  "G2": "pass: ESD, PSF Signal Weight, local normalization in log; 376/376 calibrated, debayered, registered; no fastIntegration",
+  "solve": {
+   "RGB_2_1": "central, distortion false, 1.301 arcsec/px, rot -20.64",
+   "RGB_1_1": "spline, 2998 pts, rot 160.07 (flipped side)",
+   "RGB_1_2": "spline, 2395 pts, rot -20.55",
+   "RGB_2_2": "spline, 1329 pts, rot -20.75"
+  },
+  "G3": "all 4 solved (thin plate spline, focal 459.7 mm); median deviation not reported by solve_image",
+  "kept": {
+   "2026-12-12": 134,
+   "2026-12-15": 191,
+   "2026-12-16": 51
+  },
+  "kept_total": 376,
+  "lightsFolder": "/Users/someone/Astroagent/data/M45/lights",
+  "calibrationsFolder": "/Users/someone/AstroProjects/Calibrations",
+  "lights_downloaded": 376,
+  "failed": 0,
+  "integrated": {
+   "1-1": 108,
+   "1-2": 110,
+   "2-1": 112,
+   "2-2": 46
+  },
+  "checkpoints": "RGB_<panel>_cp07 (before MGC)",
+  "gradient": "MGC scale 1024, auto scale factors on 1-1, 1-2, 2-2; fixed scale factor 1 on 2-1 (auto dug dark holes in the Alcyone nebulosity)",
+  "mosaic_join": {
+   "canvas": "central RGB_2_1 (distortion false), 7226x4115",
+   "reproject": "Lanczos3 clamp 0.3",
+   "G10": "PASS, overlaps 12.9-14.4 %",
+   "levelling": "offset only (slope 1), per-channel median of overlap differences, chain 2-1 -> 1-1, 2-2 -> 1-2 (avg vs 1-1 and 2-2); mosaic_level Deming fit rejected (1-2 red slope 6.73, low dynamic range overlaps)",
+   "G11": "residual median difference 0 / +-1.5e-5 (~0.1 sigma)",
+   "merge": "feathered pixel blend (weights = Gaussian sigma 60 blurred footprint, ramp ~140 px), GMM average and overlay rejected (dark shadows at bright stars on seams)",
+   "G12": "PASS, Gaia DR4, 8048 control points, 1.301 arcsec/px",
+   "crop": {
+    "left": 92,
+    "top": 171,
+    "right": 79,
+    "bottom": 101,
+    "size": "7055x3843"
+   }
+  },
+  "reprocess": "new full processing; 2026-12-20 archives untouched",
+  "mosaic_suspected": true,
+  "binning_note": "masters are 3840x2160 bin1 (Nebulis measured at bin2); scale 1.31 arcsec/px",
+  "download_dest": "/Users/someone/Astroagent/data/M45",
+  "download_bytes": 8729804160,
+  "central_panel": "2-1",
+  "files_s06": "/Users/someone/Astroagent/agentic/work/M45/RGB_<panel>_s06.xisf",
+  "files_s07": "/Users/someone/Astroagent/agentic/work/M45/RGB_<panel>_s07.xisf",
+  "view": "RGB",
+  "file_s07b": "/Users/someone/Astroagent/agentic/work/M45/RGB_s07b_mosaic.xisf",
+  "spcc": "G2V Star white reference, Sony IMX585 QE, Sony IMX 462-662-585-UVIRCut R/G/B; approved",
+  "nxt": "denoise 0.75, detail 0.15; approved",
+  "linear_file": "/Users/someone/Astroagent/agentic/work/M45/linear/RGB.xisf",
+  "sxt": "linear, overlap 0.5 default; stars kept as Stars",
+  "starless_background": "no extra ABE/GC: spans follow nebula/IFN",
+  "stretch": "S5 fusion chosen by the user: colour of MultiscaleAdaptiveStretch (defaults) with the luminance of a linked robust_median_stretch (target 0.15, 2.8 sigma, knee 0.6, highlight midtones 0.65); view Neb, file Neb_s09.xisf",
+  "linear_files": [
+   "linear/RGB_starless.xisf",
+   "linear/Stars.xisf"
+  ],
+  "local_contrast": "luminance mask low 0.16 high 0.4 blur 5; LHE r48 a0.5 s2.0, r128 a0.5 s1.6 (r16 pass dropped: amplified grain); curves L [[0,0],[0.25,0.22],[0.75,0.8],[1,1]]",
+  "stars": {
+   "stretch": "mtf(0.0015) on linear Stars",
+   "blend": "screen, in place on starless",
+   "G8": "4 clipped blocks = cores of Merope/Maia/Electra (starless 0)",
+   "alcyone": "round, no hollow core"
+  },
+  "G9": "PASS",
+  "final_view": "M45_final_v2 (7081x3913, plate-solved again after the trim)",
+  "name": "M45_RGB_2026-12-26",
+  "icc": "sRGB IEC61966-2.1",
+  "nebulis_image": "proc_1798315472240_yzx0yl (JPEG, nights 2026-12-12/15/16 marked processed)",
+  "archive": "output/M45/M45_RGB_2026-12-26_processing.zip (713.9 MB, after purging M45_Final undo history: 8.7 GB -> 0.7 GB)",
+  "nebulis_project": "proj_1798315866542_5qzawo",
+  "filaments_priority": "both: the blue striations around the bright stars and the faint surrounding dust must be clearly present in the final image",
+  "panel_2_2": "User accepted the shorter integration (1.53 h); expect about 1.5x more noise there, tune noise reduction on it",
+  "download": "376 lights, 3 calibration sets, no failure",
+  "estimated_overlaps": {
+   "1-1/2-1": 0.163,
+   "1-2/2-2": 0.159,
+   "1-1/1-2": 0.093,
+   "2-1/2-2": 0.093
+  },
+  "g2": "PASS: 4 colour masters, integrated 108/110/112/46 subs, log shows ESD, PSF Signal Weight, Local normalization",
+  "master_fwhm_px": {
+   "1-1": 3.35,
+   "1-2": 3.69,
+   "2-1": 4.23,
+   "2-2": 4.74
+  },
+  "bxt_correct_only": true,
+  "s06_files": "/Users/someone/Astroagent/agentic/work/M45/RGB_<panel>_s06.xisf",
+  "overlaps_from_solutions": "about 13 to 14.5 % on the four adjacent pairs (computed from solved centres and rotation)",
+  "filter_curves": "Sony IMX 462-662-585-UVIRCut R/G/B, QE Sony IMX585 (UV/IR cut confirmed by the user)",
+  "join_candidate": {
+   "flux_scale_from_common_stars": {
+    "1-1": [
+     1.07,
+     1.067,
+     1.09
+    ],
+    "2-1": [
+     1.068,
+     1.062,
+     1.101
+    ],
+    "2-2": [
+     1.055,
+     1.074,
+     1.187
+    ]
+   },
+   "offsets": {
+    "1-1": [
+     -0.0005511,
+     -0.0004708,
+     -0.000346
+    ],
+    "2-1": [
+     -0.0002904,
+     -0.0001917,
+     -0.0002568
+    ],
+    "2-2": [
+     -0.0011395,
+     -0.0010016,
+     -0.0004697
+    ]
+   },
+   "method": "distance-weighted feather over the full overlap (view RGB, file mosaic/RGB_blend_s07b.xisf)",
+   "rejected": "mosaic_level slopes (biased by residual gradients, R 1.33) and GradientMergeMosaic (dark dipoles at bright stars on seams, view RGB_gmm)"
+  },
+  "g10": "PASS, overlaps 0.129 to 0.144",
+  "join": "Flux scales from 68 to 105 common stars per seam, offsets solved around the four overlaps, distance-weighted feather over the full overlap; approved by the user. GradientMergeMosaic rejected (dark dipoles at bright stars)",
+  "s07_file": "/Users/someone/Astroagent/agentic/work/M45/RGB_s07.xisf",
+  "g12": "solved, 8252 control points, 1.301 arcsec/px; residual not reported by the solver; no doubled stars seen at 1:1",
+  "nxt_candidates": null,
+  "star_removal": "SXT on linear RGB; files linear/Starless.xisf and linear/Stars.xisf",
+  "stretch_candidates": null,
+  "g7": "no clipping; subject p99 0.785; a few blue pixels at 0.96, above the 0.95 limit, watched at stage 10",
+  "finish_recipe": "highlight compression above 0.5; masked LHE r24 (0.45, slope 2.0) and r64 (0.35, slope 1.8); vivid look at strength 0.35; second highlight compression above 0.8; SCNR 0.7 nebula, 0.9 stars; stars screened back",
+  "finish_candidates": "F_full (star mtf 0.003), F_soft (star mtf 0.01)",
+  "finish": "FD1: filaments V1, moderate dust lift, discreet stars; approved by the user (replaces the first finish)",
+  "final_trim": "10 px off the bottom edge",
+  "final_files": [
+   "/Users/someone/Astroagent/output/M45/final/M45_RGB_2026-12-27_v2.xisf",
+   "/Users/someone/Astroagent/output/M45/final/M45_RGB_2026-12-27_v2.tif",
+   "/Users/someone/Astroagent/output/M45/final/M45_RGB_2026-12-27_v2_web.jpg"
+  ],
+  "g9": "PASS: medians R 0.167, G 0.175, B 0.182",
+  "web_profile": "sRGB IEC61966-2.1 (view M45_web)",
+  "publish_language": "English",
+  "nebulis_publish": "final image and project archive, 3 nights marked processed; approved by the user",
+  "nebulis_image_id": "proc_1798379253028_qq7f6n",
+  "nebulis_archive_id": "proj_1798378244480_pzodxk",
+  "archive_file": "/Users/someone/Astroagent/output/M45/M45_RGB_2026-12-27_processing.zip",
+  "finish_redo": "User found the filaments not preserved: the first finish flattened the Merope and Maia cores. Redone from Neb: luminance split at 2, 12 and 50 px, broad glow compressed above 0.3, filament bands amplified (V1 x2.5/x1.7, V2 x3.5/x2.2), SCNR 0.8, contrast and saturation curves, St_soft stars screened (FV1, FV2)",
+  "filaments_choice": "V1 (approved by the user)",
+  "dust_candidates": "from V1, smooth layers 12 and 100 px: D1/FD1 (lift 0.7, structure 0.8, saturation 1.2), D2/FD2 (1.1, 1.5, 1.35); no clipped block in either",
+  "filament_contrast_x1e-3": {
+   "first_finish": {
+    "merope": 6,
+    "maia": 13,
+    "alcyone": 14.5,
+    "electra": 11.5
+   },
+   "V1": {
+    "merope": 13.2,
+    "maia": 25.9,
+    "alcyone": 18.7,
+    "electra": 14.9
+   }
+  },
+  "nebulis_previous_image_id": "proc_1798377512488_c7iqw7",
+  "archive_status": "the archive in Nebulis holds the first version only; no new archive sent"
+ },
+ "capture": {
+  "target": "M45",
+  "common_name": "Pleiades",
+  "type": "Open cluster with reflection nebulosity",
+  "constellation": "Taurus",
+  "telescope": "Elendil (reducer)",
+  "focal_mm": 460,
+  "pixel_um": 2.9,
+  "scale_arcsec_px": 1.301,
+  "source": "nebulis",
+  "filters": [
+   {
+    "filter": "None",
+    "subs": 376,
+    "exposure_s": 120
+   }
+  ],
+  "nights": [
+   "2026-12-12",
+   "2026-12-15",
+   "2026-12-16"
+  ],
+  "camera": "ZWO ASI585MC Air",
+  "gain": 100,
+  "sensor_temp_c": -8,
+  "provider": "own"
+ },
+ "last_stage_done": 12
+}

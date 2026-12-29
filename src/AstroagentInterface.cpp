@@ -29,6 +29,7 @@
 #include <iterator>
 #include <cstdlib>
 #include <chrono>
+#include <mutex>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -89,8 +90,10 @@ static const char* PANEL_INSTRUCTIONS =
    "Use async for anything that may take more than a few seconds. "
    "Each run_pjsr call may wait for the user's approval (they read the code): prefer the dedicated tools, keep run_pjsr "
    "for what they cannot do; the tools that change the user's Nebulis "
-   "library (nebulis_review, nebulis_publish, nebulis_upload_project) always wait for their approval, and never use it to read or write files outside PixInsight's images and the workspace, to "
+   "library (nebulis_review, nebulis_publish, nebulis_set_notes, nebulis_upload_project) always wait for their approval, and never use it to read or write files outside PixInsight's images and the workspace, to "
    "run programs or to reach the network. "
+   "Each picture published to Nebulis carries its own processing notes: processing_notes builds them from the "
+   "object's state for the view to publish; show them to the user, and nebulis_publish sends them. "
    "What Nebulis shows (nebulis_publish's title and history, nebulis_upload_project's title and notes) is written in the "
    "object's publish_language: before the first of them, if the conversation is not in English and the object's state "
    "has no publish_language decision, ask the user with ask_user (English, recommended, or the conversation's language) "
@@ -121,6 +124,7 @@ static const char* NATIVE_TOOLS_JSON = R"([
  {"name":"solve_image","description":"Plate-solve an image with PixInsight's ImageSolver (its engine, no dialog): the best local Gaia database, or online when none is installed, with distortion correction as set in ImageSolver. Writes the astrometric solution to the view, then copies it to copy_to (views aligned on it, same geometry: the other masters). Gate G3 reads the result.","inputSchema":{"type":"object","properties":{"id":{"type":"string","description":"The view to solve."},"ra":{"type":"number","description":"Approximate centre, right ascension in degrees (default: from the image's metadata)."},"dec":{"type":"number","description":"Approximate centre, declination in degrees."},"focal":{"type":"number","description":"Focal length in mm (default: from the metadata)."},"pixel":{"type":"number","description":"Pixel size in µm, of the image as it is (binning included)."},"copy_to":{"type":"array","items":{"type":"string"},"description":"Views that receive the same solution."},"distortion":{"type":"boolean","description":"Distortion correction (a spline model): default as set in ImageSolver. false for a mosaic's central panel before mosaic_canvas: a distortion model cannot be extended beyond the image, so the canvas would lose the solution."}},"required":["id"]}},
  {"name":"fetch_url","description":"Read a web page or a small text file (http or https, GET): a remote telescope's page, a filter's or a sensor's data. HTML comes back as plain text. For agents without their own web tools; never send the user's data in the URL.","inputSchema":{"type":"object","properties":{"url":{"type":"string","description":"The address, http:// or https://."},"max_chars":{"type":"integer","description":"Longest text returned (default 20000, at most 100000)."}},"required":["url"]}},
  {"name":"archive_project","description":"Build the project archive for Nebulis at stage 12: one .zip (files stored as they are, no size limit) in {output}/<object>/ holding the PixInsight project (saved first if images changed), the final files ({output}/<object>/final), the documentation page and the session: the conversation as the panel shows it and the object's state. Returns the archive's path and the NebulisAPI.uploadProject call to send it, as an async run_pjsr job, once the user approved.","inputSchema":{"type":"object","properties":{"object":{"type":"string","description":"The object, as in update_project_state (default: this conversation's object)."},"name":{"type":"string","description":"The archive's name, without _processing.zip: <OBJECT>_<PALETTE>_<YYYY-MM-DD>, e.g. M20_HOG_2026-12-25 (default: the object)."}}}},
+ {"name":"processing_notes","description":"Stage 12, before nebulis_publish or nebulis_set_notes: the processing notes of the picture to publish, built from the object's state (update_project_state): how it was processed, one step a line in English (\"Deconvolution: BlurXTerminator (stellar 0.5, non-stellar 0.5)\"), only what was applied, never a path, a site, a coordinate or the panel's name. view_id: the view to publish (its palette, e.g. LDN1630_HOO, chooses among several palettes of one session). Show them to the user; nebulis_publish sends them itself when the object's publish_language is English, otherwise translate them and pass them as history. Read-only.","inputSchema":{"type":"object","properties":{"object":{"type":"string","description":"The object (default: this conversation's object)."},"view_id":{"type":"string","description":"The view to publish."}}}},
  {"name":"export_local","description":"Stage 11, when the user has set an Export folder in Settings: copy the final files of <name> ({output}/<object>/final/<name>.xisf, .tif, .jpg, _web.jpg) to <export folder>/<object>/ and write astrobin.json (AstroBin's form fields) and reddit_post.md (an r/astrophotography post) there, built from the object's state with your title and description (in the object's publish_language; never name Astroagent, the panel or the agent). Never a site's coordinates. Existing files are kept unless replace is true: ask the user first.","inputSchema":{"type":"object","properties":{"object":{"type":"string","description":"The object (default: this conversation's object)."},"name":{"type":"string","description":"<OBJECT>_<PALETTE>_<YYYY-MM-DD>, as exported."},"title":{"type":"string","description":"The image's title, e.g. Pleiades (M45)."},"description":{"type":"string","description":"A few sentences on the object and the data, for AstroBin's description and the post (empty: a placeholder for the user's own words)."},"subject_type":{"type":"string","description":"AstroBin's subject type (default DEEP_SKY)."},"data_source":{"type":"string","description":"AstroBin's data source (default BACKYARD, or AMATEUR_HOSTING with a remote provider)."},"astrobin":{"type":"boolean","description":"Write astrobin.json (default true)."},"reddit":{"type":"boolean","description":"Write reddit_post.md (default true)."},"replace":{"type":"boolean","description":"Overwrite files already there (default false)."}},"required":["name","title"]}},
  {"name":"arrange_workspace","description":"Arrange PixInsight's workspace for the user: the views in show are brought to the front (the first one on top, the others behind it: they overlap, a module cannot place windows side by side) and zoomed to fit (a hidden view is shown again), the other views are hidden (still open: the View Explorer and pixinsight_context list them), the Process Console is hidden or shown. Display only, never the pixels. After each tool the panel already puts the view being worked on in front (Settings: Tidy the workspace); call this to bring back views the user wants to look at in turn (they overlap: the user switches with the view list), or a view the user asks for; with compare, the views are side by side in one image.","inputSchema":{"type":"object","properties":{"show":{"type":"array","items":{"type":"string"},"description":"View ids, the first one on top."},"hide_others":{"type":"boolean","description":"Hide the other views (default true)."},"fit":{"type":"boolean","description":"Zoom the shown views to fit (default true)."},"console":{"type":"string","enum":["hide","show"],"description":"Hide or show the Process Console."},"compare":{"type":"boolean","description":"Instead, build one image, __aa_compare, holding the views in show side by side (2 to 6, left to right, reduced to one height, each as the user sees it with its screen stretch), and show it alone; the views stay open, hidden. Use it to compare candidates. The panel closes it when a tool next changes an image. Default false."},"labels":{"type":"array","items":{"type":"string"},"description":"With compare: a short label above each view (default its id), e.g. A: arcsinh (recommended)."}},"required":["show"]}},
  {"name":"pixinsight_context","description":"The active view, the open images (size, colour, bit depth, STF, plate solution, file, previews) and the astroagent project folder of the active image.","inputSchema":{"type":"object","properties":{}}}
@@ -137,6 +141,31 @@ static std::vector<astroagent::WindowInfo> ImageWindows();   // the image window
 static String DefaultWorkspaceDir() { return File::HomeDirectory() + "/Astroagent"; }
 static String s_workspace;   // from Settings, empty for the default
 static String WorkspaceDir() { return s_workspace.IsEmpty() ? DefaultWorkspaceDir() : s_workspace; }
+
+// The workspace's state folder for the server's thread (the notes nebulis_publish sends are built there, before the
+// user's approval): set on the main thread whenever the workspace changes.
+static std::mutex s_stateRootMutex;
+static std::string s_stateRootShared;
+static void ShareStateRoot()
+{
+   std::lock_guard<std::mutex> lock( s_stateRootMutex );
+   s_stateRootShared = std::string( WorkspaceDir().ToUTF8().c_str() ) + "/agentic";
+}
+static std::string SharedStateRoot()
+{
+   std::lock_guard<std::mutex> lock( s_stateRootMutex );
+   return s_stateRootShared;
+}
+// The user's account name, which a public note never holds.
+static std::vector<std::string> AccountNames()
+{
+   std::vector<std::string> names;
+   for ( const char* v : { "USER", "USERNAME", "LOGNAME" } )
+      if ( const char* e = getenv( v ) )
+         if ( std::find( names.begin(), names.end(), std::string( e ) ) == names.end() )
+            names.push_back( e );
+   return names;
+}
 
 // run_wbpp's paths: WBPP.js from this PixInsight's src folder, and the workspace's folders.
 static astroagent::WbppPaths WbppPathsNow()
@@ -369,6 +398,7 @@ bool AstroagentInterface::Launch( const MetaProcess& P, const ProcessImplementat
       LoadAgents();
       m_settings.Load( m_agents.toolsOnly );
       s_workspace = String::UTF8ToUTF16( m_settings.workspace.c_str() );
+      ShareStateRoot();
       UpdateApproval();
       SelectAgent();
       IdleStatus();
@@ -724,6 +754,7 @@ void AstroagentInterface::OpenSettings()
    UpdateApproval();
    Js( std::string( "setSound(" ) + (m_settings.soundWhenWaiting ? "true" : "false") + ")" );
    s_workspace = String::UTF8ToUTF16( m_settings.workspace.c_str() );
+   ShareStateRoot();
    SelectAgent();
    const bool agentChanged = Agent().label != agentBefore;
    // What the running agent was started with: anything else waits for nothing.
@@ -767,6 +798,11 @@ bool AstroagentInterface::StartMcp()
    m_mcp->SetJobTools( { "run_wbpp", "load_project", "nebulis_download", "nebulis_publish", "nebulis_upload_project" } );
    // run_pjsr waits for the user (Astroagent's tools only, until allowed for the conversation); what changes the
    // user's Nebulis library always does, each call.
+   // The notes nebulis_publish and nebulis_set_notes send: checked, or built from the object's state, before the
+   // user approves them as they will be sent.
+   ShareStateRoot();
+   m_mcp->SetArgsFilter( []( const std::string& name, mjson::Value& args )
+                         { return astroagent::PrepareNebulisNotes( name, args, SharedStateRoot(), AccountNames() ); } );
    m_mcp->SetApprovalPolicy( [this]( const std::string& name, const mjson::Value& )
                              { return (name == "run_pjsr" && m_confirmPjsr.load()) || astroagent::ChangesNebulis( name ); } );
    m_mcp->SetExecutor( [this]( const std::string& name, const mjson::Value& args, const astroagent::JobContext* job )
@@ -1611,6 +1647,21 @@ astroagent::ToolResult AstroagentInterface::RunTool( const std::string& name, co
       return ArchiveProject( args );
    if ( name == "export_local" )
       return ExportLocal( args );
+   if ( name == "processing_notes" )
+   {
+      mjson::Value a = args;
+      if ( !a["object"].IsString() || a["object"].s.empty() )
+      {
+         mjson::Value o;
+         o.type = mjson::Value::String;
+         o.s = m_projectObject;
+         a.type = mjson::Value::Object;
+         a.o.push_back( { "object", o } );
+      }
+      bool isError = false;
+      std::string text = astroagent::ProcessingNotesText( a, WbppPathsNow().stateRoot, isError );
+      return { text, isError };
+   }
    if ( name == "pixinsight_context" )
       return { PixInsightContext(), false };
    if ( name == "get_guide" )

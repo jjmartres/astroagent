@@ -26,6 +26,8 @@ jobs:
           cat lib/astro-helpers.js lib/nebulis-io.js tools/tools.js > /tmp/all.js
           echo 'var l = JSON.parse(AA.list()); l.forEach(function (t) { if (!t.inputSchema || t.inputSchema.type !== "object") throw new Error(t.name); }); console.log(l.length + " tools");' >> /tmp/all.js
           node /tmp/all.js
+      - name: Nebulis tools against a fake connector
+        run: node test/tools_nebulis_test.js
       - name: Site builds
         run: python site/build.py
   # On Ubuntu: macOS runners are often unavailable for a public repository (the job waited and was cancelled), and

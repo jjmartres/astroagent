@@ -64,6 +64,24 @@ struct LocalExportText
 std::string AstrobinJSON( const mjson::Value& state, const LocalExportText& text, const std::string& pixinsightVersion );
 std::string RedditPost( const mjson::Value& state, const LocalExportText& text, const std::string& pixinsightVersion );
 
+// The processing notes of a published picture (nebulis_publish's notes, nebulis_set_notes, processing_notes): how it
+// was processed, in English, one step a line in the processing order ("Deconvolution: BlurXTerminator (stellar 0.5,
+// non-stellar 0.5)"), from the stages' decisions and capture. Only what was applied: no candidate, gate, measurement,
+// file, path, view or checkpoint, and never a site, a coordinate or the panel's name. viewId: the published view; its
+// palette (LDN1630_HOO) chooses among several palettes of one session. At most 14 lines of at most 160 characters.
+std::vector<std::string> ProcessingNoteLines( const mjson::Value& state, const std::string& viewId = std::string() );
+std::string ProcessingNotes( const mjson::Value& state, const std::string& viewId = std::string() );   // joined by \n
+// What a note to publish must not hold: a path or file name, an IP address, coordinates, the words astroagent, agent,
+// AI or panel, one of names (the user's account name). Empty: none.
+std::vector<std::string> NotesProblems( const std::string& text, const std::vector<std::string>& names = {} );
+// nebulis_publish and nebulis_set_notes, before the user's approval: the notes the agent gave (history or notes) are
+// checked and set as args.notes, or built from the object's state ({stateRoot}/work/<object>/state.json) when the
+// object's publish_language is English. Returns why the call cannot be sent (empty: send it, with args.notes if any).
+std::string PrepareNebulisNotes( const std::string& tool, mjson::Value& args, const std::string& stateRoot,
+                                 const std::vector<std::string>& names = {} );
+// processing_notes: the lines for {object, view_id?}, with the object's publish_language and what to do with them.
+std::string ProcessingNotesText( const mjson::Value& args, const std::string& stateRoot, bool& isError );
+
 } // namespace astroagent
 
 #endif // __ProjectDoc_h

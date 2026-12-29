@@ -1,0 +1,434 @@
+{
+ "object": "LDN1630",
+ "created": "Z",
+ "stages": {
+  "0": {
+   "name": "Setup",
+   "status": "done",
+   "at": "2026-12-27T16:07:18Z",
+   "decisions": {
+    "mode": "step by step",
+    "look": "warm",
+    "source": "nebulis",
+    "nebulis_object_id": "B33"
+   }
+  },
+  "1": {
+   "name": "Target and nights",
+   "status": "done",
+   "at": "2026-12-27T16:07:21Z",
+   "decisions": {
+    "nights": "all 9 nights",
+    "filters": [
+     "Ha",
+     "OIII",
+     "SII"
+    ],
+    "path": "narrowband"
+   }
+  },
+  "2": {
+   "name": "Sub review",
+   "status": "done",
+   "at": "2026-12-27T16:20:17Z",
+   "note": "Nebulis Frame Analysis read (all 181 subs kept there); exclusions to be decided after download, with SubframeSelector measurements",
+   "decisions": {
+    "rejected_subs": [
+     "Ha 0147 (2023-09-29, FWHM)",
+     "Ha 0148 (2023-09-29, FWHM)",
+     "OIII 0017 (2023-08-30, sky level)",
+     "OIII 0181 (2023-09-30, sky level)",
+     "SII 0013 (2023-08-30, eccentricity)",
+     "SII 0082 (2023-09-27, FWHM)"
+    ],
+    "kept_beyond_3_sigma": [
+     "OIII 0016 (sky level 3.5 sigma)",
+     "SII 0023 (eccentricity 3.1 sigma)"
+    ],
+    "sub_measures": "/Users/someone/Astroagent/agentic/work/LDN1630/subframeselector.csv"
+   }
+  },
+  "3": {
+   "name": "Calibration plan",
+   "status": "done",
+   "at": "2026-12-27T16:20:19Z",
+   "decisions": {
+    "calibration": "none: lights pre-calibrated by the provider (PROC = True in all 181 headers); plan 0 errors, 0 warnings"
+   }
+  },
+  "4": {
+   "name": "Download",
+   "status": "done",
+   "at": "2026-12-27T16:20:20Z",
+   "decisions": {
+    "lights_folder": "/Users/someone/Astroagent/data/LDN1630/lights",
+    "downloaded_subs": 181
+   }
+  },
+  "5": {
+   "name": "Stack (WBPP)",
+   "status": "done",
+   "at": "2026-12-27T17:13:50Z",
+   "decisions": {
+    "wbpp_output_dir": "/Users/someone/Astroagent/output/LDN1630/wbpp",
+    "wbpp_settings": {
+     "weights": "PSFSignal",
+     "local_normalization": true,
+     "rejection": "ESD",
+     "reference": "auto",
+     "autocrop": false,
+     "drizzle": "none"
+    },
+    "wbpp_input": "22 untouched night/filter folders of data/LDN1630/lights (144 subs) + agentic/work/LDN1630/wbpp_input (31 copies: the 5 folders that held a rejected sub)",
+    "masters": {
+     "Ha": "/Users/someone/Astroagent/output/LDN1630/wbpp/master/masterLight_BIN-2_4788x3191_EXPOSURE-300.00s_FILTER-Ha_mono.xisf",
+     "OIII": "/Users/someone/Astroagent/output/LDN1630/wbpp/master/masterLight_BIN-2_4788x3191_EXPOSURE-300.00s_FILTER-OIII_mono.xisf",
+     "SII": "/Users/someone/Astroagent/output/LDN1630/wbpp/master/masterLight_BIN-2_4788x3191_EXPOSURE-300.00s_FILTER-SII_mono.xisf"
+    },
+    "integrated_subs": {
+     "Ha": 60,
+     "OIII": 54,
+     "SII": 59
+    },
+    "wbpp_excluded": [
+     "OIII 0113 (2023-09-28, weight below 5 % of the best)",
+     "OIII 0114 (2023-09-28, weight below 5 % of the best)"
+    ],
+    "gate_G2": "pass: 3 mono masters, ESD rejection, PSF Signal Weight, local normalization confirmed in the log"
+   }
+  },
+  "6": {
+   "name": "Masters: crop, correct, solve",
+   "status": "done",
+   "at": "2026-12-27T17:27:07Z",
+   "decisions": {
+    "crop": {
+     "left": 30,
+     "right": 36,
+     "top": 30,
+     "bottom": 30,
+     "size": "4722x3131"
+    },
+    "views": [
+     "Ha",
+     "OIII",
+     "SII"
+    ],
+    "bxt_correct_only": true,
+    "astrometry": "solved on OIII (Gaia DR4, 0.389 arcsec/px, 121 control points), copied to Ha and SII; median residual (gate G3) not measured",
+    "stage6_files": [
+     "/Users/someone/Astroagent/agentic/work/LDN1630/Ha_s06.xisf",
+     "/Users/someone/Astroagent/agentic/work/LDN1630/OIII_s06.xisf",
+     "/Users/someone/Astroagent/agentic/work/LDN1630/SII_s06.xisf"
+    ]
+   }
+  },
+  "7": {
+   "name": "Gradient",
+   "status": "done",
+   "at": "2026-12-27T17:27:59Z",
+   "decisions": {
+    "gradient": {
+     "OIII": "GradientCorrection, default parameters",
+     "Ha": "none: the correction darkened real nebulosity (median -5.6 %, MAD divided by 3)",
+     "SII": "none: small gain, risk for the nebula"
+    },
+    "gate_G4": "OIII: median unchanged, column span 0.81 to 0.49 sigma, radial span 1.3 % (above 0.15 %, nebula in the field); accepted by the user"
+   }
+  },
+  "8": {
+   "name": "Linear processing",
+   "status": "done",
+   "at": "2026-12-27T17:30:32Z",
+   "decisions": {
+    "bxt": {
+     "sharpen_stellar": 0.5,
+     "sharpen_nonstellar": {
+      "Ha": 0.5,
+      "SII": 0.5,
+      "OIII": 0.3
+     }
+    },
+    "nxt": {
+     "denoise": {
+      "Ha": 0.5,
+      "OIII": 0.6,
+      "SII": 0.6
+     },
+     "detail": 0.15
+    },
+    "gates_G5_G6": "pass: no added ringing; dark-patch noise down 46 % (Ha), 60 % (OIII), 59 % (SII)",
+    "linear_files": [
+     "/Users/someone/Astroagent/agentic/work/LDN1630/linear/Ha.xisf",
+     "/Users/someone/Astroagent/agentic/work/LDN1630/linear/OIII.xisf",
+     "/Users/someone/Astroagent/agentic/work/LDN1630/linear/SII.xisf"
+    ]
+   }
+  },
+  "9": {
+   "name": "Stars out, stretch",
+   "status": "done",
+   "at": "2026-12-27T17:33:51Z",
+   "decisions": {
+    "sxt": "linear, on each channel; stars kept as Ha_stars, OIII_stars, SII_stars",
+    "stretch": {
+     "method": "midtones-type curve t*r/(1-t+t*r), r = (x - black)/(median - black), via PixelMath",
+     "target_median": 0.18,
+     "black_points": {
+      "Ha": 0.00033,
+      "OIII": 0.00041,
+      "SII": 0.00023
+     },
+     "medians_above_black": {
+      "Ha": 0.00025065,
+      "OIII": 3.387e-05,
+      "SII": 6.897e-05
+     }
+    },
+    "stretched_starless_views": [
+     "Ha_st",
+     "OIII_st",
+     "SII_st"
+    ],
+    "stretched_starless_file": "/Users/someone/Astroagent/agentic/work/LDN1630/SHO_s2_starless_stretched.xisf (R SII, G Ha, B OIII)",
+    "gate_G7": "pass: below 0.01 % clipped, p99 0.41"
+   }
+  },
+  "10": {
+   "name": "Composition and finishing",
+   "status": "done",
+   "at": "2026-12-27T17:39:47Z",
+   "note": "Four palettes compared (views P1_SHO, P2_Foraxx, P3_HOO, P4_Or); waiting for the user's choice",
+   "decisions": {
+    "palette": "dynamic SHO (Foraxx-style), OIII smoothed with a Gaussian of 14 px before the combination",
+    "finishing_so_far": "luminance relief from 0.55 Ha + 0.45 SII (55 %), RGB curve with protected highlights, saturation curve 0.40 to 0.47; LHE rejected (rim around the head), full 'warm' look rejected (56 clipped blocks)",
+    "finishing_candidates": {
+     "A": "view LDN1630_SHO, red and teal",
+     "B": "view LDN1630_B, red shifted to copper"
+    },
+    "finishing": {
+     "version": "B, copper and teal",
+     "colour_shift": "G + 0.22*max(0, R-G); B - 0.10*max(0, R-B)",
+     "oiii_glow_reduction": "OIII excess above 0.165 reduced by up to 65 % on the left (fades out at x = 1511 px)",
+     "stars": "neutral white (single-channel) star layer, mtf 0.0005, screen blend",
+     "orientation": "unchanged, about 176 deg from north up"
+    },
+    "gates_G13_G8": "pass: background p5 0.072, brightest-channel p99 0.71, 0 clipped blocks"
+   }
+  },
+  "11": {
+   "name": "Export",
+   "status": "done",
+   "at": "2026-12-27T17:40:14Z",
+   "decisions": {
+    "final_name": "LDN1630_SHO_2026-12-27",
+    "final_view": "LDN1630_final (sRGB)",
+    "final_folder": "/Users/someone/Astroagent/output/LDN1630/final",
+    "gate_G9": "pass: channel medians 0.152 to 0.161",
+    "publish_language": "en"
+   }
+  },
+  "12": {
+   "name": "Nebulis and archive",
+   "status": "done",
+   "at": "2026-12-27T18:04:13Z",
+   "decisions": {
+    "nebulis_object": "B33",
+    "nebulis_image_id": "proc_1798394112642_nat5dn",
+    "nebulis_project_id": "proj_1798394497876_hxmhvb",
+    "nights_marked_processed": 9,
+    "archive": "/Users/someone/Astroagent/output/LDN1630/LDN1630_SHO_2026-12-27_processing.zip"
+   },
+   "note": "Final JPEG stored in Nebulis under B33, 9 nights marked processed, project archive uploaded (6.12 GB)."
+  }
+ },
+ "decisions": {
+  "mode": "step by step",
+  "look": "warm",
+  "source": "nebulis",
+  "nebulis_object_id": "B33",
+  "nights": "all 9 nights",
+  "filters": [
+   "Ha",
+   "OIII",
+   "SII"
+  ],
+  "path": "narrowband",
+  "rejected_subs": [
+   "Ha 0147 (2023-09-29, FWHM)",
+   "Ha 0148 (2023-09-29, FWHM)",
+   "OIII 0017 (2023-08-30, sky level)",
+   "OIII 0181 (2023-09-30, sky level)",
+   "SII 0013 (2023-08-30, eccentricity)",
+   "SII 0082 (2023-09-27, FWHM)"
+  ],
+  "kept_beyond_3_sigma": [
+   "OIII 0016 (sky level 3.5 sigma)",
+   "SII 0023 (eccentricity 3.1 sigma)"
+  ],
+  "sub_measures": "/Users/someone/Astroagent/agentic/work/LDN1630/subframeselector.csv",
+  "calibration": "none: lights pre-calibrated by the provider (PROC = True in all 181 headers); plan 0 errors, 0 warnings",
+  "lights_folder": "/Users/someone/Astroagent/data/LDN1630/lights",
+  "downloaded_subs": 181,
+  "wbpp_output_dir": "/Users/someone/Astroagent/output/LDN1630/wbpp",
+  "wbpp_settings": {
+   "weights": "PSFSignal",
+   "local_normalization": true,
+   "rejection": "ESD",
+   "reference": "auto",
+   "autocrop": false,
+   "drizzle": "none"
+  },
+  "wbpp_input": "22 untouched night/filter folders of data/LDN1630/lights (144 subs) + agentic/work/LDN1630/wbpp_input (31 copies: the 5 folders that held a rejected sub)",
+  "masters": {
+   "Ha": "/Users/someone/Astroagent/output/LDN1630/wbpp/master/masterLight_BIN-2_4788x3191_EXPOSURE-300.00s_FILTER-Ha_mono.xisf",
+   "OIII": "/Users/someone/Astroagent/output/LDN1630/wbpp/master/masterLight_BIN-2_4788x3191_EXPOSURE-300.00s_FILTER-OIII_mono.xisf",
+   "SII": "/Users/someone/Astroagent/output/LDN1630/wbpp/master/masterLight_BIN-2_4788x3191_EXPOSURE-300.00s_FILTER-SII_mono.xisf"
+  },
+  "integrated_subs": {
+   "Ha": 60,
+   "OIII": 54,
+   "SII": 59
+  },
+  "wbpp_excluded": [
+   "OIII 0113 (2023-09-28, weight below 5 % of the best)",
+   "OIII 0114 (2023-09-28, weight below 5 % of the best)"
+  ],
+  "gate_G2": "pass: 3 mono masters, ESD rejection, PSF Signal Weight, local normalization confirmed in the log",
+  "crop": {
+   "left": 30,
+   "right": 36,
+   "top": 30,
+   "bottom": 30,
+   "size": "4722x3131"
+  },
+  "views": [
+   "Ha",
+   "OIII",
+   "SII"
+  ],
+  "bxt_correct_only": true,
+  "astrometry": "solved on OIII (Gaia DR4, 0.389 arcsec/px, 121 control points), copied to Ha and SII; median residual (gate G3) not measured",
+  "stage6_files": [
+   "/Users/someone/Astroagent/agentic/work/LDN1630/Ha_s06.xisf",
+   "/Users/someone/Astroagent/agentic/work/LDN1630/OIII_s06.xisf",
+   "/Users/someone/Astroagent/agentic/work/LDN1630/SII_s06.xisf"
+  ],
+  "gradient": {
+   "OIII": "GradientCorrection, default parameters",
+   "Ha": "none: the correction darkened real nebulosity (median -5.6 %, MAD divided by 3)",
+   "SII": "none: small gain, risk for the nebula"
+  },
+  "gate_G4": "OIII: median unchanged, column span 0.81 to 0.49 sigma, radial span 1.3 % (above 0.15 %, nebula in the field); accepted by the user",
+  "bxt": {
+   "sharpen_stellar": 0.5,
+   "sharpen_nonstellar": {
+    "Ha": 0.5,
+    "SII": 0.5,
+    "OIII": 0.3
+   }
+  },
+  "nxt": {
+   "denoise": {
+    "Ha": 0.5,
+    "OIII": 0.6,
+    "SII": 0.6
+   },
+   "detail": 0.15
+  },
+  "gates_G5_G6": "pass: no added ringing; dark-patch noise down 46 % (Ha), 60 % (OIII), 59 % (SII)",
+  "linear_files": [
+   "/Users/someone/Astroagent/agentic/work/LDN1630/linear/Ha.xisf",
+   "/Users/someone/Astroagent/agentic/work/LDN1630/linear/OIII.xisf",
+   "/Users/someone/Astroagent/agentic/work/LDN1630/linear/SII.xisf"
+  ],
+  "sxt": "linear, on each channel; stars kept as Ha_stars, OIII_stars, SII_stars",
+  "stretch": {
+   "method": "midtones-type curve t*r/(1-t+t*r), r = (x - black)/(median - black), via PixelMath",
+   "target_median": 0.18,
+   "black_points": {
+    "Ha": 0.00033,
+    "OIII": 0.00041,
+    "SII": 0.00023
+   },
+   "medians_above_black": {
+    "Ha": 0.00025065,
+    "OIII": 3.387e-05,
+    "SII": 6.897e-05
+   }
+  },
+  "stretched_starless_views": [
+   "Ha_st",
+   "OIII_st",
+   "SII_st"
+  ],
+  "stretched_starless_file": "/Users/someone/Astroagent/agentic/work/LDN1630/SHO_s2_starless_stretched.xisf (R SII, G Ha, B OIII)",
+  "gate_G7": "pass: below 0.01 % clipped, p99 0.41",
+  "palette": "dynamic SHO (Foraxx-style), OIII smoothed with a Gaussian of 14 px before the combination",
+  "finishing_so_far": "luminance relief from 0.55 Ha + 0.45 SII (55 %), RGB curve with protected highlights, saturation curve 0.40 to 0.47; LHE rejected (rim around the head), full 'warm' look rejected (56 clipped blocks)",
+  "finishing_candidates": {
+   "A": "view LDN1630_SHO, red and teal",
+   "B": "view LDN1630_B, red shifted to copper"
+  },
+  "finishing": {
+   "version": "B, copper and teal",
+   "colour_shift": "G + 0.22*max(0, R-G); B - 0.10*max(0, R-B)",
+   "oiii_glow_reduction": "OIII excess above 0.165 reduced by up to 65 % on the left (fades out at x = 1511 px)",
+   "stars": "neutral white (single-channel) star layer, mtf 0.0005, screen blend",
+   "orientation": "unchanged, about 176 deg from north up"
+  },
+  "gates_G13_G8": "pass: background p5 0.072, brightest-channel p99 0.71, 0 clipped blocks",
+  "final_name": "LDN1630_SHO_2026-12-27",
+  "final_view": "LDN1630_final (sRGB)",
+  "final_folder": "/Users/someone/Astroagent/output/LDN1630/final",
+  "gate_G9": "pass: channel medians 0.152 to 0.161",
+  "publish_language": "en",
+  "nebulis_object": "B33",
+  "nebulis_image_id": "proc_1798394112642_nat5dn",
+  "nebulis_project_id": "proj_1798394497876_hxmhvb",
+  "nights_marked_processed": 9,
+  "archive": "/Users/someone/Astroagent/output/LDN1630/LDN1630_SHO_2026-12-27_processing.zip"
+ },
+ "capture": {
+  "target": "LDN1630",
+  "common_name": "Horsehead Nebula (B33)",
+  "type": "Dark Nebula",
+  "constellation": "Orion",
+  "telescope": "Telescope.live CHI-1-CMOS (CDK24 f/6.5)",
+  "focal_mm": 3962,
+  "source": "nebulis",
+  "provider": "Telescope.live",
+  "filters": [
+   {
+    "filter": "Ha",
+    "subs": 60,
+    "exposure_s": 300
+   },
+   {
+    "filter": "OIII",
+    "subs": 54,
+    "exposure_s": 300
+   },
+   {
+    "filter": "SII",
+    "subs": 59,
+    "exposure_s": 300
+   }
+  ],
+  "nights": [
+   "2023-08-30",
+   "2023-09-22",
+   "2023-09-23",
+   "2023-09-24",
+   "2023-09-26",
+   "2023-09-27",
+   "2023-09-28",
+   "2023-09-29",
+   "2023-09-30"
+  ],
+  "camera": "QHY 600M (bin 2)",
+  "sensor_temp_c": -10,
+  "scale_arcsec_px": 0.39
+ },
+ "last_stage_done": 12
+}

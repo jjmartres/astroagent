@@ -87,7 +87,10 @@ SESSION = [
         "PixInsight project · finals · documentation page · session · nebulis/report.json"])),
     ("say", "{a7}"),
     ("user", "{u5}"),
-    ("approve", ("nebulis_publish", "{ap2}", "SH2_112_HOO → Sh2-112 · 4 nights · mark_processed: true")),
+    ("tool", (f"{AA}processing_notes(object: \"Sh2-112\", view_id: \"SH2_112_HOO\")", [
+        "11 lines · Calibration and stacking: WBPP (darks, flats, bias; ESD rejection, PSF Signal Weight, local normalization)",
+        "… · Palette: HOO (R = Ha, G = OIII, B = OIII) · Stars added back: screen blend · Export: sRGB ICC profile"])),
+    ("approve", ("nebulis_publish", "{ap2}", "SH2_112_HOO → Sh2-112 · 4 nights · mark_processed: true · processing notes: 11 lines")),
     ("tool", (f"{AA}nebulis_publish(view_id: \"SH2_112_HOO\", object: \"Sh2-112\", nights: [4], mark_processed: true)", [
         "approved in the panel · published under 4 nights · Sh2-112 marked Processed"])),
     ("approve", ("nebulis_upload_project", "{ap3}", "SH2-112_HOO_2026-11-16_processing.zip")),
@@ -122,7 +125,7 @@ USAGE = {
         "n2": "look · local contrast · stars back · one choice each",
         "a7": "HOO kept, with the warm look. Exported as XISF and TIFF, plus a 2048 px web JPEG; the archive holds the PixInsight project, the finals, the documentation page and this conversation. Publish the image and store the archive in Nebulis?",
         "u5": "yes",
-        "ap2": "wants to publish SH2_112_HOO under its 4 nights and mark Sh2-112 as Processed.",
+        "ap2": "wants to publish SH2_112_HOO under its 4 nights, with its processing notes, and mark Sh2-112 as Processed.",
         "ap3": "wants to store the project archive with Sh2-112 in your Nebulis library.",
         "a8": "Done: the final image is in Nebulis under its 4 nights, the archive with the stage report Nebulis shows on the object page. SH2_112_HOO stays open in PixInsight; the other views of this session are closed.",
         "tips": [
@@ -159,7 +162,7 @@ USAGE = {
         "n2": "rendu · contraste local · étoiles réintégrées · un choix à chaque fois",
         "a7": "HOO retenue, avec le rendu chaud. Exportée en XISF et TIFF, plus un JPEG web de 2048 px ; l'archive contient le projet PixInsight, les fichiers finaux, la page de documentation et cette conversation. Je publie l'image et je range l'archive dans Nebulis ?",
         "u5": "oui",
-        "ap2": "veut publier SH2_112_HOO sous ses 4 nuits et marquer Sh2-112 comme traité.",
+        "ap2": "veut publier SH2_112_HOO sous ses 4 nuits, avec ses notes de traitement, et marquer Sh2-112 comme traité.",
         "ap3": "veut ranger l'archive du projet avec Sh2-112 dans votre bibliothèque Nebulis.",
         "a8": "C'est fait : l'image finale est dans Nebulis sous ses 4 nuits, l'archive avec le rapport par étape que Nebulis affiche sur la page de l'objet. SH2_112_HOO reste ouverte dans PixInsight ; les autres vues de la session sont fermées.",
         "tips": [
@@ -196,7 +199,7 @@ USAGE = {
         "n2": "aspecto · contraste local · estrellas de vuelta · una decisión cada vez",
         "a7": "Me quedo con HOO, con el aspecto cálido. Exportada en XISF y TIFF, más un JPEG web de 2048 px; el archivo contiene el proyecto de PixInsight, los finales, la página de documentación y esta conversación. ¿Publico la imagen y guardo el archivo en Nebulis?",
         "u5": "sí",
-        "ap2": "quiere publicar SH2_112_HOO con sus 4 noches y marcar Sh2-112 como procesado.",
+        "ap2": "quiere publicar SH2_112_HOO con sus 4 noches, con sus notas de procesado, y marcar Sh2-112 como procesado.",
         "ap3": "quiere guardar el archivo del proyecto con Sh2-112 en tu biblioteca de Nebulis.",
         "a8": "Hecho: la imagen final está en Nebulis con sus 4 noches, y el archivo con el informe por etapas que Nebulis muestra en la página del objeto. SH2_112_HOO sigue abierta en PixInsight; el resto de vistas de la sesión están cerradas.",
         "tips": [
@@ -233,7 +236,7 @@ USAGE = {
         "n2": "resa · contrasto locale · stelle reinserite · una scelta ciascuno",
         "a7": "Tengo HOO, con la resa calda. Esportata in XISF e TIFF, più un JPEG per il web da 2048 px; l'archivio contiene il progetto PixInsight, i file finali, la pagina di documentazione e questa conversazione. Pubblico l'immagine e salvo l'archivio in Nebulis?",
         "u5": "sì",
-        "ap2": "vuole pubblicare SH2_112_HOO con le sue 4 notti e segnare Sh2-112 come elaborato.",
+        "ap2": "vuole pubblicare SH2_112_HOO con le sue 4 notti, con le sue note di elaborazione, e segnare Sh2-112 come elaborato.",
         "ap3": "vuole salvare l'archivio del progetto con Sh2-112 nella tua libreria Nebulis.",
         "a8": "Fatto: l'immagine finale è in Nebulis con le sue 4 notti, l'archivio con il report per fasi che Nebulis mostra nella pagina dell'oggetto. SH2_112_HOO resta aperta in PixInsight; le altre viste della sessione sono chiuse.",
         "tips": [

@@ -1,0 +1,648 @@
+{
+ "object": "IC4605",
+ "created": "2026-12-29T14:32:26Z",
+ "last_stage_done": 12,
+ "capture": {
+  "target": "IC4605",
+  "type": "Nebula",
+  "constellation": "Scorpius",
+  "telescope": "Nikon 200mm f/2 (Telescope.live CHI-5)",
+  "focal_mm": 200,
+  "aperture_mm": 100,
+  "camera": "FLI ML16200",
+  "pixel_um": 6,
+  "scale_arcsec_px": 6.19,
+  "sensor_temp_c": -20,
+  "source": "nebulis",
+  "provider": "Telescope.live",
+  "filters": [
+   {
+    "filter": "R",
+    "subs": 18,
+    "exposure_s": 300
+   },
+   {
+    "filter": "G",
+    "subs": 18,
+    "exposure_s": 300
+   },
+   {
+    "filter": "B",
+    "subs": 17,
+    "exposure_s": 300
+   }
+  ],
+  "nights": [
+   "2021-03-13",
+   "2021-03-14",
+   "2021-03-16"
+  ]
+ },
+ "decisions": {
+  "mode": "step by step",
+  "look": "vivid",
+  "source": "nebulis",
+  "nights": [
+   "2021-03-13",
+   "2021-03-14",
+   "2021-03-16"
+  ],
+  "filters": [
+   "R",
+   "G",
+   "B"
+  ],
+  "path": "broadband",
+  "rejected_subs": [
+   "Light_IC4605_300.0s_Bin1_Blue_TL212335_20210317-035028_-20.0C_0018.fits",
+   "Light_IC4605_300.0s_Bin1_Green_TL211589_20210315-023101_-20.0C_0017.fits"
+  ],
+  "calibration": "pre-calibrated by the provider, confirmed by the user; no darks, flats or bias",
+  "lights_folder": "/Users/someone/Astroagent/data/IC4605/lights",
+  "wbpp_output_dir": "/Users/someone/Astroagent/output/IC4605/wbpp",
+  "wbpp_settings": {
+   "rejection": "ESD",
+   "weights": "PSFSignal",
+   "local_normalization": true,
+   "autocrop": false,
+   "reference": "auto",
+   "drizzle": false
+  },
+  "masters": {
+   "R": "/Users/someone/Astroagent/output/IC4605/wbpp/master/masterLight_BIN-1_4500x3600_EXPOSURE-300.00s_FILTER-R_mono.xisf",
+   "G": "/Users/someone/Astroagent/output/IC4605/wbpp/master/masterLight_BIN-1_4500x3600_EXPOSURE-300.00s_FILTER-G_mono.xisf",
+   "B": "/Users/someone/Astroagent/output/IC4605/wbpp/master/masterLight_BIN-1_4500x3600_EXPOSURE-300.00s_FILTER-B_mono.xisf"
+  },
+  "gate_G2": "pass",
+  "crop": {
+   "left": 16,
+   "right": 10,
+   "top": 22,
+   "bottom": 10,
+   "size": "4474x3568"
+  },
+  "views": [
+   "R",
+   "G",
+   "B"
+  ],
+  "bxt_correction": {
+   "correct_only": true
+  },
+  "astrometry": {
+   "catalog": "Gaia DR4",
+   "solved_on": "G, copied to R and B",
+   "scale_arcsec_px": 6.295,
+   "focal_mm": 196.6,
+   "rotation_deg": -0.263,
+   "gate_G3": "median deviation over 150 Gaia stars: R 0.140 px (pass), G 0.207 px (warn), B 0.161 px (warn)"
+  },
+  "stage6_files": {
+   "R": "/Users/someone/Astroagent/agentic/work/IC4605/R_s06.xisf",
+   "G": "/Users/someone/Astroagent/agentic/work/IC4605/G_s06.xisf",
+   "B": "/Users/someone/Astroagent/agentic/work/IC4605/B_s06.xisf"
+  },
+  "gradient_candidates": [
+   "RGB_gc (GradientCorrection)",
+   "RGB_mgc (MGC scale 1024)",
+   "RGB_mgc2048 (MGC scale 2048)"
+  ],
+  "gradient": {
+   "process": "SPFC + MGC",
+   "gradient_scale": 2048,
+   "qe": "KAF-16200",
+   "filters": "Astrodon E-series R, G, B (series assumed, not published by the provider)",
+   "gate_G4": "radial threshold not met by any candidate (nebula fills the field); chosen by the user on the row span (1.47 to 0.68 sigma) and visually",
+   "residual": "faint green and red areas at the bottom, to be measured again on the starless image"
+  },
+  "stage7_file": "/Users/someone/Astroagent/agentic/work/IC4605/RGB_s07.xisf",
+  "filter_curves": "Astrodon E-series",
+  "spcc_candidates": [
+   "RGB_spcc_galaxy (Average Spiral Galaxy)",
+   "RGB_spcc_g2v (G2V Star)"
+  ],
+  "spcc": {
+   "white_reference": "Average Spiral Galaxy",
+   "qe": "KAF-16200",
+   "filters": "Astrodon E-series R, G, B"
+  },
+  "bxt": {
+   "sharpen_stellar": 0.5,
+   "sharpen_nonstellar": 0.5,
+   "status": "approved",
+   "gate_G5": "FWHM 2.57 to 2.26 px; ringing count 21 to 25, measured on the globular cluster M4 so not conclusive; elongation not measured; no ring seen on 1:1 crops; accepted by the user"
+  },
+  "checkpoint_before_bxt": "RGB_cp08_spcc",
+  "nxt": {
+   "denoise": 0.5,
+   "detail": 0.15,
+   "status": "approved",
+   "gate_G6": "pass, MAD R 0.000305 to 0.000294, G 0.000244 to 0.000225, B 0.000247 to 0.000228"
+  },
+  "checkpoint_before_nxt": "RGB_cp08_bxt",
+  "stage8_file": "/Users/someone/Astroagent/agentic/work/IC4605/linear/RGB.xisf",
+  "sxt": {
+   "is_linear": true,
+   "overlap": 0.5,
+   "starless_view": "Starless",
+   "stars_view": "Stars"
+  },
+  "residual_background_candidates": [
+   "Starless_gc (GradientCorrection)",
+   "Starless_abe2 (ABE degree 2)"
+  ],
+  "residual_background": {
+   "process": "GradientCorrection on the starless image",
+   "median_change_R_percent": -2.3,
+   "note": "red emission around Tau Sco kept as probably real"
+  },
+  "stage9_linear_files": {
+   "starless": "/Users/someone/Astroagent/agentic/work/IC4605/linear/Starless.xisf",
+   "stars": "/Users/someone/Astroagent/agentic/work/IC4605/linear/Stars.xisf"
+  },
+  "stretch_candidates": {
+   "Starless_s1": "colour preserving, target 0.10",
+   "Starless_s2": "colour preserving, target 0.15",
+   "Starless_s3": "colour preserving, target 0.20",
+   "Starless_s4": "linked median stretch, target 0.15, black point 2.8 sigma"
+  },
+  "stretch": {
+   "method": "robust median stretch, linked",
+   "target_median": 0.15,
+   "black_point_sigma": 2.8,
+   "gate_G7": "pass: no pixel at 1, under 0.01 % at 0, p99 0.51"
+  },
+  "nebula_view": "Nebula",
+  "local_contrast": {
+   "process": "LocalHistogramEqualization x2 under a luminance mask (0.10 to 0.45, blur 5)",
+   "radius_amount_slope": [
+    [
+     48,
+     0.35,
+     1.8
+    ],
+    [
+     128,
+     0.5,
+     1.6
+    ]
+   ],
+   "view": "Nebula2"
+  },
+  "look_candidates": {
+   "Nebula_vivid": "vivid 1.0, gate G13 failed (71 clipped blocks)",
+   "Nebula_vivid06": "vivid 0.6, 3 clipped blocks",
+   "Nebula_vivid045": "vivid 0.45"
+  },
+  "known_defect": "faint radial streaks and slight greenish tint close to Antares",
+  "antares_disc": {
+   "centre": [
+    2352,
+    2558
+   ],
+   "radius_px": 128,
+   "method": "radial offset subtracted on the linear starless image",
+   "interior_offset_RGB": [
+    0.000485,
+    0.000591,
+    0.00064
+   ]
+  },
+  "look_applied": {
+   "look": "vivid",
+   "strength": 0.4,
+   "reason": "0.45 left one clipped block after the disc correction",
+   "gate_G13": "pass: p5 0.086, p99 0.85, no clipped block"
+  },
+  "scnr": {
+   "amount": 0.8,
+   "protection": "AverageNeutral",
+   "mask": "bright parts protected (luminance 0.2 to 0.4)",
+   "checkpoint": "Nebula3_cp10b",
+   "status": "approved"
+  },
+  "star_candidates": {
+   "Final_a": "mtf 0.02, screen",
+   "Final_b": "mtf 0.006, screen"
+  },
+  "cleanup": "texture under M4 smoothed (blur 14 px, feathered to 200 px radius); two star residues near the bottom edge replaced by neighbouring background",
+  "saturation": {
+   "curve_S": [
+    [
+     0,
+     0
+    ],
+    [
+     0.25,
+     0.33
+    ],
+    [
+     0.5,
+     0.6
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "mask": "luminance 0.08 to 0.25, brightest parts excluded"
+  },
+  "stars": {
+   "stretch": "mtf 0.006",
+   "blend": "screen"
+  },
+  "gate_G13": "pass: p5 0.086, p99 0.86",
+  "gate_G8": "pass: no clipped block",
+  "final_view": "IC4605_final",
+  "stage10_file": "/Users/someone/Astroagent/agentic/work/IC4605/IC4605_final_s10.xisf",
+  "publish_language": "en",
+  "publish_to_nebulis": "final image and project archive",
+  "final_name": "IC4605_RGB_2026-12-29",
+  "title": "IC 4605 and the Rho Ophiuchi Cloud Complex",
+  "icc_profile": "sRGB IEC61966-2.1",
+  "gate_G9": "pass: medians R 0.205, G 0.180, B 0.176",
+  "nebulis_image": "published 2026-12-29, id proc_1798564624137_6lq3iu",
+  "project_archive": "uploaded 2026-12-29, id proj_1798566890695_gt5l52, 4561434913 bytes"
+ },
+ "stages": {
+  "0": {
+   "name": "Setup",
+   "status": "done",
+   "at": "2026-12-29T14:32:26Z",
+   "note": "Step-by-step mode, vivid look, data from Nebulis; all required processes and databases are available.",
+   "decisions": {
+    "mode": "step by step",
+    "look": "vivid",
+    "source": "nebulis"
+   }
+  },
+  "1": {
+   "name": "Target and nights",
+   "status": "done",
+   "at": "2026-12-29T14:38:42Z",
+   "note": "Three nights of mono R, G and B lights selected; broadband path.",
+   "decisions": {
+    "nights": [
+     "2021-03-13",
+     "2021-03-14",
+     "2021-03-16"
+    ],
+    "filters": [
+     "R",
+     "G",
+     "B"
+    ],
+    "path": "broadband"
+   }
+  },
+  "2": {
+   "name": "Sub review",
+   "status": "done",
+   "at": "2026-12-29T14:38:42Z",
+   "note": "53 of 55 subs kept; two subs affected by clouds were left out.",
+   "decisions": {
+    "rejected_subs": [
+     "Light_IC4605_300.0s_Bin1_Blue_TL212335_20210317-035028_-20.0C_0018.fits",
+     "Light_IC4605_300.0s_Bin1_Green_TL211589_20210315-023101_-20.0C_0017.fits"
+    ]
+   }
+  },
+  "3": {
+   "name": "Calibration plan",
+   "status": "done",
+   "at": "2026-12-29T14:38:46Z",
+   "note": "Lights delivered calibrated by the provider; no calibration frames are applied. Plan: 53 lights, no errors, no warnings.",
+   "decisions": {
+    "calibration": "pre-calibrated by the provider, confirmed by the user; no darks, flats or bias"
+   }
+  },
+  "4": {
+   "name": "Download",
+   "status": "done",
+   "at": "2026-12-29T14:40:53Z",
+   "note": "53 calibrated lights downloaded, none missing.",
+   "decisions": {
+    "lights_folder": "/Users/someone/Astroagent/data/IC4605/lights"
+   }
+  },
+  "5": {
+   "name": "Stacking",
+   "status": "done",
+   "at": "2026-12-29T15:13:53Z",
+   "note": "All 53 lights registered and integrated into R, G and B masters with ESD rejection, PSF Signal weights and local normalization.",
+   "decisions": {
+    "wbpp_output_dir": "/Users/someone/Astroagent/output/IC4605/wbpp",
+    "wbpp_settings": {
+     "rejection": "ESD",
+     "weights": "PSFSignal",
+     "local_normalization": true,
+     "autocrop": false,
+     "reference": "auto",
+     "drizzle": false
+    },
+    "masters": {
+     "R": "/Users/someone/Astroagent/output/IC4605/wbpp/master/masterLight_BIN-1_4500x3600_EXPOSURE-300.00s_FILTER-R_mono.xisf",
+     "G": "/Users/someone/Astroagent/output/IC4605/wbpp/master/masterLight_BIN-1_4500x3600_EXPOSURE-300.00s_FILTER-G_mono.xisf",
+     "B": "/Users/someone/Astroagent/output/IC4605/wbpp/master/masterLight_BIN-1_4500x3600_EXPOSURE-300.00s_FILTER-B_mono.xisf"
+    },
+    "gate_G2": "pass"
+   },
+   "previews": [
+    "/Users/someone/Astroagent/agentic/scratch/previews/s05_master_R.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s05_master_G.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s05_master_B.jpg"
+   ]
+  },
+  "6": {
+   "name": "Masters: crop, correct, solve",
+   "status": "done",
+   "at": "2026-12-29T15:45:00Z",
+   "note": "Masters cropped, star shapes corrected and plate-solved; median astrometric deviation 0.14 px (R), 0.21 px (G) and 0.16 px (B), with a warning on G and B.",
+   "decisions": {
+    "crop": {
+     "left": 16,
+     "right": 10,
+     "top": 22,
+     "bottom": 10,
+     "size": "4474x3568"
+    },
+    "views": [
+     "R",
+     "G",
+     "B"
+    ],
+    "bxt_correction": {
+     "correct_only": true
+    },
+    "astrometry": {
+     "catalog": "Gaia DR4",
+     "solved_on": "G, copied to R and B",
+     "scale_arcsec_px": 6.295,
+     "focal_mm": 196.6,
+     "rotation_deg": -0.263,
+     "gate_G3": "median deviation over 150 Gaia stars: R 0.140 px (pass), G 0.207 px (warn), B 0.161 px (warn)"
+    },
+    "stage6_files": {
+     "R": "/Users/someone/Astroagent/agentic/work/IC4605/R_s06.xisf",
+     "G": "/Users/someone/Astroagent/agentic/work/IC4605/G_s06.xisf",
+     "B": "/Users/someone/Astroagent/agentic/work/IC4605/B_s06.xisf"
+    }
+   },
+   "previews": [
+    "/Users/someone/Astroagent/agentic/scratch/previews/s06_B_corner_before.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s06_B_corner_after.jpg"
+   ]
+  },
+  "7": {
+   "name": "Gradient",
+   "status": "done",
+   "at": "2026-12-29T15:52:55Z",
+   "note": "R, G and B combined; large-scale gradient removed with MultiscaleGradientCorrection at scale 2048 against MARS, preserving the nebula.",
+   "decisions": {
+    "gradient_candidates": [
+     "RGB_gc (GradientCorrection)",
+     "RGB_mgc (MGC scale 1024)",
+     "RGB_mgc2048 (MGC scale 2048)"
+    ],
+    "gradient": {
+     "process": "SPFC + MGC",
+     "gradient_scale": 2048,
+     "qe": "KAF-16200",
+     "filters": "Astrodon E-series R, G, B (series assumed, not published by the provider)",
+     "gate_G4": "radial threshold not met by any candidate (nebula fills the field); chosen by the user on the row span (1.47 to 0.68 sigma) and visually",
+     "residual": "faint green and red areas at the bottom, to be measured again on the starless image"
+    },
+    "stage7_file": "/Users/someone/Astroagent/agentic/work/IC4605/RGB_s07.xisf",
+    "filter_curves": "Astrodon E-series"
+   },
+   "previews": [
+    "/Users/someone/Astroagent/agentic/scratch/previews/s07_before.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s07_mgc2048.jpg"
+   ]
+  },
+  "8": {
+   "name": "Linear processing",
+   "status": "done",
+   "at": "2026-12-29T16:18:39Z",
+   "note": "Colours calibrated with SPCC, then BlurXTerminator sharpening and moderate NoiseXTerminator noise reduction.",
+   "decisions": {
+    "spcc_candidates": [
+     "RGB_spcc_galaxy (Average Spiral Galaxy)",
+     "RGB_spcc_g2v (G2V Star)"
+    ],
+    "spcc": {
+     "white_reference": "Average Spiral Galaxy",
+     "qe": "KAF-16200",
+     "filters": "Astrodon E-series R, G, B"
+    },
+    "bxt": {
+     "sharpen_stellar": 0.5,
+     "sharpen_nonstellar": 0.5,
+     "status": "approved",
+     "gate_G5": "FWHM 2.57 to 2.26 px; ringing count 21 to 25, measured on the globular cluster M4 so not conclusive; elongation not measured; no ring seen on 1:1 crops; accepted by the user"
+    },
+    "checkpoint_before_bxt": "RGB_cp08_spcc",
+    "nxt": {
+     "denoise": 0.5,
+     "detail": 0.15,
+     "status": "approved",
+     "gate_G6": "pass, MAD R 0.000305 to 0.000294, G 0.000244 to 0.000225, B 0.000247 to 0.000228"
+    },
+    "checkpoint_before_nxt": "RGB_cp08_bxt",
+    "stage8_file": "/Users/someone/Astroagent/agentic/work/IC4605/linear/RGB.xisf"
+   },
+   "previews": [
+    "/Users/someone/Astroagent/agentic/scratch/previews/s08_spcc_galaxy.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s08_bxt_before_rho.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s08_bxt_after_rho.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s08_bxt_before_m4.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s08_bxt_after_m4.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s08_nxt_before.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s08_nxt_after.jpg"
+   ]
+  },
+  "9": {
+   "name": "Stars out, stretch",
+   "status": "done",
+   "at": "2026-12-29T16:28:32Z",
+   "note": "Stars separated, residual background corrected, and the nebula stretched with a linked median stretch that keeps the filaments.",
+   "decisions": {
+    "sxt": {
+     "is_linear": true,
+     "overlap": 0.5,
+     "starless_view": "Starless",
+     "stars_view": "Stars"
+    },
+    "residual_background_candidates": [
+     "Starless_gc (GradientCorrection)",
+     "Starless_abe2 (ABE degree 2)"
+    ],
+    "residual_background": {
+     "process": "GradientCorrection on the starless image",
+     "median_change_R_percent": -2.3,
+     "note": "red emission around Tau Sco kept as probably real"
+    },
+    "stage9_linear_files": {
+     "starless": "/Users/someone/Astroagent/agentic/work/IC4605/linear/Starless.xisf",
+     "stars": "/Users/someone/Astroagent/agentic/work/IC4605/linear/Stars.xisf"
+    },
+    "stretch_candidates": {
+     "Starless_s1": "colour preserving, target 0.10",
+     "Starless_s2": "colour preserving, target 0.15",
+     "Starless_s3": "colour preserving, target 0.20",
+     "Starless_s4": "linked median stretch, target 0.15, black point 2.8 sigma"
+    },
+    "stretch": {
+     "method": "robust median stretch, linked",
+     "target_median": 0.15,
+     "black_point_sigma": 2.8,
+     "gate_G7": "pass: no pixel at 1, under 0.01 % at 0, p99 0.51"
+    },
+    "nebula_view": "Nebula"
+   },
+   "previews": [
+    "/Users/someone/Astroagent/agentic/scratch/previews/s09_starless.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s09_starless_gc.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s09_starless_abe2.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s09_stretch_s1.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s09_stretch_s2.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s09_stretch_s3.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s09_stretch_s4.jpg"
+   ]
+  },
+  "10": {
+   "name": "Composition and finishing",
+   "status": "done",
+   "at": "2026-12-29T17:14:50Z",
+   "note": "Nebula finished with local contrast, a vivid look and a light saturation boost, then stars added back.",
+   "decisions": {
+    "local_contrast": {
+     "process": "LocalHistogramEqualization x2 under a luminance mask (0.10 to 0.45, blur 5)",
+     "radius_amount_slope": [
+      [
+       48,
+       0.35,
+       1.8
+      ],
+      [
+       128,
+       0.5,
+       1.6
+      ]
+     ],
+     "view": "Nebula2"
+    },
+    "look_candidates": {
+     "Nebula_vivid": "vivid 1.0, gate G13 failed (71 clipped blocks)",
+     "Nebula_vivid06": "vivid 0.6, 3 clipped blocks",
+     "Nebula_vivid045": "vivid 0.45"
+    },
+    "known_defect": "faint radial streaks and slight greenish tint close to Antares",
+    "antares_disc": {
+     "centre": [
+      2352,
+      2558
+     ],
+     "radius_px": 128,
+     "method": "radial offset subtracted on the linear starless image",
+     "interior_offset_RGB": [
+      0.000485,
+      0.000591,
+      0.00064
+     ]
+    },
+    "look_applied": {
+     "look": "vivid",
+     "strength": 0.4,
+     "reason": "0.45 left one clipped block after the disc correction",
+     "gate_G13": "pass: p5 0.086, p99 0.85, no clipped block"
+    },
+    "scnr": {
+     "amount": 0.8,
+     "protection": "AverageNeutral",
+     "mask": "bright parts protected (luminance 0.2 to 0.4)",
+     "checkpoint": "Nebula3_cp10b",
+     "status": "approved"
+    },
+    "star_candidates": {
+     "Final_a": "mtf 0.02, screen",
+     "Final_b": "mtf 0.006, screen"
+    },
+    "cleanup": "texture under M4 smoothed (blur 14 px, feathered to 200 px radius); two star residues near the bottom edge replaced by neighbouring background",
+    "saturation": {
+     "curve_S": [
+      [
+       0,
+       0
+      ],
+      [
+       0.25,
+       0.33
+      ],
+      [
+       0.5,
+       0.6
+      ],
+      [
+       1,
+       1
+      ]
+     ],
+     "mask": "luminance 0.08 to 0.25, brightest parts excluded"
+    },
+    "stars": {
+     "stretch": "mtf 0.006",
+     "blend": "screen"
+    },
+    "gate_G13": "pass: p5 0.086, p99 0.86",
+    "gate_G8": "pass: no clipped block",
+    "final_view": "IC4605_final",
+    "stage10_file": "/Users/someone/Astroagent/agentic/work/IC4605/IC4605_final_s10.xisf",
+    "publish_language": "en",
+    "publish_to_nebulis": "final image and project archive"
+   },
+   "previews": [
+    "/Users/someone/Astroagent/agentic/scratch/previews/s10_lhe.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s10_vivid_045.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s10_vivid_06.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s10_vivid_full.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s10_nebula_final.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s10_final_a.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s10_final_b.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s10_final_b_antares.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s10_final.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s10_final_rho_ic4605.jpg"
+   ]
+  },
+  "11": {
+   "name": "Export",
+   "status": "done",
+   "at": "2026-12-29T17:15:10Z",
+   "note": "Final image converted to sRGB and exported as XISF, 16-bit TIFF, full-size JPEG and web JPEG.",
+   "decisions": {
+    "final_name": "IC4605_RGB_2026-12-29",
+    "title": "IC 4605 and the Rho Ophiuchi Cloud Complex",
+    "icc_profile": "sRGB IEC61966-2.1",
+    "gate_G9": "pass: medians R 0.205, G 0.180, B 0.176"
+   },
+   "previews": [
+    "/Users/someone/Astroagent/agentic/scratch/previews/s10_final.jpg"
+   ]
+  },
+  "12": {
+   "name": "Nebulis",
+   "status": "done",
+   "at": "2026-12-29T17:56:37Z",
+   "note": "Final image published and project archive stored in the library; the first archive upload failed when the server stopped responding, a later one succeeded.",
+   "decisions": {
+    "nebulis_image": "published 2026-12-29, id proc_1798564624137_6lq3iu",
+    "project_archive": "uploaded 2026-12-29, id proj_1798566890695_gt5l52, 4561434913 bytes"
+   }
+  }
+ },
+ "updated": "2026-12-29T17:56:37Z",
+ "processing": {
+  "active_s": 2083,
+  "turns": 23
+ }
+}

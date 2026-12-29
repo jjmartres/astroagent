@@ -24,7 +24,7 @@ The earlier Claude Code plugin is archived as [astroagent-classic](https://githu
 - **You stay in control**: choices come as cards in the panel (the recommended option first); what changes your Nebulis library waits for your *Approve*; when no tool fits, the agent writes a script, and with Astroagent's tools only the first one waits for you.
 - **Images in PixInsight**: the view being worked on comes to the front, candidates are shown side by side in one comparison image, previews appear in the conversation.
 - **Sessions that resume**: each object keeps its state (stages done, decisions, the capture); the PixInsight project is saved with its history, a description and a documentation page; *File → Load Project* or the panel's *Sessions* page takes you back where you were.
-- **Delivery**: the finals (XISF, TIFF, a full-size and a web JPEG), copied with `astrobin.json` and `reddit_post.md` to your own export folder if you set one, and a project archive (the PixInsight project, the finals, the documentation page, the conversation) ready to store in Nebulis. What Nebulis shows is in English, or in the conversation's language if you choose it (asked once per object), and names PixInsight, not Astroagent.
+- **Delivery**: the finals (XISF, TIFF, a full-size and a web JPEG), copied with `astrobin.json` and `reddit_post.md` to your own export folder if you set one, and a project archive (the PixInsight project, the finals, the documentation page, the conversation) ready to store in Nebulis. Each picture published to Nebulis carries its own processing notes, one step a line (stacking, gradient, deconvolution, stretch, palette, finishing...), built from what was applied and shown before you approve; Nebulis's AstroBin and Reddit texts take their *Processing* part from them. What Nebulis shows is in English, or in the conversation's language if you choose it (asked once per object), and names PixInsight, not Astroagent.
 
 ## How a session runs
 
@@ -113,7 +113,7 @@ What the panel sends, connects to, runs and writes is listed in [`docs/CONNECTIO
 
 ## Status
 
-Version 1.0.7. Built and used on macOS (Apple silicon) with PixInsight 1.9.6. M20 (HOG) and NGC 6188 were processed end to end in the panel with Claude. The tools added last (environment, Nebulis, local folders, gates, PixelMath, masks, stretch, registration, subframes, `fetch_url`) have not all run in a full session yet; the self-test (`astroagent_selftest`) runs most of them on a synthetic image.
+Version 1.0.8. Built and used on macOS (Apple silicon) with PixInsight 1.9.6. M20 (HOG) and NGC 6188 were processed end to end in the panel with Claude. The tools added last (environment, Nebulis, local folders, gates, PixelMath, masks, stretch, registration, subframes, `fetch_url`) have not all run in a full session yet; the self-test (`astroagent_selftest`) runs most of them on a synthetic image.
 
 ## Credits
 

@@ -1,0 +1,488 @@
+{
+ "object": "NGC5078",
+ "created": "Z",
+ "stages": {
+  "0": {
+   "name": "Setup",
+   "status": "done",
+   "at": "2026-12-27T13:58:20Z",
+   "decisions": {
+    "mode": "step by step",
+    "look": "warm",
+    "source": "nebulis"
+   }
+  },
+  "1": {
+   "name": "Target and nights",
+   "status": "done",
+   "at": "2026-12-27T13:58:22Z",
+   "decisions": {
+    "nights": [
+     "2023-07-14",
+     "2023-07-15",
+     "2023-07-16"
+    ],
+    "filters": [
+     "L",
+     "R",
+     "G",
+     "B"
+    ],
+    "path": "broadband LRGB"
+   }
+  },
+  "2": {
+   "name": "Sub review",
+   "status": "done",
+   "at": "2026-12-27T14:12:42Z",
+   "decisions": {
+    "rejected_subs": [
+     "Light_NGC5078_300.0s_Bin2_Red_TL371018_20230717-013644_-10.0C_0001.fits (trails, elongation 1.38)",
+     "Light_NGC5078_300.0s_Bin2_Luminance_TL371047_20230717-030222_-10.0C_0006.fits (FWHM 4.64 px)"
+    ]
+   },
+   "note": "29 of 31 subs kept; both exclusions recorded in Nebulis with the user's approval. Pixel size is for bin 2."
+  },
+  "3": {
+   "name": "Calibration plan",
+   "status": "done",
+   "at": "2026-12-27T14:12:43Z",
+   "decisions": {
+    "calibration": "none: lights pre-calibrated by Telescope.live (detected by Nebulis, confirmed by the user)"
+   }
+  },
+  "4": {
+   "name": "Download",
+   "status": "done",
+   "at": "2026-12-27T14:13:42Z",
+   "decisions": {
+    "data_folder": "/Users/someone/Astroagent/data/NGC5078",
+    "lights_folder": "/Users/someone/Astroagent/data/NGC5078/lights"
+   },
+   "note": "29 of 29 lights downloaded, none failed"
+  },
+  "5": {
+   "name": "Stacking (WBPP)",
+   "status": "done",
+   "at": "2026-12-27T14:16:16Z",
+   "decisions": {
+    "wbpp_output_dir": "/Users/someone/Astroagent/output/NGC5078/wbpp",
+    "wbpp_settings": {
+     "rejection": "Auto",
+     "weights": "PSFSignal",
+     "local_normalization": true,
+     "autocrop": false,
+     "reference": "auto",
+     "calibration": "none"
+    },
+    "masters": {
+     "L": "masterLight_BIN-2_4788x3191_EXPOSURE-300.00s_FILTER-L_mono.xisf",
+     "R": "masterLight_BIN-2_4788x3191_EXPOSURE-300.00s_FILTER-R_mono.xisf",
+     "G": "masterLight_BIN-2_4788x3191_EXPOSURE-300.00s_FILTER-G_mono.xisf",
+     "B": "masterLight_BIN-2_4788x3191_EXPOSURE-300.00s_FILTER-B_mono.xisf"
+    },
+    "rejection_applied": "Auto: Percentile Clipping for L, R, B; Winsorized Sigma Clipping for G"
+   },
+   "note": "Gate G2: four mono masters of one size, all 29 subs registered (L 5, R 6, G 12, B 6)"
+  },
+  "6": {
+   "name": "Masters: crop, correct, solve",
+   "status": "done",
+   "at": "2026-12-27T14:23:17Z",
+   "decisions": {
+    "crop": {
+     "left": 10,
+     "right": 14,
+     "top": 12,
+     "bottom": 10
+    },
+    "views": [
+     "L",
+     "R",
+     "G",
+     "B"
+    ],
+    "bxt_correct_only": true,
+    "astrometry": {
+     "solver": "ImageSolver, Gaia DR4, thin plate spline",
+     "scale_arcsec_px": 0.389,
+     "g3_median_px": 0.17,
+     "g3_p90_px": 0.46,
+     "g3_stars": 223,
+     "g3": "WARN, measured on L with a flux-weighted centroid script"
+    },
+    "working_files_s06": [
+     "L_s06.xisf",
+     "R_s06.xisf",
+     "G_s06.xisf",
+     "B_s06.xisf"
+    ]
+   },
+   "note": "4764x3169 after the crop; L star FWHM 5.27 to 4.85 px with BXT correct only"
+  },
+  "7": {
+   "name": "Gradient",
+   "status": "done",
+   "at": "2026-12-27T14:33:07Z",
+   "decisions": {
+    "gradient": {
+     "process": "GradientCorrection, default parameters, on RGB (R, G, B combined first) and L",
+     "g4": "partial: radial span 1.12 % RGB and 0.61 % L, over the 0.15 % threshold; accepted by the user, background to be reworked on the starless images",
+     "mgc": "failed to run, cause not determined"
+    }
+   }
+  },
+  "8": {
+   "name": "Linear processing",
+   "status": "done",
+   "at": "2026-12-27T14:43:00Z",
+   "decisions": {
+    "filters_model": "Astrodon LRGB (Telescope.live); E or I series not published",
+    "spcc_test": "settled: E-series chosen by the user",
+    "spcc": {
+     "filters": "Astrodon E-series R/G/B (series not confirmed by the provider; I-series differs by less than 1 %)",
+     "qe": "Sony IMX411/455/461/533/571",
+     "white_reference": "Average Spiral Galaxy"
+    },
+    "bxt": {
+     "sharpen_stellar": 0.5,
+     "sharpen_nonstellar": 0.5,
+     "views": [
+      "L",
+      "RGB"
+     ],
+     "g5": "pass: FWHM L 4.85 to 2.87 px, RGB 6.25 to 3.03 px, ringing not higher; elongation not measured"
+    },
+    "nxt": {
+     "L": 0.5,
+     "RGB": 0.7,
+     "detail": 0.15,
+     "g6": "pass: background MAD L -43 %, RGB -64 %"
+    },
+    "linear_files": [
+     "linear/L.xisf",
+     "linear/RGB.xisf"
+    ]
+   }
+  },
+  "9": {
+   "name": "Stars out, stretch",
+   "status": "done",
+   "at": "2026-12-27T14:47:50Z",
+   "decisions": {
+    "sxt": "linear, default overlap, on L and RGB; colour stars kept in Stars",
+    "starless_background": "GradientCorrection on both starless views; ABE degree 4 rejected (dark ring around the galaxy, minor axis -0.33 % at 600 px)",
+    "starless_files": [
+     "linear/L_starless.xisf",
+     "linear/RGB_starless.xisf",
+     "linear/Stars.xisf"
+    ],
+    "stretch": {
+     "process": "MultiscaleAdaptiveStretch",
+     "targetBackground": 0.12,
+     "dynamicRangeCompression": 0.4,
+     "contrastRecovery": true,
+     "contrastRecoveryIntensity": 1,
+     "saturation_RGB": {
+      "amount": 0.75,
+      "boost": 0.5,
+      "lightnessMask": true
+     },
+     "views": [
+      "L_st",
+      "RGB_st"
+     ],
+     "g7": "pass on clipping and p99 (RGB 0.843, L 0.772); a few core pixels above 0.95 in RGB (max 1), L max 0.949"
+    }
+   }
+  },
+  "10": {
+   "name": "Composition and finishing",
+   "status": "done",
+   "at": "2026-12-27T14:51:56Z",
+   "decisions": {
+    "lrgb": "view LRGB: RGB_st scaled so that its brightest channel equals L_st (HSV value replacement, PixelMath)",
+    "warm_candidate": {
+     "status": "view LRGB_w, awaiting the user's choice",
+     "steps": [
+      "mask_gal from LRGB lightness: low 0.15, high 0.40, blur 8",
+      "sky (mask inverted): NXT 0.6, S curve 0.5 to 0.3 and 1 to 0.8",
+      "galaxy: LHE radius 48, amount 0.3, slope 1.6; R 0.5 to 0.525; B 0.5 to 0.485; S 0.3 to 0.38",
+      "no mask: RGB curve 0.1 to 0.075, 0.3 to 0.33, 0.6 to 0.67"
+     ]
+    },
+    "apply_look": "warm rejected: burned the galaxy (27 clipped blocks), mostly-sky field",
+    "finish": "warm rendering of LRGB_w chosen by the user",
+    "stars_back": {
+     "view": "Stars_soft blended into NGC5078_LRGB",
+     "stretch": "PixelMath, colour ratios kept, mtf(0.003) on the brightest channel",
+     "blend": "screen, amount 1"
+    },
+    "g8": "pass: no clipped blocks; sky median 0.072",
+    "pending": "none",
+    "framing": "full field",
+    "star_cores": "saturated cores (linear peak above 0.6) recoloured from the surrounding ring and faded to white at the centre, view Stars_soft; bright star halo left as it is"
+   }
+  },
+  "11": {
+   "name": "Export",
+   "status": "done",
+   "at": "2026-12-27T14:51:58Z",
+   "decisions": {
+    "final_view": "NGC5078_LRGB",
+    "final_files": [
+     "final/NGC5078_LRGB_2026-12-27.xisf",
+     "final/NGC5078_LRGB_2026-12-27.tif",
+     "final/NGC5078_LRGB_2026-12-27_web.jpg"
+    ],
+    "icc": "sRGB IEC61966-2.1",
+    "g9": "pass: channel medians 0.071 to 0.073"
+   }
+  },
+  "12": {
+   "name": "Summary and publish",
+   "status": "done",
+   "at": "2026-12-27T15:09:51Z",
+   "decisions": {
+    "publish_language": "en",
+    "publish": "image and project archive",
+    "nebulis_image": {
+     "id": "proc_1798383209645_fy4pya",
+     "file": "NGC5078_LRGB_1798383208997.jpg",
+     "duplicate_to_delete": "NGC5078_LRGB_1798383248630.jpg (proc_1798383249354_ppido8), sent twice by the agent after a timed-out call"
+    },
+    "marked_processed": true,
+    "archives": {
+     "full": "NGC5078_LRGB_2026-12-27_processing.zip (7.4 GB, every working view, local only)",
+     "light": "NGC5078_LRGB_2026-12-27_light_processing.zip (final view only), uploaded to Nebulis"
+    },
+    "working_files_s10": [
+     "LRGB_s10.xisf",
+     "final_starless.xisf",
+     "final_stars.xisf"
+    ],
+    "nebulis_archive": {
+     "id": "proj_1798384163575_j1rmq7",
+     "file": "NGC5078_LRGB_2026-12-27_light_processing.zip",
+     "size_mb": 1017.7
+    }
+   },
+   "note": "Image and light archive stored in Nebulis; the duplicate image is to be deleted by the user in the web app"
+  }
+ },
+ "decisions": {
+  "mode": "step by step",
+  "look": "warm",
+  "source": "nebulis",
+  "nights": [
+   "2023-07-14",
+   "2023-07-15",
+   "2023-07-16"
+  ],
+  "filters": [
+   "L",
+   "R",
+   "G",
+   "B"
+  ],
+  "path": "broadband LRGB",
+  "rejected_subs": [
+   "Light_NGC5078_300.0s_Bin2_Red_TL371018_20230717-013644_-10.0C_0001.fits (trails, elongation 1.38)",
+   "Light_NGC5078_300.0s_Bin2_Luminance_TL371047_20230717-030222_-10.0C_0006.fits (FWHM 4.64 px)"
+  ],
+  "calibration": "none: lights pre-calibrated by Telescope.live (detected by Nebulis, confirmed by the user)",
+  "data_folder": "/Users/someone/Astroagent/data/NGC5078",
+  "lights_folder": "/Users/someone/Astroagent/data/NGC5078/lights",
+  "wbpp_output_dir": "/Users/someone/Astroagent/output/NGC5078/wbpp",
+  "wbpp_settings": {
+   "rejection": "Auto",
+   "weights": "PSFSignal",
+   "local_normalization": true,
+   "autocrop": false,
+   "reference": "auto",
+   "calibration": "none"
+  },
+  "masters": {
+   "L": "masterLight_BIN-2_4788x3191_EXPOSURE-300.00s_FILTER-L_mono.xisf",
+   "R": "masterLight_BIN-2_4788x3191_EXPOSURE-300.00s_FILTER-R_mono.xisf",
+   "G": "masterLight_BIN-2_4788x3191_EXPOSURE-300.00s_FILTER-G_mono.xisf",
+   "B": "masterLight_BIN-2_4788x3191_EXPOSURE-300.00s_FILTER-B_mono.xisf"
+  },
+  "rejection_applied": "Auto: Percentile Clipping for L, R, B; Winsorized Sigma Clipping for G",
+  "crop": {
+   "left": 10,
+   "right": 14,
+   "top": 12,
+   "bottom": 10
+  },
+  "views": [
+   "L",
+   "R",
+   "G",
+   "B"
+  ],
+  "bxt_correct_only": true,
+  "astrometry": {
+   "solver": "ImageSolver, Gaia DR4, thin plate spline",
+   "scale_arcsec_px": 0.389,
+   "g3_median_px": 0.17,
+   "g3_p90_px": 0.46,
+   "g3_stars": 223,
+   "g3": "WARN, measured on L with a flux-weighted centroid script"
+  },
+  "working_files_s06": [
+   "L_s06.xisf",
+   "R_s06.xisf",
+   "G_s06.xisf",
+   "B_s06.xisf"
+  ],
+  "gradient": {
+   "process": "GradientCorrection, default parameters, on RGB (R, G, B combined first) and L",
+   "g4": "partial: radial span 1.12 % RGB and 0.61 % L, over the 0.15 % threshold; accepted by the user, background to be reworked on the starless images",
+   "mgc": "failed to run, cause not determined"
+  },
+  "filters_model": "Astrodon LRGB (Telescope.live); E or I series not published",
+  "spcc_test": "settled: E-series chosen by the user",
+  "spcc": {
+   "filters": "Astrodon E-series R/G/B (series not confirmed by the provider; I-series differs by less than 1 %)",
+   "qe": "Sony IMX411/455/461/533/571",
+   "white_reference": "Average Spiral Galaxy"
+  },
+  "bxt": {
+   "sharpen_stellar": 0.5,
+   "sharpen_nonstellar": 0.5,
+   "views": [
+    "L",
+    "RGB"
+   ],
+   "g5": "pass: FWHM L 4.85 to 2.87 px, RGB 6.25 to 3.03 px, ringing not higher; elongation not measured"
+  },
+  "nxt": {
+   "L": 0.5,
+   "RGB": 0.7,
+   "detail": 0.15,
+   "g6": "pass: background MAD L -43 %, RGB -64 %"
+  },
+  "linear_files": [
+   "linear/L.xisf",
+   "linear/RGB.xisf"
+  ],
+  "sxt": "linear, default overlap, on L and RGB; colour stars kept in Stars",
+  "starless_background": "GradientCorrection on both starless views; ABE degree 4 rejected (dark ring around the galaxy, minor axis -0.33 % at 600 px)",
+  "starless_files": [
+   "linear/L_starless.xisf",
+   "linear/RGB_starless.xisf",
+   "linear/Stars.xisf"
+  ],
+  "stretch": {
+   "process": "MultiscaleAdaptiveStretch",
+   "targetBackground": 0.12,
+   "dynamicRangeCompression": 0.4,
+   "contrastRecovery": true,
+   "contrastRecoveryIntensity": 1,
+   "saturation_RGB": {
+    "amount": 0.75,
+    "boost": 0.5,
+    "lightnessMask": true
+   },
+   "views": [
+    "L_st",
+    "RGB_st"
+   ],
+   "g7": "pass on clipping and p99 (RGB 0.843, L 0.772); a few core pixels above 0.95 in RGB (max 1), L max 0.949"
+  },
+  "lrgb": "view LRGB: RGB_st scaled so that its brightest channel equals L_st (HSV value replacement, PixelMath)",
+  "warm_candidate": {
+   "status": "view LRGB_w, awaiting the user's choice",
+   "steps": [
+    "mask_gal from LRGB lightness: low 0.15, high 0.40, blur 8",
+    "sky (mask inverted): NXT 0.6, S curve 0.5 to 0.3 and 1 to 0.8",
+    "galaxy: LHE radius 48, amount 0.3, slope 1.6; R 0.5 to 0.525; B 0.5 to 0.485; S 0.3 to 0.38",
+    "no mask: RGB curve 0.1 to 0.075, 0.3 to 0.33, 0.6 to 0.67"
+   ]
+  },
+  "apply_look": "warm rejected: burned the galaxy (27 clipped blocks), mostly-sky field",
+  "finish": "warm rendering of LRGB_w chosen by the user",
+  "stars_back": {
+   "view": "Stars_soft blended into NGC5078_LRGB",
+   "stretch": "PixelMath, colour ratios kept, mtf(0.003) on the brightest channel",
+   "blend": "screen, amount 1"
+  },
+  "g8": "pass: no clipped blocks; sky median 0.072",
+  "pending": "none",
+  "framing": "full field",
+  "star_cores": "saturated cores (linear peak above 0.6) recoloured from the surrounding ring and faded to white at the centre, view Stars_soft; bright star halo left as it is",
+  "final_view": "NGC5078_LRGB",
+  "final_files": [
+   "final/NGC5078_LRGB_2026-12-27.xisf",
+   "final/NGC5078_LRGB_2026-12-27.tif",
+   "final/NGC5078_LRGB_2026-12-27_web.jpg"
+  ],
+  "icc": "sRGB IEC61966-2.1",
+  "g9": "pass: channel medians 0.071 to 0.073",
+  "publish_language": "en",
+  "publish": "image and project archive",
+  "nebulis_image": {
+   "id": "proc_1798383209645_fy4pya",
+   "file": "NGC5078_LRGB_1798383208997.jpg",
+   "duplicate_to_delete": "NGC5078_LRGB_1798383248630.jpg (proc_1798383249354_ppido8), sent twice by the agent after a timed-out call"
+  },
+  "marked_processed": true,
+  "archives": {
+   "full": "NGC5078_LRGB_2026-12-27_processing.zip (7.4 GB, every working view, local only)",
+   "light": "NGC5078_LRGB_2026-12-27_light_processing.zip (final view only), uploaded to Nebulis"
+  },
+  "working_files_s10": [
+   "LRGB_s10.xisf",
+   "final_starless.xisf",
+   "final_stars.xisf"
+  ],
+  "nebulis_archive": {
+   "id": "proj_1798384163575_j1rmq7",
+   "file": "NGC5078_LRGB_2026-12-27_light_processing.zip",
+   "size_mb": 1017.7
+  }
+ },
+ "capture": {
+  "target": "NGC5078",
+  "type": "Galaxy",
+  "constellation": "Hydra",
+  "telescope": "Planewave CDK24 (CHI-1)",
+  "focal_mm": 3962,
+  "aperture_mm": 610,
+  "camera": "QHY600M",
+  "source": "Nebulis",
+  "provider": "Telescope.live",
+  "filters": [
+   {
+    "filter": "L",
+    "subs": 5,
+    "exposure_s": 300
+   },
+   {
+    "filter": "R",
+    "subs": 6,
+    "exposure_s": 300
+   },
+   {
+    "filter": "G",
+    "subs": 12,
+    "exposure_s": 300
+   },
+   {
+    "filter": "B",
+    "subs": 6,
+    "exposure_s": 300
+   }
+  ],
+  "nights": [
+   "2023-07-14",
+   "2023-07-15",
+   "2023-07-16"
+  ],
+  "sensor_temp_c": -10,
+  "pixel_um": 7.52,
+  "scale_arcsec_px": 0.39
+ },
+ "last_stage_done": 12
+}

@@ -250,6 +250,11 @@ C++ stays for what PJSR cannot do well: the MCP/ACP plumbing, long jobs, images 
     <folder>/<object>/ with astrobin.json and reddit_post.md built from the state (ProjectDoc); export_image takes quality.
 31. **Web view freeze while in view, 1.0.7** (done, 2026-12-27). The one-pixel resize that wakes Qt WebEngine also runs
     after a tool that held the GUI thread over 1.5 s, at a job's end and at each turn's end. reddit_post.md: public decisions only.
+32. **Processing notes for Nebulis, 1.0.8** (done, 2026-12-29). Each published picture carries its own notes, one step
+    a line, built in ProjectDoc (ProcessingNoteLines) from the stages' decisions: only what was applied, no file,
+    view, gate or coordinate. McpServer::SetArgsFilter completes nebulis_publish and nebulis_set_notes before approval
+    (PrepareNebulisNotes); processing_notes shows them; tools.js sends them when the connector has publishNotes and
+    nebulis_set_notes uses NebulisAPI.setNotes (nebulis-app/nebulis#211). make test runs the C++ and Node tests.
 7. **Help** (done). The footer's *Help* link shows a help page over the conversation (Close or Escape): the
    current agent, tools-only state, workspace and agents.json path, then how to talk to the agent, the stop
    button, Settings, setting up an agent and troubleshooting.
