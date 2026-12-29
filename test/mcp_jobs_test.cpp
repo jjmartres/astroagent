@@ -11,6 +11,7 @@
 #include <sys/stat.h>
 #include "../src/3rdparty/httplib.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -437,6 +438,265 @@ static void WbppTests()
    system( ( "rm -rf " + root ).c_str() );
 }
 
+// The processing notes (processing_notes, nebulis_publish, nebulis_set_notes), built from real states of earlier
+// processings (test/fixtures/states, paths anonymised), and the arguments' filter that completes them before approval.
+static mjson::Value Fixture( const std::string& name )
+{
+   std::ifstream f( "test/fixtures/states/" + name + ".json" );
+   std::stringstream ss;
+   ss << f.rdbuf();
+   mjson::Value v;
+   mjson::Parse( ss.str(), v );
+   return v;
+}
+
+static std::string JoinLines( const std::vector<std::string>& lines )
+{
+   std::string t;
+   for ( const std::string& l : lines )
+      t += l + "\n";
+   return t;
+}
+
+// The rules every built note keeps: 6 to 14 lines (min may be lower for a partial state), each one step of at most
+// 160 characters, no list marker, no Markdown, no path, file, coordinate or forbidden word.
+static void CheckNoteRules( const std::vector<std::string>& lines, const std::string& what, size_t minLines = 6 )
+{
+   bool ok = lines.size() >= minLines && lines.size() <= 14;
+   for ( const std::string& l : lines )
+   {
+      size_t chars = 0;
+      for ( unsigned char ch : l )
+         chars += (ch & 0xC0) != 0x80;
+      ok = ok && !l.empty() && chars <= 160 && l.find( '\n' ) == std::string::npos && l[0] != '-' && l[0] != '*' &&
+           l[0] != '#' && l.find( "**" ) == std::string::npos && l.find( '`' ) == std::string::npos &&
+           l.find( '/' ) == std::string::npos && l.find( '_' ) == std::string::npos && NotesProblems( l ).empty() &&
+           l.find( ": " ) != std::string::npos;
+   }
+   std::string all = JoinLines( lines );
+   ok = ok && !Has( all, "stroagent" ) && !Has( all, " agent" ) && !Has( all, "Agent" ) && !Has( all, " AI" ) && !Has( all, "panel " ) &&
+        !Has( all, "xisf" ) && !Has( all, "someone" ) && !Has( all, "gate" ) && !Has( all, "G13" ) && !Has( all, "candidate" ) &&
+        !Has( all, "checkpoint" ) && !Has( all, "cp0" ) && !Has( all, "Users" );
+   Check( ok, what + ": " + std::to_string( lines.size() ) + " lines within the rules\n" + all );
+}
+
+static void ProcessingNotesTests()
+{
+   // A broadband OSC mosaic (2x2), own rig with darks, flats and bias.
+   {
+      std::vector<std::string> l = ProcessingNoteLines( Fixture( "M45_osc_mosaic" ), "M45_final_v2" );
+      CheckNoteRules( l, "M45 mosaic" );
+      std::string t = JoinLines( l );
+      Check( l.size() > 2 && l[0].rfind( "Calibration and stacking: WBPP (darks, flats, bias;", 0 ) == 0 &&
+             Has( t, "ESD rejection, PSF Signal Weight, local normalization" ) && Has( t, "panels stacked separately" ) &&
+             Has( t, "Mosaic: 4 panels (2x2) reprojected onto one astrometric canvas" ) && Has( t, "feathered blend" ) &&
+             Has( t, "Color calibration: SPCC (G2V white reference)" ) && Has( t, "NoiseXTerminator (denoise 0.75, detail 0.15)" ) &&
+             Has( t, "MultiscaleAdaptiveStretch colour with a robust median stretch luminance (target 0.15)" ) &&
+             Has( t, "Stars added back: screen blend" ) && Has( t, "Export: sRGB ICC profile" ) && !Has( t, "Palette" ) &&
+             !Has( t, "GMM" ) && !Has( t, "flat darks" ),
+             "M45: stacking, the mosaic join, the stretch, no rejected candidate" );
+      Check( t.find( "Mosaic" ) < t.find( "Gradient" ) && t.find( "Stretch" ) < t.find( "Finishing" ) &&
+             t.find( "Finishing" ) < t.find( "Stars added back" ), "M45: the lines in processing order" );
+   }
+   // Precalibrated Telescope.live data, mono RGB (the state as the panel wrote it, 1.0.x).
+   {
+      std::vector<std::string> l = ProcessingNoteLines( Fixture( "IC4605_rgb_precalibrated" ), "IC4605_final" );
+      CheckNoteRules( l, "IC4605 precalibrated" );
+      std::string t = JoinLines( l );
+      Check( l[0] == "Stacking: WBPP (lights precalibrated by Telescope.live; ESD rejection, PSF Signal Weight, local normalization)" &&
+             Has( t, "Masters: crop, BlurXTerminator correct only, plate solve (ImageSolver, Gaia DR4)" ) &&
+             Has( t, "MultiscaleGradientCorrection (MARS, after SPFC, scale 2048)" ) &&
+             Has( t, "Deconvolution: BlurXTerminator (stellar 0.5, non-stellar 0.5)" ) && Has( t, "SCNR 0.8" ) &&
+             Has( t, "vivid look (strength 0.4)" ) && !Has( t, "darks" ) && !Has( t, "Galaxy) " ),
+             "IC4605: the stacking line says the lights were precalibrated, no calibration frames" );
+   }
+   // Narrowband: SHO published, and the HOO of the same session.
+   {
+      mjson::Value st = Fixture( "LDN1630_sho" );
+      std::vector<std::string> sho = ProcessingNoteLines( st, "LDN1630_final" ), hoo = ProcessingNoteLines( st, "LDN1630_HOO" );
+      CheckNoteRules( sho, "LDN1630 SHO" );
+      CheckNoteRules( hoo, "LDN1630 HOO" );
+      Check( Has( JoinLines( sho ), "Palette: dynamic SHO (Foraxx-style)" ) && Has( JoinLines( hoo ), "Palette: HOO (R = Ha, G = OIII, B = OIII)" ) &&
+             !Has( JoinLines( sho ), "HOO" ) && Has( JoinLines( sho ), "GradientCorrection on OIII" ) &&
+             !Has( JoinLines( sho ), "LocalHistogramEqualization" ),
+             "LDN1630: the published view's palette; the gradient only where applied; the rejected LHE left out" );
+      mjson::Value two;
+      mjson::Parse( R"J({"object":"M42","capture":{"filters":[{"filter":"Ha","subs":10,"exposure_s":300}]},"stages":{
+         "5":{"status":"done","decisions":{"wbpp_settings":{"rejection":"ESD"}}},
+         "10":{"status":"done","decisions":{"palettes":{"SHO":{"R":"SII_st","G":"Ha_st","B":"OIII_st"},
+                                                       "HOO":{"R":"Ha_st","G":"0.6*OIII_st + 0.4*Ha_st","B":"OIII_st"}},
+                                            "palette":{"name":"HOO","R":"Ha_st","G":"OIII_st","B":"OIII_st"}}}}})J", two );
+      Check( Has( JoinLines( ProcessingNoteLines( two, "M42_SHO" ) ), "Palette: SHO (R = SII, G = Ha, B = OIII)" ) &&
+             Has( JoinLines( ProcessingNoteLines( two, "M42_HOO" ) ), "Palette: HOO (R = Ha, G = 0.6*OIII + 0.4*Ha, B = OIII)" ) &&
+             Has( JoinLines( ProcessingNoteLines( two, "M42_final" ) ), "Palette: HOO (R = Ha, G = OIII, B = OIII)" ),
+             "two palettes in one session: each view gets its own" );
+      CheckNoteRules( ProcessingNoteLines( Fixture( "NGC6188_sho" ), "SHO" ), "NGC6188 SHO" );
+      Check( Has( JoinLines( ProcessingNoteLines( Fixture( "NGC6188_sho" ), "SHO" ) ), "Palette: SHO (R = SII, G = Ha, B = OIII)" ),
+             "NGC6188: the palette's channels without their view names" );
+      std::string hog = JoinLines( ProcessingNoteLines( Fixture( "M20_hog" ), "M20_HOG" ) );
+      CheckNoteRules( ProcessingNoteLines( Fixture( "M20_hog" ), "M20_HOG" ), "M20 HOG" );
+      Check( Has( hog, "Palette: HOG (R = Ha, G = 0.7*OIII + 0.3*G, B = G)" ) && !Has( hog, "HGO" ) && !Has( hog, "Masters: crop" ),
+             "M20: a custom palette, the rejected HGO and the crop that was none left out" );
+   }
+   // LRGB with a separate luminance, and HaLRGB.
+   {
+      std::vector<std::string> l = ProcessingNoteLines( Fixture( "NGC5078_lrgb" ), "NGC5078_LRGB" );
+      CheckNoteRules( l, "NGC5078 LRGB" );
+      std::string t = JoinLines( l );
+      Check( Has( t, "LRGB: separate luminance combined with the colour (PixelMath)" ) &&
+             Has( t, "SPCC (Average Spiral Galaxy white reference)" ) && Has( t, "denoise 0.5 to 0.7" ) &&
+             !Has( t, "MultiscaleGradientCorrection" ), "NGC5078: the luminance's combination; MGC, which failed, left out" );
+      std::vector<std::string> h = ProcessingNoteLines( Fixture( "NGC2264_halrgb" ), "NGC2264_final" );
+      CheckNoteRules( h, "NGC2264 HaLRGB" );
+      Check( Has( JoinLines( h ), "HaLRGB: H-alpha blended into red and luminance" ) &&
+             Has( JoinLines( h ), "GradientCorrection on RGB and L; MultiscaleGradientCorrection (MARS, after SPFC, scale 1024) on Ha" ) &&
+             Has( JoinLines( h ), "Export: final crop, sRGB ICC profile" ),
+             "NGC2264: H-alpha, per-channel gradients, the final crop" );
+   }
+   // A state missing stages: one stopped after the masters, one with only the merged decisions (an older shape).
+   {
+      mjson::Value st = Fixture( "IC4605_rgb_precalibrated" );
+      mjson::Value merged;   // the state's own decisions hold only what the recorded stages decided
+      merged.type = mjson::Value::Object;
+      for ( auto& kv : st.o )
+         if ( kv.first == "stages" )
+         {
+            kv.second.o.erase( std::remove_if( kv.second.o.begin(), kv.second.o.end(), []( const mjson::Member& m ) {
+               return std::atoi( m.first.c_str() ) > 6; } ), kv.second.o.end() );
+            for ( const auto& stage : kv.second.o )
+               for ( const auto& d : stage.second["decisions"].o )
+                  merged.o.push_back( d );
+         }
+      for ( auto& kv : st.o )
+         if ( kv.first == "decisions" )
+            kv.second = merged;
+      std::vector<std::string> l = ProcessingNoteLines( st, "" );
+      CheckNoteRules( l, "IC4605 stopped at stage 6", 2 );
+      Check( l.size() == 2 && !Has( JoinLines( l ), "Deconvolution" ), "a partial state: only the stages it records" );
+      mjson::Value old;
+      mjson::Parse( R"J({"object":"M31","decisions":{"calibration":"darks and flats","wbpp_settings":{"rejection":"ESD"},
+         "bxt":{"sharpen_stellar":0.4,"sharpen_nonstellar":0.6},"nxt":"denoise 0.8, detail 0.2","stretch":"GHS (target 0.2)",
+         "masters":["/Users/x/a.xisf"]}})J", old );
+      std::vector<std::string> o = ProcessingNoteLines( old, "" );
+      CheckNoteRules( o, "decisions without stages", 4 );
+      Check( Has( JoinLines( o ), "Calibration and stacking: WBPP (darks, flats; ESD rejection)" ) &&
+             Has( JoinLines( o ), "BlurXTerminator (stellar 0.4, non-stellar 0.6)" ) && Has( JoinLines( o ), "GeneralizedHyperbolicStretch (target 0.2)" ),
+             "an older state with merged decisions only" );
+      mjson::Value empty;
+      mjson::Parse( "{\"object\":\"X\"}", empty );
+      Check( ProcessingNoteLines( empty, "" ).empty() && ProcessingNotes( empty ).empty(), "no stage, no decision: no notes" );
+   }
+   // What a public note must never hold.
+   {
+      const char* bad[] = { "Stacking: /Users/x/Astroagent/output/M20", "Masters: C:\\data\\M20", "Saved in ~/Pictures/M20",
+                            "Host 192.168.1.20", "Centre RA 16 39 59, Dec -48 29", "Site: lat 45.2", "Processed with Astroagent",
+                            "AI-assisted", "The agent chose it", "Approved in the panel", "From M20_s06.xisf",
+                            "Site 45.1234 N", "Centre 05h 35m 17s" };
+      bool all = true;
+      for ( const char* b : bad )
+         all = all && !NotesProblems( b ).empty();
+      Check( all, "NotesProblems: paths, files, IP, coordinates and forbidden words found" );
+      Check( NotesProblems( "Mosaic: 4 panels (2x2), feathered blend\nFinishing: SCNR 0.7, curves (0.25 to 0.22)\nStretch: 1/2 strength\n"
+                            "Stacking: 12h 30m of long 300 s subs" ).empty(),
+             "NotesProblems: ordinary steps pass" );
+      Check( !NotesProblems( "Processed by Someone", { "someone" } ).empty() && NotesProblems( "Processed", { "someone" } ).empty(),
+             "NotesProblems: the account name" );
+   }
+   // Before approval: given notes are checked and normalised, or built from the state; another language waits for the
+   // agent's translation.
+   {
+      char tmpl[] = "/tmp/notestestXXXXXX";
+      std::string root = mkdtemp( tmpl );
+      system( ( "mkdir -p " + root + "/work/IC4605 && cp test/fixtures/states/IC4605_rgb_precalibrated.json " + root +
+                "/work/IC4605/state.json" ).c_str() );
+      auto J = []( const std::string& s ) { mjson::Value v; mjson::Parse( s, v ); return v; };
+      mjson::Value a = J( "{\"view_id\":\"IC4605_final\",\"object\":\"IC4605\",\"title\":\"IC 4605\"}" );
+      Check( PrepareNebulisNotes( "nebulis_publish", a, root ).empty() && Has( a["notes"].s, "Stacking: WBPP (lights precalibrated" ) &&
+             Has( a["notes"].s, "\nExport: sRGB ICC profile" ) && a["title"].s == "IC 4605",
+             "nebulis_publish: the notes built from the state, before approval" );
+      a = J( "{\"view_id\":\"V\",\"object\":\"IC4605\",\"history\":\"- Stack: WBPP\\n\\n* **Stretch**: GHS\\n\"}" );
+      Check( PrepareNebulisNotes( "nebulis_publish", a, root ).empty() && a["notes"].s == "Stack: WBPP\nStretch: GHS",
+             "nebulis_publish: the agent's history, as notes, without list markers or blank lines: " + a["notes"].s );
+      a = J( "{\"view_id\":\"V\",\"object\":\"IC4605\",\"history\":\"Stack: WBPP in /Users/x/data\"}" );
+      std::string why = PrepareNebulisNotes( "nebulis_publish", a, root );
+      Check( Has( why, "a file path" ) && a["notes"].IsNull(), "nebulis_publish: notes with a path are refused: " + why );
+      a = J( "{\"object\":\"IC4605\",\"image_id\":\"proc_1\",\"notes\":\"Processed by someone\"}" );
+      Check( Has( PrepareNebulisNotes( "nebulis_set_notes", a, root, { "someone" } ), "a user name" ), "nebulis_set_notes: the account name refused" );
+      a = J( "{\"object\":\"IC4605\",\"image_id\":\"proc_1\"}" );
+      Check( PrepareNebulisNotes( "nebulis_set_notes", a, root ).empty() && Has( a["notes"].s, "Deconvolution: BlurXTerminator" ),
+             "nebulis_set_notes: the notes built from the state" );
+      a = J( "{\"object\":\"NONE\",\"view_id\":\"V\",\"title\":\"T\"}" );
+      Check( PrepareNebulisNotes( "nebulis_publish", a, root ).empty() && a["notes"].IsNull(), "no state: no notes, the call goes on" );
+      a = J( "{\"object\":\"IC4605\",\"code\":\"x\"}" );
+      Check( PrepareNebulisNotes( "run_pjsr", a, root ).empty() && mjson::Dump( a ) == "{\"object\":\"IC4605\",\"code\":\"x\"}",
+             "other tools are left alone" );
+      system( ( "cd " + root + "/work/IC4605 && sed -i.bak 's/\"publish_language\": \"en\"/\"publish_language\": \"fr\"/' state.json" ).c_str() );
+      a = J( "{\"view_id\":\"V\",\"object\":\"IC4605\",\"title\":\"T\"}" );
+      why = PrepareNebulisNotes( "nebulis_publish", a, root );
+      Check( Has( why, "publish_language is fr" ) && Has( why, "processing_notes" ) && a["notes"].IsNull(),
+             "publish_language fr: the agent translates processing_notes' lines first: " + why );
+      a = J( "{\"view_id\":\"V\",\"object\":\"IC4605\",\"title\":\"T\",\"history\":\"Empilement : WBPP (rejet ESD)\"}" );
+      Check( PrepareNebulisNotes( "nebulis_publish", a, root ).empty() && a["notes"].s == "Empilement : WBPP (rejet ESD)",
+             "publish_language fr: the translated history goes" );
+      bool isError = true;
+      std::string text = ProcessingNotesText( J( "{\"object\":\"IC4605\",\"view_id\":\"IC4605_final\"}" ), root, isError );
+      Check( !isError && Has( text, "12 lines" ) && Has( text, "publish_language: fr" ) && Has( text, "Translate the lines" ),
+             "processing_notes: the lines, the language and what to do: " + text.substr( 0, 200 ) );
+      ProcessingNotesText( J( "{\"object\":\"NONE\"}" ), root, isError );
+      Check( isError, "processing_notes: no state" );
+      system( ( "rm -rf " + root ).c_str() );
+   }
+   // The server completes the arguments before approval and before the tool runs, or refuses the call.
+   {
+      McpServer m;
+      m.SetToolsJSON( "[{\"name\":\"echo\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}}]" );
+      m.SetJobDirectory( "/tmp" );
+      m.SetArgsFilter( []( const std::string& name, mjson::Value& a ) -> std::string {
+         if ( a["refuse"].IsBool() )
+            return "refused: " + name;
+         mjson::Value v;
+         v.type = mjson::Value::String;
+         v.s = "built";
+         a.o.push_back( { "notes", v } );
+         return std::string();
+      } );
+      std::atomic<int> shown { 0 };
+      std::string approved;
+      m.SetApprovalPolicy( []( const std::string&, const mjson::Value& ) { return true; } );
+      m.SetExecutor( []( const std::string&, const mjson::Value& a, const JobContext* ) -> ToolResult { return { mjson::Dump( a ), false }; } );
+      if ( m.Start( 0 ) )
+      {
+         std::atomic<bool> done { false };
+         std::thread gui( [&]() {
+            while ( !done )
+            {
+               for ( const ApprovalRequest& r : m.TakeApprovalRequests() )
+               {
+                  approved = r.code;
+                  ++shown;
+                  m.Decide( r.id, true );
+               }
+               m.ProcessPending();
+               std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
+            }
+         } );
+         httplib::Client c( "127.0.0.1", m.Port() );
+         c.set_read_timeout( 30 );
+         bool err = true;
+         std::string r1 = Call( c, m.Token(), "echo", "{\"object\":\"X\"}", err );
+         Check( !err && Has( r1, "\"notes\":\"built\"" ) && Has( approved, "\"notes\":\"built\"" ) && shown == 1,
+                "the filter's notes are in the approval and in the call: " + r1 );
+         std::string r2 = Call( c, m.Token(), "echo", "{\"refuse\":true}", err );
+         Check( err && Has( r2, "refused: echo" ) && shown == 1, "a call the filter refuses waits for no approval: " + r2 );
+         done = true;
+         gui.join();
+         m.Stop();
+      }
+      else
+         Check( false, "the filter's server started" );
+   }
+}
+
 int main()
 {
    McpServer mcp;
@@ -626,6 +886,7 @@ int main()
    ZipTests();
    ProjectStateTests();
    ProjectDocTests();
+   ProcessingNotesTests();
    printf( g_failures ? "\n%d FAILED\n" : "\nall passed\n", g_failures );
    return g_failures ? 1 : 0;
 }

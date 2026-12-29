@@ -1,0 +1,875 @@
+{
+ "object": "M20",
+ "created": "Z",
+ "stages": {
+  "0": {
+   "name": "Setup",
+   "status": "done",
+   "at": "2026-12-24T19:36:57Z",
+   "decisions": {
+    "mode": "step-by-step",
+    "look": "vivid",
+    "source": "nebulis"
+   },
+   "note": "PI 1.9.6, BXT/NXT/SXT present, Gaia DR4, Nebulis API v2"
+  },
+  "1": {
+   "name": "Target and nights",
+   "status": "done",
+   "at": "2026-12-24T19:37:28Z",
+   "decisions": {
+    "nights": [
+     "2022-04-30",
+     "2022-05-02",
+     "2022-05-03",
+     "2022-05-10",
+     "2022-05-11",
+     "2022-05-13",
+     "2022-06-07",
+     "2022-06-08",
+     "2022-06-11",
+     "2022-06-18",
+     "2022-07-03",
+     "2022-07-17",
+     "2022-08-12",
+     "2022-08-13"
+    ],
+    "filters": [
+     "Halpha",
+     "OIII",
+     "SII",
+     "Green"
+    ],
+    "path": "mixed (narrowband + broadband Green); palette chosen at stage 10",
+    "rig": "Telescope.live CHI-1-CCD, CDK24 f/6.5, 3962 mm",
+    "exposure_s": 600,
+    "green_filter": "broadband green"
+   },
+   "note": "All 14 nights, Ha/OIII/SII + broadband Green, 600 s subs"
+  },
+  "2": {
+   "name": "Sub review",
+   "status": "done",
+   "at": "2026-12-24T19:38:03Z",
+   "decisions": {
+    "rejected_subs": [
+     "Light_M20_600.0s_Bin1_Green_TL290223_20220611-214557_-25.0C_0071.fits",
+     "Light_M20_600.0s_Bin1_Green_TL290225_20220611-215652_-25.0C_0072.fits"
+    ],
+    "kept_subs": 103,
+    "sub_selection": "Nebulis verdicts as is; no review changes",
+    "sub_review": "Nebulis verdicts kept as they are (101/103); flagged trails/spots left to ESD rejection"
+   },
+   "note": "101/103 subs kept, Nebulis verdicts unchanged"
+  },
+  "3": {
+   "name": "Calibration plan",
+   "status": "done",
+   "at": "2026-12-24T19:38:36Z",
+   "decisions": {
+    "calibration": "precalibrated by Telescope.live (PROC=True); no darks/flats/bias; WBPP gets lights only",
+    "precalibrated": true,
+    "plan_file": "/Users/someone/Astroagent/agentic/work/M20/plan.json"
+   },
+   "note": "G1 pass: 0 errors, 0 warnings; 46 groups precalibrated"
+  },
+  "5": {
+   "name": "Stack (WBPP)",
+   "status": "done",
+   "at": "2026-12-24T19:45:47Z",
+   "decisions": {
+    "wbpp_output_dir": "/Users/someone/Astroagent/output/M20/wbpp",
+    "lights_folder": "/Users/someone/Astroagent/data/M20/lights",
+    "camera": "FLI ProLine PL9000 mono, 12um, 3056x3056, -25C",
+    "scale_arcsec_px": 0.625,
+    "focal_mm": 3962,
+    "pixel_um": 12,
+    "wbpp": {
+     "weights": "PSFSignal",
+     "local_normalization": true,
+     "rejection": "ESD",
+     "autocrop": false,
+     "reference": "auto",
+     "drizzle": false
+    },
+    "masters": {
+     "Ha": "/Users/someone/Astroagent/output/M20/wbpp/master/masterLight_BIN-1_3056x3056_EXPOSURE-600.00s_FILTER-Ha_mono.xisf",
+     "OIII": "/Users/someone/Astroagent/output/M20/wbpp/master/masterLight_BIN-1_3056x3056_EXPOSURE-600.00s_FILTER-OIII_mono.xisf",
+     "SII": "/Users/someone/Astroagent/output/M20/wbpp/master/masterLight_BIN-1_3056x3056_EXPOSURE-600.00s_FILTER-SII_mono.xisf",
+     "G": "/Users/someone/Astroagent/output/M20/wbpp/master/masterLight_BIN-1_3056x3056_EXPOSURE-600.00s_FILTER-G_mono.xisf"
+    },
+    "integrated": {
+     "G": 24,
+     "Ha": 26,
+     "OIII": 26,
+     "SII": 27
+    },
+    "G2": "pass: 4 mono masters 3056x3056, ESD + PSF Signal Weight + LocalNormalization in log, no FastIntegration; WBPP plate-solved the masters",
+    "wbpp_settings": {
+     "input": "lights only (precalibrated)",
+     "rejection": "ESD",
+     "weights": "PSFSignal",
+     "local_normalization": true,
+     "reference": "auto",
+     "autocrop": false
+    }
+   },
+   "note": "G2 pass; Ha 26, OIII 26, SII 27, G 24 integrated in 3 min 20 s"
+  },
+  "4": {
+   "name": "Download",
+   "status": "done",
+   "at": "2026-12-24T19:40:55Z",
+   "decisions": {
+    "lights_folder": "/Users/someone/Astroagent/data/M20/lights",
+    "downloaded": {
+     "Halpha": 26,
+     "OIII": 26,
+     "SII": 27,
+     "Green": 24
+    },
+    "calibration_downloaded": false
+   },
+   "note": "103 kept lights downloaded, 0 failed; 2 rejected Green (06-11) not fetched"
+  },
+  "6": {
+   "name": "Masters: open, crop, correct, solve",
+   "status": "done",
+   "at": "2026-12-24T19:47:22Z",
+   "decisions": {
+    "crop": "none (commonBorders 0 px on all sides)",
+    "views": [
+     "Ha",
+     "OIII",
+     "SII",
+     "G"
+    ],
+    "bxt_correct_only": {
+     "Ha_fwhm_px": [
+      3.56,
+      3.37
+     ],
+     "G_fwhm_px": [
+      3.63,
+      3.54
+     ]
+    },
+    "astrometry": "WBPP ImageSolver 6.7.1 solution kept: Gaia DR4, DDM thin plate spline, 1179 control points, 0.620 arcsec/px, rot -0.88 deg; G3 median deviation not measurable in panel (ImageSolver not loadable in bridge)",
+    "working_files": [
+     "/Users/someone/Astroagent/agentic/work/M20/Ha_s06.xisf",
+     "/Users/someone/Astroagent/agentic/work/M20/OIII_s06.xisf",
+     "/Users/someone/Astroagent/agentic/work/M20/SII_s06.xisf",
+     "/Users/someone/Astroagent/agentic/work/M20/G_s06.xisf"
+    ],
+    "checkpoints": [
+     "Ha_cp06",
+     "OIII_cp06",
+     "SII_cp06",
+     "G_cp06"
+    ]
+   },
+   "note": "No crop, BXT correct-only on 4 masters, WBPP Gaia DR4 solution kept, _s06 files exported"
+  },
+  "7": {
+   "name": "Gradient",
+   "status": "done",
+   "at": "2026-12-25T14:27:45Z",
+   "decisions": {
+    "filters_rig": "Astrodon 3 nm Ha/OIII/SII (Telescope.live gallery, not an official datasheet), Astrodon E-series G (Gen2 LRGB); QE: Ideal QE curve (KAF-09000 not in PI database)",
+    "gc_candidate": {
+     "Ha": {
+      "radial_pct": [
+       5.04,
+       1.65
+      ],
+      "b64": [
+       1.39,
+       0.83
+      ]
+     },
+     "OIII": {
+      "radial_pct": [
+       3.19,
+       0.81
+      ]
+     },
+     "SII": {
+      "radial_pct": [
+       4.58,
+       1.08
+      ]
+     },
+     "G": {
+      "radial_pct": [
+       3.35,
+       1.7
+      ],
+      "b64": [
+       1.76,
+       1.72
+      ]
+     },
+     "note": "GC default; G4 radial fails, rest passes; _gc views closed, recreate if chosen"
+    },
+    "g4_exclude": {
+     "cx": 1850,
+     "cy": 1650,
+     "a": 1150,
+     "b": 1400
+    },
+    "gradient": "GradientCorrection (PixInsight defaults) on Ha, OIII, SII, G",
+    "g4": "partial: blocks, columns/rows, median (<0.1%), MAD (-8 to -17%), halo (-1%) pass; radial span 0.8-1.7% > 0.15% (likely Milky Way emission), recheck on starless at stage 9",
+    "mgc_candidate": "refused for Ha/OIII/SII (no narrowband MARS data); G: MAD 0.000181 but corner spread 0.94e-4 vs 0.59e-4, model ~8% of bg, clipped px up; rejected",
+    "working_files": [
+     "/Users/someone/Astroagent/agentic/work/M20/Ha_s07.xisf",
+     "/Users/someone/Astroagent/agentic/work/M20/OIII_s07.xisf",
+     "/Users/someone/Astroagent/agentic/work/M20/SII_s07.xisf",
+     "/Users/someone/Astroagent/agentic/work/M20/G_s07.xisf"
+    ],
+    "checkpoints": [
+     "Ha_cp06",
+     "OIII_cp06",
+     "SII_cp06",
+     "G_cp06"
+    ]
+   },
+   "note": "GradientCorrection on all 4 masters; MGC rejected; _s07 files exported"
+  },
+  "8": {
+   "name": "Linear processing",
+   "status": "done",
+   "at": "2026-12-25T14:52:49Z",
+   "decisions": {
+    "bxt": {
+     "Ha": {
+      "stellar": 0.5,
+      "nonstellar": 0.5,
+      "fwhm_px": [
+       3.37,
+       2.02
+      ]
+     },
+     "OIII": {
+      "stellar": 0.5,
+      "nonstellar": 0.3,
+      "fwhm_px": [
+       3.58,
+       2.05
+      ]
+     },
+     "SII": {
+      "stellar": 0.5,
+      "nonstellar": 0.5,
+      "fwhm_px": [
+       3.49,
+       2.06
+      ]
+     },
+     "G": {
+      "stellar": 0.25,
+      "nonstellar": 0.5,
+      "fwhm_px": [
+       3.54,
+       2.82
+      ],
+      "g5": "ringing count 2->6 (neighbour stars sharpened, no visible ring at 1:1), accepted by user; bright cores clip at 1"
+     }
+    },
+    "nxt": {
+     "Ha": {
+      "denoise": 0.5,
+      "detail": 0.15,
+      "mad": [
+       7.5e-05,
+       5.1e-05
+      ]
+     },
+     "OIII": {
+      "denoise": 0.6,
+      "detail": 0.15,
+      "mad": [
+       4.9e-05,
+       2.3e-05
+      ]
+     },
+     "SII": {
+      "denoise": 0.6,
+      "detail": 0.15,
+      "mad": [
+       5.5e-05,
+       2.8e-05
+      ]
+     },
+     "G": {
+      "denoise": 0.5,
+      "detail": 0.15,
+      "mad": [
+       0.000199,
+       0.000184
+      ]
+     }
+    },
+    "spcc": "not used (no R/B; balance at stretch)",
+    "linear_files": [
+     "/Users/someone/Astroagent/agentic/work/M20/linear/Ha.xisf",
+     "/Users/someone/Astroagent/agentic/work/M20/linear/OIII.xisf",
+     "/Users/someone/Astroagent/agentic/work/M20/linear/SII.xisf",
+     "/Users/someone/Astroagent/agentic/work/M20/linear/G.xisf"
+    ],
+    "note_reload": "PixInsight reloaded the stage-7 project once; BXT+NXT redone with the same parameters, identical stats"
+   },
+   "note": "G5/G6 pass (G ringing count accepted); linear views exported"
+  },
+  "9": {
+   "name": "Stars out, stretch",
+   "status": "done",
+   "at": "2026-12-25T15:30:30Z",
+   "decisions": {
+    "sxt": "linear, overlap 0.5, on Ha/OIII/SII/G; star views kept (mono camera: stars from palette)",
+    "starless_files": "/Users/someone/Astroagent/agentic/work/M20/starless/",
+    "g4_starless": "nebulosity fills field; no further background correction (user)",
+    "test_palette": "SHO dynamic (Foraxx)",
+    "stretch": {
+     "tool": "robust_median_stretch",
+     "target_median": 0.12,
+     "black_point_sigma": 2.8,
+     "highlight_knee": 0.55,
+     "highlight_midtones": 0.8,
+     "channels": [
+      "Ha",
+      "OIII",
+      "SII",
+      "G"
+     ]
+    },
+    "g7": "s1k pass: Ha max 0.836, 0 blocks >0.85, no px at 1, at 0 <=0.25%; s1 core >0.85, s2 >0.95 px, s3 fail",
+    "stretched_files": "/Users/someone/Astroagent/agentic/work/M20/stretched/"
+   },
+   "note": "s1k chosen (0.12 + highlight knee 0.55/0.8)"
+  },
+  "10": {
+   "name": "Composition and finishing",
+   "status": "done",
+   "at": "2026-12-25T15:51:27Z",
+   "decisions": {
+    "palette": {
+     "name": "HOG",
+     "R": "Ha_s1k",
+     "G": "0.7*OIII_s1k + 0.3*G_s1k",
+     "B": "G_s1k",
+     "candidates": [
+      "SHO dynamic (Foraxx)",
+      "HOO warm green",
+      "HGO (rejected: reflection green)"
+     ]
+    },
+    "working_view": "M20_HOG",
+    "palette_file": "/Users/someone/Astroagent/agentic/work/M20/finish/M20_HOG_s10a_palette.xisf",
+    "local_contrast": {
+     "mask": "M20_lum = max(0,(CIEL-0.10)/0.90), Gaussian sigma 5 (max 0.64)",
+     "lhe": [
+      [
+       16,
+       0.35,
+       2
+      ],
+      [
+       48,
+       0.5,
+       2
+      ],
+      [
+       128,
+       0.5,
+       1.6
+      ]
+     ],
+     "curves_L": [
+      [
+       0,
+       0
+      ],
+      [
+       0.25,
+       0.22
+      ],
+      [
+       0.75,
+       0.8
+      ],
+      [
+       1,
+       1
+      ]
+     ],
+     "g8": "0 clipped blocks before/after; max 0.836->0.931; sat median 0.496->0.492",
+     "mask_removed": true,
+     "file": "/Users/someone/Astroagent/agentic/work/M20/finish/M20_HOG_s10b_localcontrast.xisf"
+    },
+    "look": {
+     "intent": "vivid",
+     "warmth": false,
+     "strength": 0.45,
+     "g13": "p5 0.081->0.073, brightest p99 0.709->0.942, 0 clipped blocks, mid sat 0.30->0.42; strength 1.0 (128 blocks) and 0.6 (9 blocks) failed",
+     "file": "/Users/someone/Astroagent/agentic/work/M20/finish/M20_HOG_s10c_look.xisf"
+    },
+    "stars": {
+     "source": "SXT star views combined HOG: R=24.79*Ha_stars, G=0.7*33.08*OIII_stars+0.3*G_stars, B=G_stars (NB scaled to G by p99.9)",
+     "stretch": "mtf(0.02, Stars_HOG)",
+     "desaturation": "L + 0.3*(C-L)",
+     "blend": "screen ~((~$T)*(~Stars_b)) in place on M20_HOG",
+     "candidate_rejected": "m=0.05"
+    },
+    "g8": "0 clipped blocks after stars; saturation median 0.58",
+    "final_view": "M20_HOG",
+    "final_file": "/Users/someone/Astroagent/agentic/work/M20/finish/M20_HOG_s10d_final.xisf",
+    "checkpoints": [
+     "M20_HOG_cp10b",
+     "M20_HOG_cp10c"
+    ]
+   },
+   "note": "Stars back (m 0.02, 30% colour, screen in place); stage 10 done"
+  },
+  "11": {
+   "name": "Export",
+   "status": "done",
+   "at": "2026-12-25T16:04:59Z",
+   "decisions": {
+    "g9": "pass: R/G/B medians 0.129",
+    "icc": "sRGB IEC61966-2.1, relative colorimetric, BPC",
+    "name": "M20_HOG_2026-12-25",
+    "files": [
+     "/Users/someone/Astroagent/output/M20/final/M20_HOG_2026-12-25.xisf",
+     "/Users/someone/Astroagent/output/M20/final/M20_HOG_2026-12-25.tif",
+     "/Users/someone/Astroagent/output/M20/final/M20_HOG_2026-12-25_web.jpg"
+    ],
+    "web": "Resample mode 1 (AbsolutePixels) 2048x2048; a first attempt with mode 2 (cm) made a 58054 px image and crashed PixInsight"
+   },
+   "note": "Final exported: XISF 32-bit, TIFF 16-bit, JPEG 2048 px"
+  },
+  "12": {
+   "name": "Summary and publish",
+   "status": "done",
+   "at": "2026-12-25T16:49:46Z",
+   "decisions": {
+    "published": {
+     "nebulis_image_id": "proc_1798214735454_e8wblp",
+     "run_id": "run_411264cf-955d-44c1-9475-09fb69f11fff",
+     "format": "jpeg",
+     "filed_under": "2022-08-13",
+     "nights": 14,
+     "marked_processed": true,
+     "history_note": "view history starts at the palette PixelMath (new image); linear steps are in this state"
+    },
+    "project_archive": {
+     "file": "/Users/someone/Astroagent/output/M20/M20_HOG_2026-12-25_processing.zip",
+     "files": 108,
+     "size_bytes": 1921155863,
+     "nebulis_id": "proj_1798217340043_klf7jb",
+     "uploaded_at": "2026-12-25T16:49:41Z"
+    }
+   },
+   "note": "Project archive uploaded to Nebulis"
+  }
+ },
+ "decisions": {
+  "mode": "step-by-step",
+  "look": {
+   "intent": "vivid",
+   "warmth": false,
+   "strength": 0.45,
+   "g13": "p5 0.081->0.073, brightest p99 0.709->0.942, 0 clipped blocks, mid sat 0.30->0.42; strength 1.0 (128 blocks) and 0.6 (9 blocks) failed",
+   "file": "/Users/someone/Astroagent/agentic/work/M20/finish/M20_HOG_s10c_look.xisf"
+  },
+  "source": "nebulis",
+  "nights": [
+   "2022-04-30",
+   "2022-05-02",
+   "2022-05-03",
+   "2022-05-10",
+   "2022-05-11",
+   "2022-05-13",
+   "2022-06-07",
+   "2022-06-08",
+   "2022-06-11",
+   "2022-06-18",
+   "2022-07-03",
+   "2022-07-17",
+   "2022-08-12",
+   "2022-08-13"
+  ],
+  "filters": [
+   "Halpha",
+   "OIII",
+   "SII",
+   "Green"
+  ],
+  "path": "mixed (narrowband + broadband Green); palette chosen at stage 10",
+  "rig": "Telescope.live CHI-1-CCD, CDK24 f/6.5, 3962 mm",
+  "exposure_s": 600,
+  "rejected_subs": [
+   "Light_M20_600.0s_Bin1_Green_TL290223_20220611-214557_-25.0C_0071.fits",
+   "Light_M20_600.0s_Bin1_Green_TL290225_20220611-215652_-25.0C_0072.fits"
+  ],
+  "kept_subs": 103,
+  "sub_selection": "Nebulis verdicts as is; no review changes",
+  "calibration": "precalibrated by Telescope.live (PROC=True); no darks/flats/bias; WBPP gets lights only",
+  "precalibrated": true,
+  "plan_file": "/Users/someone/Astroagent/agentic/work/M20/plan.json",
+  "wbpp_output_dir": "/Users/someone/Astroagent/output/M20/wbpp",
+  "lights_folder": "/Users/someone/Astroagent/data/M20/lights",
+  "camera": "FLI ProLine PL9000 mono, 12um, 3056x3056, -25C",
+  "scale_arcsec_px": 0.625,
+  "focal_mm": 3962,
+  "pixel_um": 12,
+  "wbpp": {
+   "weights": "PSFSignal",
+   "local_normalization": true,
+   "rejection": "ESD",
+   "autocrop": false,
+   "reference": "auto",
+   "drizzle": false
+  },
+  "masters": {
+   "Ha": "/Users/someone/Astroagent/output/M20/wbpp/master/masterLight_BIN-1_3056x3056_EXPOSURE-600.00s_FILTER-Ha_mono.xisf",
+   "OIII": "/Users/someone/Astroagent/output/M20/wbpp/master/masterLight_BIN-1_3056x3056_EXPOSURE-600.00s_FILTER-OIII_mono.xisf",
+   "SII": "/Users/someone/Astroagent/output/M20/wbpp/master/masterLight_BIN-1_3056x3056_EXPOSURE-600.00s_FILTER-SII_mono.xisf",
+   "G": "/Users/someone/Astroagent/output/M20/wbpp/master/masterLight_BIN-1_3056x3056_EXPOSURE-600.00s_FILTER-G_mono.xisf"
+  },
+  "integrated": {
+   "G": 24,
+   "Ha": 26,
+   "OIII": 26,
+   "SII": 27
+  },
+  "G2": "pass: 4 mono masters 3056x3056, ESD + PSF Signal Weight + LocalNormalization in log, no FastIntegration; WBPP plate-solved the masters",
+  "green_filter": "broadband green",
+  "sub_review": "Nebulis verdicts kept as they are (101/103); flagged trails/spots left to ESD rejection",
+  "downloaded": {
+   "Halpha": 26,
+   "OIII": 26,
+   "SII": 27,
+   "Green": 24
+  },
+  "calibration_downloaded": false,
+  "wbpp_settings": {
+   "input": "lights only (precalibrated)",
+   "rejection": "ESD",
+   "weights": "PSFSignal",
+   "local_normalization": true,
+   "reference": "auto",
+   "autocrop": false
+  },
+  "crop": "none (commonBorders 0 px on all sides)",
+  "views": [
+   "Ha",
+   "OIII",
+   "SII",
+   "G"
+  ],
+  "bxt_correct_only": {
+   "Ha_fwhm_px": [
+    3.56,
+    3.37
+   ],
+   "G_fwhm_px": [
+    3.63,
+    3.54
+   ]
+  },
+  "astrometry": "WBPP ImageSolver 6.7.1 solution kept: Gaia DR4, DDM thin plate spline, 1179 control points, 0.620 arcsec/px, rot -0.88 deg; G3 median deviation not measurable in panel (ImageSolver not loadable in bridge)",
+  "working_files": [
+   "/Users/someone/Astroagent/agentic/work/M20/Ha_s07.xisf",
+   "/Users/someone/Astroagent/agentic/work/M20/OIII_s07.xisf",
+   "/Users/someone/Astroagent/agentic/work/M20/SII_s07.xisf",
+   "/Users/someone/Astroagent/agentic/work/M20/G_s07.xisf"
+  ],
+  "checkpoints": [
+   "M20_HOG_cp10b",
+   "M20_HOG_cp10c"
+  ],
+  "filters_rig": "Astrodon 3 nm Ha/OIII/SII (Telescope.live gallery, not an official datasheet), Astrodon E-series G (Gen2 LRGB); QE: Ideal QE curve (KAF-09000 not in PI database)",
+  "gc_candidate": {
+   "Ha": {
+    "radial_pct": [
+     5.04,
+     1.65
+    ],
+    "b64": [
+     1.39,
+     0.83
+    ]
+   },
+   "OIII": {
+    "radial_pct": [
+     3.19,
+     0.81
+    ]
+   },
+   "SII": {
+    "radial_pct": [
+     4.58,
+     1.08
+    ]
+   },
+   "G": {
+    "radial_pct": [
+     3.35,
+     1.7
+    ],
+    "b64": [
+     1.76,
+     1.72
+    ]
+   },
+   "note": "GC default; G4 radial fails, rest passes; _gc views closed, recreate if chosen"
+  },
+  "g4_exclude": {
+   "cx": 1850,
+   "cy": 1650,
+   "a": 1150,
+   "b": 1400
+  },
+  "gradient": "GradientCorrection (PixInsight defaults) on Ha, OIII, SII, G",
+  "g4": "partial: blocks, columns/rows, median (<0.1%), MAD (-8 to -17%), halo (-1%) pass; radial span 0.8-1.7% > 0.15% (likely Milky Way emission), recheck on starless at stage 9",
+  "mgc_candidate": "refused for Ha/OIII/SII (no narrowband MARS data); G: MAD 0.000181 but corner spread 0.94e-4 vs 0.59e-4, model ~8% of bg, clipped px up; rejected",
+  "bxt": {
+   "Ha": {
+    "stellar": 0.5,
+    "nonstellar": 0.5,
+    "fwhm_px": [
+     3.37,
+     2.02
+    ]
+   },
+   "OIII": {
+    "stellar": 0.5,
+    "nonstellar": 0.3,
+    "fwhm_px": [
+     3.58,
+     2.05
+    ]
+   },
+   "SII": {
+    "stellar": 0.5,
+    "nonstellar": 0.5,
+    "fwhm_px": [
+     3.49,
+     2.06
+    ]
+   },
+   "G": {
+    "stellar": 0.25,
+    "nonstellar": 0.5,
+    "fwhm_px": [
+     3.54,
+     2.82
+    ],
+    "g5": "ringing count 2->6 (neighbour stars sharpened, no visible ring at 1:1), accepted by user; bright cores clip at 1"
+   }
+  },
+  "nxt": {
+   "Ha": {
+    "denoise": 0.5,
+    "detail": 0.15,
+    "mad": [
+     7.5e-05,
+     5.1e-05
+    ]
+   },
+   "OIII": {
+    "denoise": 0.6,
+    "detail": 0.15,
+    "mad": [
+     4.9e-05,
+     2.3e-05
+    ]
+   },
+   "SII": {
+    "denoise": 0.6,
+    "detail": 0.15,
+    "mad": [
+     5.5e-05,
+     2.8e-05
+    ]
+   },
+   "G": {
+    "denoise": 0.5,
+    "detail": 0.15,
+    "mad": [
+     0.000199,
+     0.000184
+    ]
+   }
+  },
+  "spcc": "not used (no R/B; balance at stretch)",
+  "linear_files": [
+   "/Users/someone/Astroagent/agentic/work/M20/linear/Ha.xisf",
+   "/Users/someone/Astroagent/agentic/work/M20/linear/OIII.xisf",
+   "/Users/someone/Astroagent/agentic/work/M20/linear/SII.xisf",
+   "/Users/someone/Astroagent/agentic/work/M20/linear/G.xisf"
+  ],
+  "note_reload": "PixInsight reloaded the stage-7 project once; BXT+NXT redone with the same parameters, identical stats",
+  "sxt": "linear, overlap 0.5, on Ha/OIII/SII/G; star views kept (mono camera: stars from palette)",
+  "starless_files": "/Users/someone/Astroagent/agentic/work/M20/starless/",
+  "g4_starless": "nebulosity fills field; no further background correction (user)",
+  "test_palette": "SHO dynamic (Foraxx)",
+  "stretch": {
+   "tool": "robust_median_stretch",
+   "target_median": 0.12,
+   "black_point_sigma": 2.8,
+   "highlight_knee": 0.55,
+   "highlight_midtones": 0.8,
+   "channels": [
+    "Ha",
+    "OIII",
+    "SII",
+    "G"
+   ]
+  },
+  "g7": "s1k pass: Ha max 0.836, 0 blocks >0.85, no px at 1, at 0 <=0.25%; s1 core >0.85, s2 >0.95 px, s3 fail",
+  "stretched_files": "/Users/someone/Astroagent/agentic/work/M20/stretched/",
+  "palette": {
+   "name": "HOG",
+   "R": "Ha_s1k",
+   "G": "0.7*OIII_s1k + 0.3*G_s1k",
+   "B": "G_s1k",
+   "candidates": [
+    "SHO dynamic (Foraxx)",
+    "HOO warm green",
+    "HGO (rejected: reflection green)"
+   ]
+  },
+  "working_view": "M20_HOG",
+  "palette_file": "/Users/someone/Astroagent/agentic/work/M20/finish/M20_HOG_s10a_palette.xisf",
+  "local_contrast": {
+   "mask": "M20_lum = max(0,(CIEL-0.10)/0.90), Gaussian sigma 5 (max 0.64)",
+   "lhe": [
+    [
+     16,
+     0.35,
+     2
+    ],
+    [
+     48,
+     0.5,
+     2
+    ],
+    [
+     128,
+     0.5,
+     1.6
+    ]
+   ],
+   "curves_L": [
+    [
+     0,
+     0
+    ],
+    [
+     0.25,
+     0.22
+    ],
+    [
+     0.75,
+     0.8
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "g8": "0 clipped blocks before/after; max 0.836->0.931; sat median 0.496->0.492",
+   "mask_removed": true,
+   "file": "/Users/someone/Astroagent/agentic/work/M20/finish/M20_HOG_s10b_localcontrast.xisf"
+  },
+  "stars": {
+   "source": "SXT star views combined HOG: R=24.79*Ha_stars, G=0.7*33.08*OIII_stars+0.3*G_stars, B=G_stars (NB scaled to G by p99.9)",
+   "stretch": "mtf(0.02, Stars_HOG)",
+   "desaturation": "L + 0.3*(C-L)",
+   "blend": "screen ~((~$T)*(~Stars_b)) in place on M20_HOG",
+   "candidate_rejected": "m=0.05"
+  },
+  "g8": "0 clipped blocks after stars; saturation median 0.58",
+  "final_view": "M20_HOG",
+  "final_file": "/Users/someone/Astroagent/agentic/work/M20/finish/M20_HOG_s10d_final.xisf",
+  "g9": "pass: R/G/B medians 0.129",
+  "icc": "sRGB IEC61966-2.1, relative colorimetric, BPC",
+  "name": "M20_HOG_2026-12-25",
+  "files": [
+   "/Users/someone/Astroagent/output/M20/final/M20_HOG_2026-12-25.xisf",
+   "/Users/someone/Astroagent/output/M20/final/M20_HOG_2026-12-25.tif",
+   "/Users/someone/Astroagent/output/M20/final/M20_HOG_2026-12-25_web.jpg"
+  ],
+  "web": "Resample mode 1 (AbsolutePixels) 2048x2048; a first attempt with mode 2 (cm) made a 58054 px image and crashed PixInsight",
+  "published": {
+   "nebulis_image_id": "proc_1798214735454_e8wblp",
+   "run_id": "run_411264cf-955d-44c1-9475-09fb69f11fff",
+   "format": "jpeg",
+   "filed_under": "2022-08-13",
+   "nights": 14,
+   "marked_processed": true,
+   "history_note": "view history starts at the palette PixelMath (new image); linear steps are in this state"
+  },
+  "project_archive": {
+   "file": "/Users/someone/Astroagent/output/M20/M20_HOG_2026-12-25_processing.zip",
+   "files": 108,
+   "size_bytes": 1921155863,
+   "nebulis_id": "proj_1798217340043_klf7jb",
+   "uploaded_at": "2026-12-25T16:49:41Z"
+  }
+ },
+ "capture": {
+  "target": "M20",
+  "common_name": "Trifid Nebula",
+  "type": "Emission/Reflection Nebula",
+  "constellation": "Sagittarius",
+  "telescope": "Telescope.live CHI-1 CDK24 f/6.5",
+  "focal_mm": 3962,
+  "source": "nebulis",
+  "provider": "Telescope.live",
+  "filters": [
+   {
+    "filter": "Ha",
+    "subs": 26,
+    "exposure_s": 600
+   },
+   {
+    "filter": "OIII",
+    "subs": 26,
+    "exposure_s": 600
+   },
+   {
+    "filter": "SII",
+    "subs": 27,
+    "exposure_s": 600
+   },
+   {
+    "filter": "G",
+    "subs": 24,
+    "exposure_s": 600
+   }
+  ],
+  "nights": [
+   "2022-04-30",
+   "2022-05-02",
+   "2022-05-03",
+   "2022-05-10",
+   "2022-05-11",
+   "2022-05-13",
+   "2022-06-07",
+   "2022-06-08",
+   "2022-06-11",
+   "2022-06-18",
+   "2022-07-03",
+   "2022-07-17",
+   "2022-08-12",
+   "2022-08-13"
+  ],
+  "camera": "FLI ProLine PL9000",
+  "sensor_temp_c": -25,
+  "pixel_um": 12,
+  "scale_arcsec_px": 0.62
+ },
+ "last_stage_done": 12
+}

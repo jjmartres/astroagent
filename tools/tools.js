@@ -2160,24 +2160,54 @@ var AA = (function () {
       });
     });
 
+  // The processing notes a picture carries in Nebulis: the module puts them in args.notes before the user's approval,
+  // from the agent's history or built from the object's state (processing_notes).
+  var OLD_CONNECTOR_NOTES = "The installed Nebulis connector cannot send processing notes, so Nebulis shows the view's own PixInsight history: update the Nebulis connector (PixInsight > Resources > Updates) for the full processing to reach Nebulis.";
+
   def("nebulis_publish",
-    "Send a finished PixInsight view to the user's Nebulis library as a processed image of the object (admin key), always as a job. format jpeg (default) or tiff (16-bit); nights files it under them; mark_processed marks those nights processed. Check nebulis_object's images first so it is not sent twice. title and history in the object's publish_language (ask the user first when it is not set and the conversation is not in English). The user approves it in the panel.",
+    "Send a finished PixInsight view to the user's Nebulis library as a processed image of the object (admin key), always as a job. format jpeg (default) or tiff (16-bit); nights files it under them; mark_processed marks those nights processed. Check nebulis_object's images first so it is not sent twice. The picture carries its own processing notes, one step a line: built from the object's state for this view (see processing_notes) when history is not given and the object's publish_language is English; history (in the publish_language, one step a line) replaces them for this publication. title in the object's publish_language (ask the user first when it is not set and the conversation is not in English). The user approves it, notes included, in the panel; the result's history is the text sent.",
     { type: "object", properties: {
         view_id: { type: "string" }, object: { type: "string" },
         title: { type: "string" }, nights: { type: "array", items: { type: "string" }, description: "YYYY-MM-DD." },
         format: { type: "string", enum: ["jpeg", "tiff"] }, mark_processed: { type: "boolean" },
-        history: { type: "string", description: "The processing, in a few lines (optional)." } },
+        history: { type: "string", description: "The processing notes, one step a line (\"Deconvolution: BlurXTerminator (stellar 0.5, non-stellar 0.5)\"), when processing_notes' lines need translating or completing. Never a path, a site, a coordinate or the panel's name." } },
       required: ["view_id", "object", "title"] },
     function (a, env) {
       viewWindow(a.view_id);
       var api = nebulis(env);
       return nebulisCall(function () {
+        var f = nebulisFeatures(), notes = typeof a.notes === "string" ? a.notes : (typeof a.history === "string" ? a.history : "");
         var o = { title: String(a.title) };
         if (given(a, "nights")) o.nights = a.nights;
         if (given(a, "format")) o.format = a.format;
         if (given(a, "mark_processed")) o.markProcessed = !!a.mark_processed;
-        if (given(a, "history")) o.history = String(a.history);
-        return jsonText(api.publish(a.view_id, a.object, nebulisHooks(o)));
+        if (f.publishNotes && notes) o.notes = notes;
+        var r = api.publish(a.view_id, a.object, nebulisHooks(o));
+        if (r && typeof r === "object") {
+          if (!f.publishNotes) r.notes_not_sent = OLD_CONNECTOR_NOTES;
+          else if (!notes) r.notes_not_sent = "No processing notes were sent (no state for " + a.object + "): Nebulis shows the view's own history. nebulis_set_notes can replace it.";
+          else if (r.history === undefined) r.history = notes;
+        }
+        return jsonText(r);
+      });
+    });
+
+  def("nebulis_set_notes",
+    "Replace the processing notes of a picture already published in Nebulis (admin key): for a picture whose notes are empty or a short PixInsight history (they begin with \"Processed in PixInsight:\"). image_id: an id from nebulis_object's images (the picture of this processing). notes: one step a line, in the object's publish_language; without notes, the module builds them from the object's state (as processing_notes, view_id choosing the palette) when that language is English. The object's other pictures are left alone. Needs a Nebulis connector with setNotes (check_environment's nebulis.features). The user approves it in the panel.",
+    { type: "object", properties: {
+        object: { type: "string" }, image_id: { type: "string", description: "The picture, from nebulis_object's images." },
+        notes: { type: "string", description: "The processing, one step a line (default: built from the object's state)." },
+        view_id: { type: "string", description: "The view that was published, when notes are built (its palette)." } },
+      required: ["object", "image_id"] },
+    function (a, env) {
+      var api = nebulis(env);
+      if (!nebulisFeatures().setNotes)
+        return { isError: true, text: "The installed Nebulis connector cannot replace a picture's notes (no NebulisAPI.setNotes): update the Nebulis connector (PixInsight > Resources > Updates)." };
+      var notes = typeof a.notes === "string" ? a.notes : "";
+      if (!notes) return { isError: true, text: "notes: none given and none could be built (no state for " + a.object + ", see processing_notes)." };
+      return nebulisCall(function () {
+        var r = api.setNotes(a.object, String(a.image_id), notes);
+        return jsonText(r && typeof r === "object" ? r : { image_id: a.image_id, notes: notes, result: r });
       });
     });
 

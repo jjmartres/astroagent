@@ -222,6 +222,10 @@ img.preview { display:block; max-width:100%; max-height:420px; margin:0 0 12px 1
       project's description and the report stay in English.</li>
     <li>Nothing published or archived names Astroagent: Nebulis, the project's description, its documentation page,
       the report and the archived conversation say the image was processed in PixInsight.</li>
+    <li>Each picture published to Nebulis carries its own processing notes, one step a line, built from what was
+      applied to it (never a folder, a site or a coordinate); the approval shows them before anything is sent. A
+      picture published earlier with a short PixInsight history can get them with <i>nebulis_set_notes</i>. They need
+      a Nebulis connector that sends notes: an older one sends the view's own history, and the agent says so.</li>
     <li>The processing time (the time the agent and PixInsight worked, your reading and choices not counted) is kept
       with the object and shown in the project's description, its documentation page and the Nebulis report.</li>
     <li>When the panel opens, a card offers to resume the conversation of a recent project, or to start a new one.
@@ -577,7 +581,14 @@ function approval(id, tool, code) {
   var box = 'appr-' + id;
   chime();
   var script = tool == 'run_pjsr', shown = code;
-  if (!script) { try { shown = JSON.stringify(JSON.parse(code), null, 1); } catch (e) {} }
+  if (!script) {
+    try {
+      // The processing notes a picture carries in Nebulis, as they will read there: one step a line.
+      var args = JSON.parse(code), notes = typeof args.notes == 'string' ? args.notes : '';
+      if (notes) { delete args.notes; delete args.history; }
+      shown = JSON.stringify(args, null, 1) + (notes ? '\n\nProcessing notes sent with it:\n' + notes : '');
+    } catch (e) {}
+  }
   add('<div class="perm appr" id="' + box + '" data-tool="' + esc(tool) + '" data-code="' + esc(shown).replace(/"/g, '&quot;') + '">' +
       (script ? '<p>The agent wants to run JavaScript in PixInsight (<b>' + esc(tool) +
       '</b>):</p><pre><code>' + esc(code) + '</code></pre><p class="why">Such code can do anything PixInsight can: ' +

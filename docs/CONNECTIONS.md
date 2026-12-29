@@ -16,7 +16,7 @@ Nothing is sent to Astroagent's author. There is no telemetry.
 
 - **A local server on 127.0.0.1** (port 47820, or the next free one): the Model Context Protocol endpoint through which the agent started by the panel calls Astroagent's tools. It listens on the loopback interface only, so nothing outside the computer can reach it, and every request needs a key that changes at each start and reaches the agent through its environment, never its command line.
 - **`fetch_url`**: reads a web page (HTTP or HTTPS, GET, at most 5 MB) only when the agent calls it; the conversation shows the address. For agents without their own web tools.
-- **Nebulis**: the Nebulis tools call the user's Nebulis connector (`NebulisCore.js`, installed separately in PixInsight), which talks to the user's own Nebulis server with the connector's settings. `nebulis_review`, `nebulis_publish` and `nebulis_upload_project` change the library and wait, each call, for the user's approval in the panel.
+- **Nebulis**: the Nebulis tools call the user's Nebulis connector (`NebulisCore.js`, installed separately in PixInsight), which talks to the user's own Nebulis server with the connector's settings. `nebulis_review`, `nebulis_publish`, `nebulis_set_notes` and `nebulis_upload_project` change the library and wait, each call, for the user's approval in the panel; the processing notes a picture carries are built in the module from the object's state, and checked for paths, coordinates and the user's account name, before that approval.
 - The agent's own connection to its AI provider is the agent's, not the module's.
 
 ## Programs

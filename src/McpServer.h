@@ -57,7 +57,8 @@ struct EndedJob
 // The tools that change the user's Nebulis library: each call waits for the user's approval.
 inline bool ChangesNebulis( const std::string& tool )
 {
-   return tool == "nebulis_review" || tool == "nebulis_publish" || tool == "nebulis_upload_project";
+   return tool == "nebulis_review" || tool == "nebulis_publish" || tool == "nebulis_upload_project" ||
+          tool == "nebulis_set_notes";
 }
 
 // A tool call that waits for the user's approval (see McpServer::SetApprovalPolicy).
@@ -111,6 +112,10 @@ public:
    // queued or started as a job, until the host calls Decide(). policy runs on the server's thread.
    using ApprovalPolicy = std::function<bool( const std::string&, const mjson::Value& )>;
    void SetApprovalPolicy( ApprovalPolicy p ) { m_approvalPolicy = std::move( p ); }
+   // Runs before the approval, on the server's thread: may complete a call's arguments (the user approves them as they
+   // will be sent) or refuse the call (a non-empty text, returned as the call's error).
+   using ArgsFilter = std::function<std::string( const std::string&, mjson::Value& )>;
+   void SetArgsFilter( ArgsFilter f ) { m_argsFilter = std::move( f ); }
    // Tools that always run as a job, with or without "async" (run_wbpp). Set before Start().
    void SetJobTools( std::vector<std::string> names ) { m_jobTools = std::move( names ); }
    // The calls that started waiting since the last call (main thread: the host shows them to the user).
@@ -205,6 +210,7 @@ private:
    std::string                        m_jobDir;
    bool                               m_inExecutor = false;   // main thread only
    ApprovalPolicy                     m_approvalPolicy;
+   ArgsFilter                         m_argsFilter;
    std::deque<std::shared_ptr<Approval>> m_approvals;   // waiting for the user
    int                                m_approvalSeq = 0;
 

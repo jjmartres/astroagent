@@ -433,8 +433,15 @@ ToolResult McpServer::CancelJob( const mjson::Value& args )
    return { text, false };
 }
 
-ToolResult McpServer::CallTool( const std::string& name, const mjson::Value& args )
+ToolResult McpServer::CallTool( const std::string& name, const mjson::Value& given )
 {
+   mjson::Value args = given;
+   if ( m_argsFilter )
+   {
+      std::string why = m_argsFilter( name, args );
+      if ( !why.empty() )
+         return { why, true };
+   }
    if ( name == "job_status" )
       return JobStatus( args );
    if ( name == "cancel_job" )

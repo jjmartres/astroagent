@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cctype>
+#include <cmath>
 #include <cstring>
 #include <cstdlib>
 #include <initializer_list>
@@ -13,6 +14,8 @@
 #include <dirent.h>
 #include <fstream>
 #include <map>
+#include <regex>
+#include <set>
 #include <sstream>
 #include <sys/stat.h>
 #include <vector>
@@ -931,6 +934,920 @@ std::string RedditPost( const mjson::Value& state, const LocalExportText& t, con
          m += "- " + StageName( e, st.first ) + ": " + Clip( what, 600 ) + "\n";
    }
    return m;
+}
+
+
+// ---- The processing notes (processing_notes, nebulis_publish, nebulis_set_notes): how the published picture was
+// processed, one step a line, in English, from the stages' decisions. Only what was applied: candidates, gates,
+// measurements, files, folders, views and checkpoints stay out, and so does every clause that speaks of a rejected,
+// failed or pending choice. The stages are those of the guide: 3 calibration, 5 stacking, 6 masters, 7 gradient and
+// mosaic, 8 linear processing, 9 stars and stretch, 10 composition and finishing, 11 export.
+
+static bool Re( const std::string& text, const char* pattern )
+{
+   return std::regex_search( text, std::regex( pattern, std::regex::icase ) );
+}
+
+// A decision key whose value is no step of the processing: a file, a view, a candidate, a gate, a measurement.
+static bool NoteHiddenKey( const std::string& key )
+{
+   std::string k = Lower( key );
+   static const char* exact[] = { "note", "notes", "reason", "status", "pending", "view", "views", "masters", "input",
+      "inputs", "id", "file", "files", "checkpoint", "checkpoints", "residual", "rejected", "framing", "orientation",
+      "chosen", "integrated", "measured", "solved_on", "copied_to", "center", "centre", "solve", "control_points",
+      "rotation_deg", "scale_arcsec_px", "focal_mm", "pixel_um", "camera", "size", "blocker", "next", "known_limits",
+      "known_defect", "core_defect", "cleanup", "qe", "filters", "filters_model", "filter_curves", "previews", "source",
+      "frames", "reference", "keywords", "autocrop", "optimize_darks", "errors", "warnings", "mask_removed", "format",
+      "nights", "mode", "path", "version", "title", "name", "icc_profile_file", "url", "mad", "fwhm", "ringing",
+      "elongation", "correlation", "side_effect", "cores_filled", "expression" };
+   for ( const char* e : exact )
+      if ( k == e )
+         return true;
+   static const char* prefixes[] = { "gate", "test", "candidate", "working", "plan", "stage", "checkpoint", "median",
+      "known", "excluded", "wbpp_excluded", "wbpp_first", "wbpp_note", "wbpp_input", "wbpp_output", "integrated",
+      "published", "nebulis", "project", "export_name", "local_export", "history", "rejected", "final_view", "final_name",
+      "final_file", "final_folder", "medians", "black_points", "fwhm", "ringing", "radial", "columns", "rows_",
+      "background_noise", "noise_drop", "mad_", "snr", "p99", "p5", "max_", "min_" };
+   for ( const char* p : prefixes )
+      if ( k.compare( 0, strlen( p ), p ) == 0 )
+         return true;
+   static const char* suffixes[] = { "_candidates", "_candidate", "_file", "_files", "_dir", "_folder", "_path", "_view",
+      "_views", "_id", "_note", "_rejected", "_test", "_px", "_percent", "_pct", "_count", "_sigma", "_deg", "_mm", "_um" };
+   for ( const char* x : suffixes )
+      if ( k.size() > strlen( x ) && k.compare( k.size() - strlen( x ), strlen( x ), x ) == 0 )
+         return true;
+   return k.size() >= 2 && k[0] == 'g' && std::isdigit( static_cast<unsigned char>( k[1] ) );   // g7, G13, g4_starless
+}
+
+static const char* NEGATIVE = "\\b(rejected|dropped|failed|fails|not chosen|not used|not applied|not kept|not run|"
+                              "awaiting|candidates?|would|pending|abandoned|discarded|undone|reverted|instead of|tried|"
+                              "blocked|blocker|to be checked|to be measured|later)\\b";
+
+static std::string TrimText( const std::string& s )
+{
+   size_t a = s.find_first_not_of( " \t\r\n" ), b = s.find_last_not_of( " \t\r\n" );
+   return a == std::string::npos ? std::string() : s.substr( a, b - a + 1 );
+}
+
+// The clauses of a decision's text that say what was applied, joined by " ; ": parentheses and clauses that speak of a
+// rejected, failed or pending choice go, and so do clauses that begin with none, no or not.
+static std::string AppliedClauses( const std::string& text )
+{
+   std::string s;
+   for ( size_t i = 0; i < text.size(); )   // a parenthesis that speaks of a rejected choice
+   {
+      if ( text[i] == '(' )
+      {
+         size_t depth = 0, j = i;
+         for ( ; j < text.size(); ++j )
+         {
+            depth += text[j] == '(';
+            if ( text[j] == ')' && --depth == 0 )
+               break;
+         }
+         std::string inner = text.substr( i, j - i + 1 );
+         if ( !Re( inner, NEGATIVE ) )
+            s += inner;
+         i = j + 1;
+         continue;
+      }
+      s += text[i++];
+   }
+   std::string out, clause;
+   bool first = true, dead = false;   // a text whose first clause is negative speaks of a step not applied
+   auto flush = [&]() {
+      std::string c = TrimText( clause );
+      clause.clear();
+      if ( c.empty() )
+         return;
+      bool negative = Re( c, NEGATIVE ) || Re( c, "^(none|no|not|without|skipped|unchanged)\\b" );
+      dead = dead || (first && negative);
+      first = false;
+      if ( !negative )
+         out += (out.empty() ? "" : " ; ") + c;
+   };
+   int depth = 0;
+   for ( size_t i = 0; i < s.size(); ++i )
+   {
+      char ch = s[i];
+      depth += ch == '(' ? 1 : ch == ')' ? -1 : 0;
+      if ( depth <= 0 && (ch == ';' || ch == ',' || (ch == '.' && i + 1 < s.size() && s[i + 1] == ' ')) )
+         flush();
+      else
+         clause += ch;
+   }
+   flush();
+   return dead ? std::string() : out;
+}
+
+static std::string ShortNum( double v )
+{
+   if ( v == double( (long long)v ) )
+      return std::to_string( (long long)v );
+   std::string t = Fmt( v, std::fabs( v ) < 0.01 ? 4 : 2 );
+   while ( !t.empty() && t.back() == '0' )
+      t.pop_back();
+   if ( !t.empty() && t.back() == '.' )
+      t.pop_back();
+   return t;
+}
+
+// A decision as segments of text ("label value"), one per applied value, the labels being the keys' path.
+static void Flat( const mjson::Value& v, const std::string& label, std::vector<std::string>& out )
+{
+   std::string l = label;
+   std::replace( l.begin(), l.end(), '_', ' ' );
+   if ( v.IsString() )
+   {
+      std::string c = AppliedClauses( v.s );
+      if ( c.empty() )
+         return;
+      size_t from = 0;
+      for ( size_t at; (at = c.find( " ; ", from )) != std::string::npos; from = at + 3 )
+         out.push_back( TrimText( l + " " + c.substr( from, at - from ) ) );
+      out.push_back( TrimText( l + " " + c.substr( from ) ) );
+   }
+   else if ( v.IsNumber() )
+      out.push_back( TrimText( l + " " + ShortNum( v.n ) ) );
+   else if ( v.IsBool() )
+   {
+      if ( v.b )
+         out.push_back( TrimText( l ) );
+   }
+   else if ( v.IsArray() )
+   {
+      if ( !v.a.empty() && std::all_of( v.a.begin(), v.a.end(), []( const mjson::Value& x ) { return x.IsNumber(); } ) )
+      {
+         std::string t = l;
+         for ( const mjson::Value& x : v.a )
+            t += " " + ShortNum( x.n );
+         out.push_back( TrimText( t ) );
+      }
+      else
+         for ( const mjson::Value& x : v.a )
+            Flat( x, label, out );
+   }
+   else if ( v.IsObject() )
+      for ( const auto& kv : v.o )
+         if ( !NoteHiddenKey( kv.first ) )
+            Flat( kv.second, label + (label.empty() ? "" : " ") + kv.first, out );
+}
+
+static std::string Joined( const std::vector<std::string>& v, const std::string& sep = " ; " )
+{
+   std::string t;
+   for ( const std::string& x : v )
+      t += (t.empty() ? "" : sep) + x;
+   return t;
+}
+
+// The stages' decisions of that key (the latest stage first among those given); the state's own decisions when none
+// of these stages was recorded (an older state).
+static const mjson::Value& StageDecision( const mjson::Value& state, std::initializer_list<int> stages, const char* key )
+{
+   static const mjson::Value none;
+   const mjson::Value* found = nullptr;
+   int best = -1;
+   bool any = false;
+   for ( const auto& kv : state["stages"].o )
+   {
+      int n = std::atoi( kv.first.c_str() );
+      if ( std::find( stages.begin(), stages.end(), n ) == stages.end() || kv.second["status"].s == "skipped" )
+         continue;
+      any = true;
+      const mjson::Value& d = kv.second["decisions"][key];
+      if ( !d.IsNull() && n >= best )
+      {
+         best = n;
+         found = &d;
+      }
+   }
+   if ( found != nullptr )
+      return *found;
+   return any ? none : state["decisions"][key];
+}
+
+static std::vector<std::string> Segments( const mjson::Value& state, std::initializer_list<int> stages,
+                                          std::initializer_list<const char*> keys )
+{
+   std::vector<std::string> out;
+   for ( const char* k : keys )
+      Flat( StageDecision( state, stages, k ), k, out );
+   return out;
+}
+
+// The decisions of one stage whose key passes `want`, as segments.
+template <class F>
+static std::vector<std::string> StageSegments( const mjson::Value& state, int stage, F want )
+{
+   std::vector<std::string> out;
+   for ( const auto& kv : state["stages"].o )
+      if ( std::atoi( kv.first.c_str() ) == stage && kv.second["status"].s != "skipped" )
+         for ( const auto& d : kv.second["decisions"].o )
+            if ( !NoteHiddenKey( d.first ) && want( Lower( d.first ) ) )
+               Flat( d.second, d.first, out );
+   return out;
+}
+
+static std::vector<double> LastNumbers( const std::vector<std::string>& segs, const char* need, const char* avoid = nullptr )
+{
+   std::vector<double> v;
+   static const std::regex number( "(-?[0-9]+(\\.[0-9]+)?)" );
+   for ( const std::string& s : segs )
+   {
+      std::string l = Lower( s );
+      std::replace( l.begin(), l.end(), '-', ' ' );
+      if ( (need != nullptr && !Re( l, need )) || (avoid != nullptr && Re( l, avoid )) )
+         continue;
+      std::string last;
+      for ( std::sregex_iterator it( l.begin(), l.end(), number ), end; it != end; ++it )
+         last = (*it)[1];
+      if ( !last.empty() )
+         v.push_back( std::atof( last.c_str() ) );
+   }
+   return v;
+}
+
+static std::string Range( std::vector<double> v )
+{
+   if ( v.empty() )
+      return std::string();
+   std::sort( v.begin(), v.end() );
+   return v.front() == v.back() ? ShortNum( v.front() ) : ShortNum( v.front() ) + " to " + ShortNum( v.back() );
+}
+
+static std::string JoinList( const std::vector<std::string>& items, const std::string& sep = ", " )
+{
+   std::string t;
+   for ( const std::string& x : items )
+      if ( !x.empty() )
+         t += (t.empty() ? "" : sep) + x;
+   return t;
+}
+
+// A free text fit to stand in a public note: short, one clause, no view name (a word with _), no path or file.
+static bool FragmentOK( const std::string& s )
+{
+   return !s.empty() && Width( s ) <= 80 && s.find( '_' ) == std::string::npos && s.find( '/' ) == std::string::npos &&
+          s.find( '\\' ) == std::string::npos && s.find( '{' ) == std::string::npos && s.find( '=' ) == std::string::npos &&
+          !Re( s, NEGATIVE );
+}
+
+// "SII_s3" -> "SII", "0.7*OIII_s1k + 0.3*G_s1k" -> "0.7*OIII + 0.3*G": the channels without their view names.
+static std::string Channel( const mjson::Value& v )
+{
+   std::string t = std::regex_replace( Text( v, 80 ), std::regex( "([A-Za-z0-9]+)_[A-Za-z0-9_]+" ), "$1" );
+   return t.find( '/' ) == std::string::npos ? t : std::string();
+}
+
+struct PaletteMap { const char* name; const char* r; const char* g; const char* b; };
+static const PaletteMap PALETTES[] = { { "SHO", "SII", "Ha", "OIII" }, { "HOO", "Ha", "OIII", "OIII" },
+   { "HSO", "Ha", "SII", "OIII" }, { "HOS", "Ha", "OIII", "SII" }, { "OSH", "OIII", "SII", "Ha" },
+   { "OHS", "OIII", "Ha", "SII" } };
+
+static std::string PaletteLine( const mjson::Value& p, const std::string& name )
+{
+   std::string n = name;
+   if ( p.IsObject() && n.empty() )
+      n = p["name"].IsString() ? p["name"].s : p["palette"].s;
+   std::string r, g, b;
+   if ( p.IsObject() )
+   {
+      r = Channel( p["R"] );
+      g = Channel( p["G"] );
+      b = Channel( p["B"] );
+   }
+   if ( r.empty() || g.empty() || b.empty() )
+      for ( const PaletteMap& m : PALETTES )
+         if ( Lower( n ) == Lower( m.name ) )
+         {
+            r = m.r;
+            g = m.g;
+            b = m.b;
+         }
+   if ( n.empty() && p.IsString() )
+   {
+      std::string first = AppliedClauses( p.s );
+      first = first.substr( 0, first.find( " ; " ) );
+      if ( FragmentOK( first ) )
+         n = first;
+   }
+   if ( n.empty() || !FragmentOK( n ) )
+      return std::string();
+   std::string t = "Palette: " + n;
+   if ( !r.empty() && !g.empty() && !b.empty() )
+      t += " (R = " + r + ", G = " + g + ", B = " + b + ")";
+   return t;
+}
+
+// The palette's name in the published view's id (LDN1630_HOO, M20_SHO_final), upper case; empty when none.
+static std::string ViewPalette( const std::string& view )
+{
+   std::string token;
+   for ( size_t i = 0; i <= view.size(); ++i )
+   {
+      char ch = i < view.size() ? view[i] : '_';
+      if ( std::isalnum( static_cast<unsigned char>( ch ) ) )
+      {
+         token += char( std::toupper( static_cast<unsigned char>( ch ) ) );
+         continue;
+      }
+      for ( const PaletteMap& m : PALETTES )
+         if ( token == m.name )
+            return token;
+      if ( token == "FORAXX" )
+         return "Foraxx";
+      token.clear();
+   }
+   return std::string();
+}
+
+std::vector<std::string> ProcessingNoteLines( const mjson::Value& state, const std::string& viewId )
+{
+   const mjson::Value& c = state["capture"];
+   std::vector<std::string> lines;
+   auto add = [&lines]( const std::string& l ) { if ( !l.empty() ) lines.push_back( l ); };
+
+   // Mosaic: panels named <x>_<row>_<col> or PANEL-<row>-<col> among the masters.
+   int panels = 0, rows = 0, cols = 0;
+   {
+      const mjson::Value& m = StageDecision( state, { 5 }, "masters" );
+      std::vector<std::string> names;
+      for ( const auto& kv : m.o )
+         names.push_back( kv.first + " " + kv.second.s );
+      for ( const mjson::Value& x : m.a )
+         names.push_back( x.s );
+      static const std::regex panel( "(?:_|PANEL-)([0-9])[-_]([0-9])(?:\\b|_|\\.)" );
+      std::set<std::string> seen;
+      for ( const std::string& n : names )
+      {
+         std::smatch sm;
+         if ( std::regex_search( n, sm, panel ) && seen.insert( sm[1].str() + sm[2].str() ).second )
+         {
+            ++panels;
+            rows = std::max( rows, std::atoi( sm[1].str().c_str() ) );
+            cols = std::max( cols, std::atoi( sm[2].str().c_str() ) );
+         }
+      }
+   }
+   std::vector<std::string> mosaicSegs = StageSegments( state, 7, []( const std::string& k ) { return k.find( "mosaic" ) != std::string::npos; } );
+   for ( int st : { 6, 8 } )
+   {
+      std::vector<std::string> more = StageSegments( state, st, []( const std::string& k ) { return k.find( "mosaic" ) != std::string::npos; } );
+      mosaicSegs.insert( mosaicSegs.end(), more.begin(), more.end() );
+   }
+   bool mosaic = panels > 1 || !mosaicSegs.empty();
+
+   // 1. Calibration and stacking.
+   {
+      const mjson::Value& cal = StageDecision( state, { 3, 4, 5 }, "calibration" );
+      const mjson::Value& pre = StageDecision( state, { 3, 4, 5 }, "precalibrated" );
+      std::string calText = Lower( mjson::Dump( cal ) );
+      bool precal = (pre.IsBool() && pre.b) || Re( calText, "pre[- ]?calibrated|proc ?= ?true|delivered calibrated|calibrated by the provider" );
+      std::vector<std::string> frames;
+      if ( !precal )
+      {
+         std::vector<std::string> kinds;   // the frames' kinds: the calibration's keys, or its text
+         for ( const auto& kv : cal.o )
+            if ( !NoteHiddenKey( kv.first ) )
+               kinds.push_back( Lower( kv.first ) );
+         if ( !cal.IsObject() )
+            kinds.push_back( calText );
+         auto any = [&kinds]( const char* re ) {
+            return std::any_of( kinds.begin(), kinds.end(), [re]( const std::string& k ) { return Re( k, re ); } ); };
+         bool flatDarks = any( "flat[- _]?darks?|dark[- _]?flats?" );
+         bool darks = std::any_of( kinds.begin(), kinds.end(), []( const std::string& k ) {
+            return Re( std::regex_replace( k, std::regex( "flat[- _]?darks?|dark[- _]?flats?" ), " " ), "\\bdarks?\\b" ); } );
+         if ( darks )
+            frames.push_back( "darks" );
+         if ( any( "\\bflats?\\b" ) )
+            frames.push_back( "flats" );
+         if ( flatDarks )
+            frames.push_back( "flat darks" );
+         if ( any( "\\bbias" ) )
+            frames.push_back( "bias" );
+      }
+      std::vector<std::string> s = Segments( state, { 5 }, { "wbpp_settings", "wbpp", "rejection", "rejection_applied", "drizzle" } );
+      std::string t = Lower( Joined( s ) );
+      std::vector<std::string> rej, opts;
+      if ( Re( t, "\\besd\\b|extreme studentized" ) )
+         rej.push_back( "ESD" );
+      if ( Re( t, "percentile" ) )
+         rej.push_back( "percentile" );
+      if ( Re( t, "winsori[sz]ed" ) )
+         rej.push_back( "Winsorized sigma" );
+      if ( Re( t, "linear fit" ) )
+         rej.push_back( "linear fit" );
+      if ( rej.empty() && Re( t, "sigma clipping" ) )
+         rej.push_back( "sigma clipping" );
+      if ( rej.empty() && Re( t, "rejection auto\\b" ) )
+         rej.push_back( "automatic" );
+      if ( !rej.empty() )
+         opts.push_back( JoinList( rej, " and " ) + " rejection" );
+      if ( Re( t, "psf ?signal" ) )
+         opts.push_back( "PSF Signal Weight" );
+      else if ( Re( t, "psf ?snr" ) )
+         opts.push_back( "PSF SNR weight" );
+      if ( Re( t, "local normali[sz]ation|localnormali[sz]ation" ) )
+         opts.push_back( "local normalization" );
+      std::vector<double> dz = LastNumbers( s, "drizzle" );
+      if ( !dz.empty() && dz.back() >= 1 )
+         opts.push_back( "drizzle " + ShortNum( dz.back() ) + "x" );
+      else if ( Re( t, "\\bdrizzle\\b" ) && !Re( t, "drizzle (false|none|no)" ) )
+         opts.push_back( "drizzle" );
+      bool integration = !StageDecision( state, { 5 }, "integration" ).IsNull();
+      bool stacked = !opts.empty() || !StageDecision( state, { 5 }, "wbpp_output_dir" ).IsNull() || integration;
+      if ( stacked || precal || !frames.empty() )
+      {
+         std::string tool = std::string( "WBPP" ) + (integration ? ", ImageIntegration per filter" : "");
+         std::string what = precal ? "lights precalibrated" + (c["provider"].s.empty() || Lower( c["provider"].s ) == "own" ?
+                                     std::string() : " by " + c["provider"].s) : JoinList( frames );
+         std::string inside = JoinList( { what, JoinList( opts ) }, "; " );
+         if ( mosaic )
+            inside = JoinList( { inside, "panels stacked separately" }, "; " );
+         add( std::string( precal || frames.empty() ? "Stacking: " : "Calibration and stacking: " ) + tool +
+              (inside.empty() ? "" : " (" + inside + ")") );
+      }
+   }
+
+   // 2. Masters: crop, BlurXTerminator correct only, plate solve.
+   {
+      std::vector<std::string> parts;
+      const mjson::Value& crop = StageDecision( state, { 6 }, "crop" );
+      if ( !crop.IsNull() && !(crop.IsBool() && !crop.b) && !(crop.IsString() && AppliedClauses( crop.s ).empty()) )
+         parts.push_back( "crop" );
+      std::string bxt = Lower( mjson::Dump( StageDecision( state, { 6 }, "bxt" ) ) + mjson::Dump( StageDecision( state, { 6 }, "bxt_correction" ) ) );
+      const mjson::Value& bco = StageDecision( state, { 6 }, "bxt_correct_only" );
+      if ( (!bco.IsNull() && !(bco.IsBool() && !bco.b)) || Re( bxt, "correct" ) )
+         parts.push_back( "BlurXTerminator correct only" );
+      std::string solve;
+      for ( const char* k : { "astrometry", "plate_solve", "solve", "solution", "wcs" } )
+         if ( !StageDecision( state, { 6 }, k ).IsNull() )
+            solve += mjson::Dump( StageDecision( state, { 6 }, k ) );
+      if ( !solve.empty() )
+      {
+         std::smatch sm;
+         std::string cat;
+         if ( std::regex_search( solve, sm, std::regex( "gaia\\s*dr\\s*([0-9])", std::regex::icase ) ) )
+            cat = "Gaia DR" + sm[1].str();
+         parts.push_back( "plate solve (ImageSolver" + (cat.empty() ? std::string() : ", " + cat) + ")" );
+      }
+      if ( !parts.empty() )
+         add( "Masters: " + JoinList( parts ) + (mosaic ? ", on all panels" : "") );
+   }
+
+   // 3. Mosaic: how the panels were joined.
+   if ( mosaic )
+   {
+      std::string t = Lower( Joined( mosaicSegs ) );
+      std::vector<std::string> how;
+      if ( Re( t, "reproject|canvas" ) )
+         how.push_back( "reprojected onto one astrometric canvas" );
+      else if ( Re( t, "staralignment|star alignment|register" ) )
+         how.push_back( "registered with StarAlignment" );
+      if ( Re( t, "level|offset|linear ?fit" ) )
+         how.push_back( Re( t, "offset" ) ? "background levelled (per-channel offset)" : "background levelled" );
+      if ( Re( t, "feather" ) )
+         how.push_back( "feathered blend" );
+      else if ( Re( t, "\\bgmm\\b|gaussian mixture" ) )
+         how.push_back( "GMM blend" );
+      else if ( Re( t, "average" ) )
+         how.push_back( "overlaps averaged" );
+      std::string count = panels > 1 ? std::to_string( panels ) + " panels" + (rows > 0 && cols > 0 && rows * cols == panels ?
+                          " (" + std::to_string( rows ) + "x" + std::to_string( cols ) + ")" : std::string()) : std::string( "panels" );
+      add( "Mosaic: " + count + (how.empty() ? " joined" : " " + JoinList( how )) );
+   }
+
+   // Tools named in a gradient or background decision.
+   auto backgroundTools = []( const std::vector<std::string>& segs, bool withScale ) {
+      std::string t = Lower( Joined( segs ) );
+      t = std::regex_replace( t, std::regex( "multiscale ?gradient ?correction" ), "mgc" );
+      std::vector<std::string> tools;
+      bool spfc = Re( t, "\\bspfc\\b|spectrophotometricfluxcalibration" );
+      if ( Re( t, "\\bmgc\\b" ) )
+      {
+         std::vector<double> sc;
+         static const std::regex scale( "scale[a-z ]{0,10}?([0-9]{3,4})\\b" );
+         for ( std::sregex_iterator it( t.begin(), t.end(), scale ), end; it != end; ++it )
+            sc.push_back( std::atof( (*it)[1].str().c_str() ) );
+         tools.push_back( "MultiscaleGradientCorrection (MARS" + std::string( spfc ? ", after SPFC" : "" ) +
+                          (withScale && !sc.empty() ? ", scale " + ShortNum( sc.back() ) : std::string()) + ")" );
+      }
+      if ( Re( t, "gradientcorrection|\\bgc\\b" ) && !Re( t, "^mgc$" ) )
+         if ( std::regex_search( std::regex_replace( t, std::regex( "\\bmgc\\b" ), "" ), std::regex( "gradientcorrection|\\bgc\\b" ) ) )
+            tools.push_back( "GradientCorrection" );
+      if ( Re( t, "\\babe\\b|automaticbackgroundextractor" ) )
+         tools.push_back( "AutomaticBackgroundExtractor" );
+      if ( Re( t, "\\bdbe\\b|dynamicbackgroundextraction" ) )
+         tools.push_back( "DynamicBackgroundExtraction" );
+      if ( Re( t, "graxpert" ) )
+         tools.push_back( "GraXpert" );
+      return tools;
+   };
+
+   // 4. Gradient removal (stage 7), per channel when the channels differ.
+   {
+      const mjson::Value& g = StageDecision( state, { 7 }, "gradient" );
+      std::vector<std::string> tools;
+      bool perChannel = g.IsObject() && !g.o.empty() && std::all_of( g.o.begin(), g.o.end(), []( const mjson::Member& m ) {
+         return NoteHiddenKey( m.first ) || m.first.size() <= 4; } );
+      if ( perChannel )
+      {
+         std::vector<std::pair<std::string, std::vector<std::string>>> byTool;   // tool, channels
+         for ( const auto& kv : g.o )
+         {
+            if ( NoteHiddenKey( kv.first ) )
+               continue;
+            std::vector<std::string> segs;
+            Flat( kv.second, "", segs );
+            for ( const std::string& tool : backgroundTools( segs, true ) )
+            {
+               auto it = std::find_if( byTool.begin(), byTool.end(), [&]( const auto& p ) { return p.first == tool; } );
+               if ( it == byTool.end() )
+                  byTool.push_back( { tool, { kv.first } } );
+               else
+                  it->second.push_back( kv.first );
+            }
+         }
+         for ( const auto& p : byTool )
+         {
+            std::string on = p.second.back();
+            if ( p.second.size() > 1 )
+               on = JoinList( std::vector<std::string>( p.second.begin(), p.second.end() - 1 ) ) + " and " + on;
+            tools.push_back( p.first + " on " + on );
+         }
+      }
+      else
+         tools = backgroundTools( Segments( state, { 7 }, { "gradient", "gradient_removal", "background", "gradient_scale" } ), true );
+      if ( !tools.empty() )
+         add( "Gradient removal: " + JoinList( tools, perChannel ? "; " : ", " ) );
+   }
+
+   // 5. Colour calibration.
+   {
+      std::vector<std::string> s = Segments( state, { 7, 8 }, { "spcc", "color_calibration", "colour_calibration", "pcc" } );
+      std::string t = Lower( Joined( s ) );
+      if ( !t.empty() )
+      {
+         std::string ref = Re( t, "g2v" ) ? "G2V" : Re( t, "average spiral" ) ? "Average Spiral Galaxy" :
+                           Re( t, "elliptical" ) ? "Elliptical Galaxy" : Re( t, "photon flux" ) ? "photon flux" : "";
+         bool spcc = !StageDecision( state, { 7, 8 }, "spcc" ).IsNull() || Re( t, "spcc|spectrophotometric" );
+         add( std::string( "Color calibration: " ) + (spcc ? "SPCC" : "PhotometricColorCalibration") +
+              (ref.empty() ? "" : " (" + ref + " white reference)") );
+      }
+   }
+
+   // 6. Deconvolution and 7. noise reduction (stage 8).
+   {
+      std::vector<std::string> s = Segments( state, { 8 }, { "bxt", "deconvolution" } );
+      if ( !s.empty() && !Re( Lower( Joined( s ) ), "^\\s*bxt correct only\\s*$" ) )
+      {
+         std::string st = Range( LastNumbers( s, "stellar", "non ?stellar" ) ), ns = Range( LastNumbers( s, "non ?stellar" ) );
+         std::string p = JoinList( { st.empty() ? "" : "stellar " + st, ns.empty() ? "" : "non-stellar " + ns } );
+         add( "Deconvolution: BlurXTerminator" + (p.empty() ? std::string() : " (" + p + ")") );
+      }
+      std::vector<std::string> n = Segments( state, { 8 }, { "nxt", "noise_reduction" } );
+      if ( !n.empty() )
+      {
+         std::string tool = Re( Lower( Joined( n ) ), "nxt|noisexterminator|denoise" ) || !StageDecision( state, { 8 }, "nxt" ).IsNull() ?
+                            "NoiseXTerminator" : "";
+         std::string dn = Range( LastNumbers( n, nullptr, "detail|iteration|frequency" ) ), dt = Range( LastNumbers( n, "detail" ) );
+         std::string p = JoinList( { dn.empty() ? "" : "denoise " + dn, dt.empty() ? "" : "detail " + dt } );
+         if ( !tool.empty() )
+            add( "Noise reduction: " + tool + (p.empty() ? std::string() : " (" + p + ")") );
+      }
+   }
+
+   // 8. Stars removed, the starless background, the stretch (stage 9).
+   bool starless = false;
+   {
+      std::vector<std::string> s = Segments( state, { 8, 9 }, { "sxt", "star_separation", "star_removal", "stars_removed", "starnet" } );
+      if ( !s.empty() )
+      {
+         starless = true;
+         std::string t = Lower( Joined( s ) );
+         add( std::string( "Stars removed: " ) + (Re( t, "starnet" ) ? "StarNet2" : "StarXTerminator") +
+              (Re( t, "linear" ) ? " on the linear image" : "") + ", stars stretched separately" );
+      }
+      std::vector<std::string> bg = backgroundTools( Segments( state, { 9 }, { "residual_background", "starless_background", "background" } ), false );
+      if ( !bg.empty() )
+         add( "Starless background: " + JoinList( bg ) );
+
+      std::vector<std::string> st = Segments( state, { 9 }, { "stretch" } );
+      std::string t = Lower( Joined( st ) );
+      if ( !t.empty() )
+      {
+         bool mas = Re( t, "multiscaleadaptivestretch|multiscale adaptive stretch|\\bmas\\b" );
+         bool rms = Re( t, "robust.median.stretch|median stretch|linked median" );
+         std::vector<std::string> m;
+         if ( mas && rms && Re( t, "luminance" ) )
+            m.push_back( "MultiscaleAdaptiveStretch colour with a robust median stretch luminance" );
+         else
+         {
+            if ( mas )
+               m.push_back( "MultiscaleAdaptiveStretch" );
+            if ( Re( t, "colou?r.preserving" ) )
+               m.push_back( "colour-preserving stretch" );
+            if ( rms )
+               m.push_back( std::string( "robust median stretch" ) + (Re( t, "linked" ) ? ", linked" : "") );
+            if ( Re( t, "generalizedhyperbolic|hyperbolic|\\bghs\\b" ) )
+               m.push_back( "GeneralizedHyperbolicStretch" );
+            if ( Re( t, "arcsinh" ) )
+               m.push_back( "ArcsinhStretch" );
+            if ( m.empty() && Re( t, "midtones|\\bmtf\\b|histogramtransformation" ) )
+               m.push_back( Re( t, "pixelmath" ) ? "midtones curve in PixelMath" : "HistogramTransformation" );
+         }
+         std::vector<double> targets;
+         static const std::regex target( "target[a-z ]{0,12}?(0?\\.[0-9]+)" );
+         for ( std::sregex_iterator it( t.begin(), t.end(), target ), end; it != end; ++it )
+            targets.push_back( std::atof( (*it)[1].str().c_str() ) );
+         if ( !m.empty() )
+            add( "Stretch: " + JoinList( m, " and " ) + (targets.empty() ? std::string() : " (target " + Range( targets ) + ")") );
+      }
+   }
+
+   // 9. Palette, or how a broadband image was put together (stage 10).
+   {
+      std::string want = ViewPalette( viewId );
+      std::string line;
+      const mjson::Value& palettes = StageDecision( state, { 9, 10 }, "palettes" );
+      if ( !want.empty() )
+      {
+         for ( const auto& kv : palettes.o )   // {"SHO": {...}, "HOO": {...}}
+            if ( Lower( kv.first ) == Lower( want ) )
+               line = PaletteLine( kv.second, kv.first );
+         for ( const mjson::Value& p : palettes.a )
+            if ( line.empty() && p.IsObject() && Lower( p["name"].s ) == Lower( want ) )
+               line = PaletteLine( p, "" );
+         std::string key = "palette_" + Lower( want );
+         if ( line.empty() && !StageDecision( state, { 9, 10 }, key.c_str() ).IsNull() )
+            line = PaletteLine( StageDecision( state, { 9, 10 }, key.c_str() ), want );
+      }
+      const mjson::Value& p = StageDecision( state, { 9, 10 }, "palette" );
+      if ( line.empty() && !p.IsNull() )
+      {
+         std::string name = p.IsObject() ? (p["name"].IsString() ? p["name"].s : "") : p.s;
+         if ( want.empty() || Re( name, ("\\b" + want + "\\b").c_str() ) )
+            line = PaletteLine( p, "" );
+      }
+      if ( line.empty() && !want.empty() && want != "Foraxx" )
+         line = PaletteLine( mjson::Value(), want );
+      add( line );
+      if ( line.empty() )
+      {
+         std::string lrgb = Lower( Joined( Segments( state, { 9, 10 }, { "lrgb", "lrgb_combination", "luminance" } ) ) );
+         std::string ha = Lower( Joined( Segments( state, { 9, 10 }, { "ha_blend", "ha_inject", "ha_injection", "ha_red" } ) ) );
+         std::vector<std::string> parts;
+         if ( !ha.empty() )
+            parts.push_back( std::string( "H-alpha blended into red" ) + (Re( lrgb, "\\bha\\b" ) ? " and luminance" : "") );
+         if ( !lrgb.empty() )
+            parts.push_back( "separate luminance combined with the colour" );
+         std::string all = lrgb + " " + ha;
+         std::string tool = Re( all, "lrgbcombination" ) ? "LRGBCombination" : Re( all, "pixelmath|=|max\\(" ) ? "PixelMath" : "";
+         if ( !parts.empty() )
+            add( std::string( !ha.empty() && !lrgb.empty() ? "HaLRGB" : !lrgb.empty() ? "LRGB" : "HaRGB" ) + ": " +
+                 JoinList( parts ) + (tool.empty() ? "" : " (" + tool + ")") );
+      }
+   }
+
+   // 10. Finishing (stage 10): what was applied to the starless or combined image.
+   {
+      std::vector<std::string> s = StageSegments( state, 10, []( const std::string& k ) {
+         return k.compare( 0, 4, "star" ) != 0 && k.compare( 0, 7, "palette" ) != 0 && k.compare( 0, 4, "lrgb" ) != 0 &&
+                k != "luminance" && k.compare( 0, 3, "ha_" ) != 0 && k.compare( 0, 5, "final" ) != 0 && k != "look_candidates"; } );
+      std::string t = Lower( Joined( s ) );
+      std::replace( t.begin(), t.end(), '_', ' ' );
+      std::vector<std::string> items;
+      if ( Re( t, "highlight.{0,20}(compress|shoulder|protect|knee)|(compress|protect).{0,20}highlight" ) )
+         items.push_back( "highlight compression" );
+      if ( Re( t, "hdrmultiscaletransform|\\bhdrmt\\b" ) )
+         items.push_back( "HDRMultiscaleTransform" );
+      if ( Re( t, "localhistogramequalization|\\blhe\\b|local contrast" ) )
+      {
+         std::set<int> radii;
+         static const std::regex r1( "\\br([0-9]{2,3})\\b" ), r2( "radius[a-z ]{0,20}?([0-9]{2,3})\\b" ), r3( "\\blhe ([0-9]{2,3}) " );
+         for ( const std::regex* r : { &r1, &r2, &r3 } )
+            for ( std::sregex_iterator it( t.begin(), t.end(), *r ), end; it != end; ++it )
+               radii.insert( std::atoi( (*it)[1].str().c_str() ) );
+         std::vector<std::string> rr;
+         for ( int r : radii )
+            rr.push_back( "r" + std::to_string( r ) );
+         if ( Re( t, "localhistogramequalization|\\blhe\\b" ) || !rr.empty() )
+            items.push_back( "LocalHistogramEqualization" + (rr.empty() ? std::string() : " (" + JoinList( rr ) + ")") );
+      }
+      bool curves = false;
+      for ( const std::string& x : s )
+         curves = curves || (Re( x, "curve" ) && !Re( x, "saturation|curve s\\b|curve_s" ));
+      if ( curves )
+         items.push_back( "curves" );
+      if ( Re( t, "saturation" ) )
+         items.push_back( "saturation" );
+      if ( Re( t, "magenta" ) )
+         items.push_back( "magenta reduction" );
+      if ( Re( t, "\\bscnr\\b" ) )
+      {
+         std::vector<double> a = LastNumbers( StageSegments( state, 10, []( const std::string& k ) { return k == "scnr"; } ), "amount" );
+         std::smatch sm;
+         if ( a.empty() && std::regex_search( t, sm, std::regex( "scnr[a-z ]{0,10}?(0?\\.[0-9]+)" ) ) )
+            a.push_back( std::atof( sm[1].str().c_str() ) );
+         items.push_back( "SCNR" + (a.empty() ? std::string() : " " + ShortNum( a.back() )) );
+      }
+      std::vector<std::string> look = StageSegments( state, 10, []( const std::string& k ) { return k == "look" || k == "look_applied"; } );
+      std::string lt = Lower( Joined( look ) );
+      std::smatch sm;
+      if ( std::regex_search( lt, sm, std::regex( "\\b(vivid|warm|natural|neutral|punchy|soft|cool|deep)\\b" ) ) )
+      {
+         std::vector<double> strength = LastNumbers( look, "strength" );
+         items.push_back( sm[1].str() + " look" + (strength.empty() ? std::string() : " (strength " + ShortNum( strength.front() ) + ")") );
+      }
+      if ( !items.empty() )
+         add( "Finishing: " + JoinList( items ) );
+   }
+
+   // 11. Stars added back.
+   {
+      std::vector<std::string> all = StageSegments( state, 10, []( const std::string& ) { return true; } ), s;
+      for ( const std::string& x : all )
+         if ( Re( x, "^stars?\\b|\\bstars?\\b.*\\b(blend|screen|added|back)\\b" ) )
+            s.push_back( x );
+      std::string t = Lower( Joined( s ) );
+      bool back = !s.empty() || (starless && Re( Lower( mjson::Dump( state["stages"]["10"]["note"] ) ), "stars? (added )?back|stars added" ));
+      if ( back && (starless || !t.empty()) )
+         add( std::string( "Stars added back" ) + (Re( t, "screen" ) ? ": screen blend" : Re( t, "\\badd" ) ? ": added" : "") );
+   }
+
+   // 12. Export.
+   {
+      std::string t = Lower( Joined( Segments( state, { 11 }, { "icc", "icc_profile", "export", "colour_space", "color_space", "profile" } ) ) );
+      std::vector<std::string> parts;
+      if ( !StageDecision( state, { 10, 11 }, "final_crop" ).IsNull() )
+         parts.push_back( "final crop" );
+      if ( Re( t, "srgb" ) )
+         parts.push_back( "sRGB ICC profile" );
+      else if ( Re( t, "adobe" ) )
+         parts.push_back( "Adobe RGB ICC profile" );
+      if ( !parts.empty() )
+         add( "Export: " + JoinList( parts ) );
+   }
+
+   // Each line on its own, short, and nothing that a public note may not hold.
+   std::vector<std::string> out;
+   for ( std::string l : lines )
+   {
+      for ( char& ch : l )
+         if ( ch == '\n' || ch == '\r' || ch == '\t' )
+            ch = ' ';
+      l = Clip( l, 160 );
+      if ( NotesProblems( l ).empty() && out.size() < 14 )
+         out.push_back( l );
+   }
+   return out;
+}
+
+std::string ProcessingNotes( const mjson::Value& state, const std::string& viewId )
+{
+   std::string t;
+   for ( const std::string& l : ProcessingNoteLines( state, viewId ) )
+      t += (t.empty() ? "" : "\n") + l;
+   return t;
+}
+
+std::vector<std::string> NotesProblems( const std::string& text, const std::vector<std::string>& names )
+{
+   std::vector<std::string> p;
+   if ( Re( text, "(^|[\\s(\"'=:])(~|[A-Za-z]:)?[\\\\/][A-Za-z0-9._ -]+[\\\\/]" ) || Re( text, "\\b[A-Za-z]:\\\\" ) ||
+        Re( text, "(^|\\s)~/" ) )
+      p.push_back( "a file path" );
+   if ( Re( text, "\\b[\\w.-]+\\.(xisf|fits?|fts|tiff?|jpe?g|png|xpsm|xosm|pxiproject|zip|json|js|xdrz|xnml)\\b" ) )
+      p.push_back( "a file name" );
+   if ( Re( text, "\\b[0-9]{1,3}(\\.[0-9]{1,3}){3}\\b" ) )
+      p.push_back( "an IP address" );
+   if ( Re( text, "\\b(ra|dec|lat|latitude|lon|longitude)\\b\\s*[:=]?\\s*[-+]?[0-9]" ) ||
+        Re( text, "[0-9]\\s*\xC2\xB0\\s*[0-9]{1,2}\\s*['\xE2\x80\xB2]" ) ||
+        Re( text, "\\b[0-9]{1,2}h\\s?[0-9]{1,2}m\\s?[0-9]{1,2}(\\.[0-9]+)?s\\b" ) ||
+        Re( text, "[-+]?[0-9]{1,3}\\.[0-9]{3,}\\s*(\xC2\xB0|\\b[NSEW]\\b)" ) )
+      p.push_back( "coordinates" );
+   if ( Re( text, "\\b(astroagent|agent|agents|ai|panel)\\b" ) )
+      p.push_back( "the words astroagent, agent, AI or panel" );
+   for ( const std::string& n : names )
+      if ( n.size() >= 3 && std::regex_search( text, std::regex( "\\b" + std::regex_replace( n, std::regex( "[.^$|()\\[\\]{}*+?\\\\]" ), "\\$&" ) + "\\b", std::regex::icase ) ) )
+      {
+         p.push_back( "a user name" );
+         break;
+      }
+   return p;
+}
+
+// The notes as Nebulis takes them: one step a line, no blank line, no list marker or Markdown emphasis.
+static std::string NormalizeNotes( const std::string& text )
+{
+   std::string out, line;
+   std::stringstream in( text );
+   while ( std::getline( in, line ) )
+   {
+      line = TrimText( line );
+      line = std::regex_replace( line, std::regex( "^([-*+\xE2\x80\xA2]|[0-9]{1,2}[.)])\\s+" ), "" );
+      line = std::regex_replace( line, std::regex( "\\*\\*|__|`|^#+\\s*" ), "" );
+      if ( !line.empty() )
+         out += (out.empty() ? "" : "\n") + line;
+   }
+   return out;
+}
+
+static mjson::Value StringValue( const std::string& s )
+{
+   mjson::Value v;
+   v.type = mjson::Value::String;
+   v.s = s;
+   return v;
+}
+
+static void SetMember( mjson::Value& obj, const std::string& key, const mjson::Value& v )
+{
+   for ( auto& kv : obj.o )
+      if ( kv.first == key )
+      {
+         kv.second = v;
+         return;
+      }
+   obj.o.push_back( { key, v } );
+}
+
+static bool ReadState( const std::string& stateRoot, const std::string& object, mjson::Value& state )
+{
+   if ( !ValidObjectName( object ) )
+      return false;
+   std::string text = ReadText( stateRoot + "/work/" + object + "/state.json" );
+   return !text.empty() && mjson::Parse( text, state ) && state.IsObject();
+}
+
+static std::string PublishLanguage( const mjson::Value& state )
+{
+   const mjson::Value* v = Decision( state, "publish_language" );
+   return v != nullptr && v->IsString() ? TrimText( v->s ) : std::string();
+}
+
+static bool English( const std::string& lang )
+{
+   std::string l = Lower( lang );
+   return l.empty() || l.compare( 0, 2, "en" ) == 0 || l == "anglais" || l == "ingl\xC3\xA9s" || l == "inglese";
+}
+
+std::string PrepareNebulisNotes( const std::string& tool, mjson::Value& args, const std::string& stateRoot,
+                                 const std::vector<std::string>& names )
+{
+   if ( (tool != "nebulis_publish" && tool != "nebulis_set_notes") || !args.IsObject() )
+      return std::string();
+   std::string given = args["notes"].IsString() ? args["notes"].s : args["history"].IsString() ? args["history"].s : "";
+   given = NormalizeNotes( given );
+   if ( !given.empty() )
+   {
+      std::vector<std::string> p = NotesProblems( given, names );
+      if ( !p.empty() )
+         return tool + " was not sent: its processing notes contain " + JoinList( p, " and " ) +
+                ", which never go to Nebulis. Take it out and call again.";
+      SetMember( args, "notes", StringValue( given ) );
+      return std::string();
+   }
+   mjson::Value state;
+   if ( !ReadState( stateRoot, args["object"].s, state ) )
+      return std::string();   // no state: the tool says that no notes were built
+   std::string lang = PublishLanguage( state );
+   if ( !English( lang ) )
+      return tool + " was not sent: the object's publish_language is " + lang + ". Call processing_notes, translate its "
+             "lines into that language (keep the process names and the numbers, one step a line) and pass them as " +
+             (tool == "nebulis_publish" ? "history." : "notes.");
+   std::string notes = ProcessingNotes( state, args["view_id"].s );
+   if ( !notes.empty() )
+      SetMember( args, "notes", StringValue( notes ) );
+   return std::string();
+}
+
+std::string ProcessingNotesText( const mjson::Value& args, const std::string& stateRoot, bool& isError )
+{
+   isError = true;
+   mjson::Value state;
+   std::string object = args["object"].s;
+   if ( !ReadState( stateRoot, object, state ) )
+      return "No state for " + (object.empty() ? std::string( "this object" ) : object) + " (update_project_state records it).";
+   isError = false;
+   std::vector<std::string> lines = ProcessingNoteLines( state, args["view_id"].s );
+   std::string lang = PublishLanguage( state );
+   std::string t = "Processing notes for " + object + (args["view_id"].s.empty() ? "" : ", view " + args["view_id"].s) +
+                   " (" + std::to_string( lines.size() ) + " lines, from the object's state):\n\n";
+   for ( const std::string& l : lines )
+      t += l + "\n";
+   t += "\npublish_language: " + (lang.empty() ? std::string( "not set (English)" ) : lang) + ". ";
+   if ( !English( lang ) )
+      t += "Translate the lines into it (keep the process names and numbers) and pass them as nebulis_publish's history "
+           "(or nebulis_set_notes' notes). ";
+   else
+      t += "nebulis_publish sends these lines itself when no history is given. ";
+   if ( lines.size() < 6 )
+      t += "The state records few stages: complete the lines with the steps that were applied, one a line, and pass them "
+           "as history. ";
+   t += "Show them to the user before publishing; a line may be corrected, never a path, a site, a coordinate or the panel's name added.";
+   return t;
 }
 
 } // namespace astroagent

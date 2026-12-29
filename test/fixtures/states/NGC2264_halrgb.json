@@ -1,0 +1,713 @@
+{
+ "object": "NGC2264",
+ "created": "Z",
+ "stages": {
+  "0": {
+   "name": "Setup",
+   "status": "done",
+   "at": "2026-12-28T19:48:57Z",
+   "decisions": {
+    "mode": "step_by_step",
+    "look": "vivid",
+    "source": "nebulis",
+    "restart": "second processing, started from stage 0; the first one is NGC2264_HaLRGB_2026-12-28 (warm look), its files must be kept: use a new WBPP folder and a new export name"
+   },
+   "note": "Processing restarted from the beginning at the user's request, earlier files kept; environment checked (PixInsight 1.9.6, all processes, Gaia DR4, MARS); step-by-step mode, vivid look, data from Nebulis."
+  },
+  "1": {
+   "name": "Target and nights",
+   "status": "done",
+   "at": "2026-12-28T19:49:12Z",
+   "decisions": {
+    "path": "HaLRGB",
+    "nights": [
+     "2023-02-21",
+     "2023-02-22",
+     "2023-02-26",
+     "2023-03-16",
+     "2023-03-20",
+     "2023-04-08",
+     "2023-04-09",
+     "2023-04-14"
+    ],
+    "filters": [
+     "Ha",
+     "L",
+     "R",
+     "G",
+     "B"
+    ]
+   },
+   "note": "HaLRGB chosen again with all eight nights."
+  },
+  "2": {
+   "name": "Sub review",
+   "status": "done",
+   "at": "2026-12-28T19:51:08Z",
+   "decisions": {
+    "rejected_subs": [
+     "Light_NGC2264_300.0s_Bin1_Luminance_TL337112_20230221-212231_-15.0C_0002.fits",
+     "Light_NGC2264_300.0s_Bin1_Luminance_TL337111_20230221-211557_-15.0C_0001.fits",
+     "Light_NGC2264_300.0s_Bin1_Halpha_TL349269_20230408-212234_-15.0C_0016.fits"
+    ],
+    "readmitted_subs": [
+     "Light_NGC2264_600.0s_Bin1_Red_TL337121_20230221-225707_-15.0C_0001.fits",
+     "Light_NGC2264_600.0s_Bin1_Red_TL337122_20230221-231019_-15.0C_0002.fits"
+    ],
+    "rejected_scope": "local only, not recorded in Nebulis",
+    "kept_above_threshold": "H-alpha 0008 and 0009 (2023-03-16), FWHM 3.12 and 3.02 px, kept by the user"
+   },
+   "note": "45 of 48 subs kept after a second check in PixInsight, compared filter by filter: a soft, elongated luminance sub and a soft H-alpha sub left out in addition to the luminance sub already rejected."
+  },
+  "3": {
+   "name": "Calibration plan",
+   "status": "done",
+   "at": "2026-12-28T19:51:49Z",
+   "decisions": {
+    "calibration": "precalibrated by provider (Telescope.live): no darks, flats or bias; lights only in WBPP",
+    "precalibrated": true,
+    "plan_errors": 0,
+    "plan_warnings": 0
+   },
+   "note": "Lights delivered calibrated by the provider: no errors or warnings in the plan, no calibration frames used."
+  },
+  "4": {
+   "name": "Download",
+   "status": "done",
+   "at": "2026-12-28T19:51:50Z",
+   "decisions": {
+    "lights_folder": "/Users/someone/Astroagent/data/NGC2264/lights",
+    "downloaded_lights": 47,
+    "wbpp_input": "/Users/someone/Astroagent/agentic/work/NGC2264/wbpp_input/lights",
+    "wbpp_input_lights": 45
+   },
+   "note": "All 47 calibrated lights were already on disk; the 45 kept subs are gathered as links for the stack, raw files untouched."
+  },
+  "5": {
+   "name": "Stack (WBPP)",
+   "status": "done",
+   "at": "2026-12-28T20:11:43Z",
+   "decisions": {
+    "wbpp_output_dir": "/Users/someone/Astroagent/output/NGC2264/wbpp-20261228-45subs",
+    "wbpp": {
+     "weights": "PSFSignal",
+     "local_normalization": true,
+     "rejection": "Auto: percentile clipping (0.20 low, 0.10 high) on R, G, B; Winsorized sigma clipping (4.0 low, 3.0 high) on L, Ha300, Ha600",
+     "autocrop": false,
+     "reference": "auto"
+    },
+    "masters": {
+     "Ha_300": "masterLight_BIN-1_9576x6382_EXPOSURE-300.00s_FILTER-Ha_mono.xisf",
+     "Ha_600": "masterLight_BIN-1_9576x6382_EXPOSURE-600.00s_FILTER-Ha_mono.xisf",
+     "L": "masterLight_BIN-1_9576x6382_EXPOSURE-300.00s_FILTER-L_mono.xisf",
+     "R": "masterLight_BIN-1_9576x6382_EXPOSURE-600.00s_FILTER-R_mono.xisf",
+     "G": "masterLight_BIN-1_9576x6382_EXPOSURE-600.00s_FILTER-G_mono.xisf",
+     "B": "masterLight_BIN-1_9576x6382_EXPOSURE-600.00s_FILTER-B_mono.xisf"
+    },
+    "G2": "pass: six mono masters, 45 lights integrated, rejection, weighting and local normalization confirmed in the log",
+    "core_defect": "Bright star cores are hollow (about 0.03-0.05 inside a 0.3-0.8 ring) in R, G, B and L; already present in a registered red sub and in the first stack, so not caused by the rejection. The H-alpha 600 s star checked is sound. To repair before BlurXTerminator."
+   },
+   "note": "45 subs stacked into six masters with PSF Signal weights and local normalization; percentile clipping on R, G and B, Winsorized sigma clipping on L and H-alpha. No trail left at the places checked in red and green."
+  },
+  "6": {
+   "name": "Masters: open, crop, correct, solve",
+   "status": "done",
+   "at": "2026-12-29T09:02:37Z",
+   "decisions": {
+    "ha_combine": {
+     "method": "LinearFit Ha300 onto Ha600, then noise-weighted average",
+     "expression": "0.70*Ha600 + 0.30*Ha300"
+    },
+    "crop": {
+     "left": 34,
+     "right": 10,
+     "top": 10,
+     "bottom": 10,
+     "size": "9532x6362"
+    },
+    "bxt_correct_only": [
+     "Ha",
+     "L",
+     "R",
+     "G",
+     "B"
+    ],
+    "plate_solve": {
+     "solved": "L",
+     "copied_to": [
+      "Ha",
+      "R",
+      "G",
+      "B"
+     ],
+     "center_ra_deg": 99.90203,
+     "center_dec_deg": 9.89067,
+     "scale_arcsec_px": 2.022,
+     "G3_median_px": 0.118,
+     "G3_p90_px": 0.313,
+     "G3_method": "2130 Gaia stars, magnitude 11.5 to 13.5, centroids against the solution",
+     "G3": "pass"
+    },
+    "views": [
+     "Ha",
+     "L",
+     "R",
+     "G",
+     "B"
+    ],
+    "working_files": [
+     "r2/Ha_s06.xisf",
+     "r2/L_s06.xisf",
+     "r2/R_s06.xisf",
+     "r2/G_s06.xisf",
+     "r2/B_s06.xisf"
+    ],
+    "core_repair": {
+     "method": "enclosed holes in saturated star cores filled at 0.91, their rim raised to at least 0.6, before BlurXTerminator",
+     "cores_filled": {
+      "R": 328,
+      "G": 897,
+      "B": 766,
+      "L": 979,
+      "Ha": 2
+     },
+     "side_effect": "original colour of the filled cores is lost"
+    }
+   },
+   "note": "Common crop, both H-alpha masters combined by noise weight, hollow saturated star cores filled, BlurXTerminator correct-only on every master, plate solved on Gaia (0.12 px median residual)."
+  },
+  "7": {
+   "name": "Gradient",
+   "status": "done",
+   "at": "2026-12-29T09:28:11Z",
+   "decisions": {
+    "filter_curves": {
+     "qe": "Sony IMX411/455/461/533/571",
+     "rgb": "Astrodon E-series R/G/B (Astrodon LRGB Gen 2 per provider; series assumed)",
+     "L": "flat passband 550 nm, 300 nm wide",
+     "Ha": "flat passband 656.3 nm, 3 nm wide (Astrodon 3 nm per provider)"
+    },
+    "gradient": {
+     "RGB": {
+      "method": "GradientCorrection (default parameters)",
+      "columns_sigma": [
+       2.13,
+       0.74
+      ],
+      "radial_pct_before": [
+       13.4,
+       8.3,
+       10.6
+      ],
+      "radial_pct_after": [
+       5.1,
+       3.4,
+       5.2
+      ]
+     },
+     "L": {
+      "method": "GradientCorrection (default parameters)",
+      "columns_sigma": [
+       2.89,
+       1.07
+      ],
+      "radial_pct": [
+       7.1,
+       1.9
+      ]
+     },
+     "Ha": {
+      "method": "SPFC + MGC scale 1024, auto scale factor 1.44, correlation 0.986",
+      "rejected": "MGC with scale factor 1 removed the diffuse halo (radial 121 to 63 %)",
+      "columns_sigma": [
+       1.74,
+       1.53
+      ],
+      "radial_pct": [
+       121,
+       99
+      ]
+     }
+    },
+    "G4": "accepted by the user: radial limit of 0.15 % not met because the nebula fills the field; uniformity better, medians within 1.3 %, MAD not higher",
+    "working_files": [
+     "r2/RGB_s07.xisf",
+     "r2/L_s07.xisf",
+     "r2/Ha_s07.xisf"
+    ]
+   },
+   "note": "GradientCorrection on RGB and L, MultiscaleGradientCorrection on MARS with automatic scale factor on H-alpha, so the field-filling nebulosity is preserved."
+  },
+  "8": {
+   "name": "Linear processing",
+   "status": "done",
+   "at": "2026-12-29T10:09:12Z",
+   "decisions": {
+    "spcc": {
+     "view": "RGB",
+     "white_reference": "G2V Star",
+     "qe": "Sony IMX411/455/461/533/571",
+     "filters": "Astrodon E-series R/G/B (series assumed)",
+     "background_after": [
+      0.008383,
+      0.008368,
+      0.00837
+     ]
+    },
+    "bxt": {
+     "RGB": {
+      "sharpen_stellar": 0.5,
+      "sharpen_nonstellar": 0.5,
+      "fwhm_px": [
+       2.85,
+       2.17
+      ],
+      "ringing": [
+       21,
+       25
+      ]
+     },
+     "L": {
+      "sharpen_stellar": 0.5,
+      "sharpen_nonstellar": 0.5,
+      "fwhm_px": [
+       2.5,
+       2.17
+      ],
+      "ringing": [
+       31,
+       34
+      ]
+     },
+     "Ha": {
+      "sharpen_stellar": 0,
+      "sharpen_nonstellar": 0.5,
+      "fwhm_px": [
+       1.77,
+       1.74
+      ],
+      "ringing": [
+       5,
+       7
+      ]
+     },
+     "G5": "accepted by the user: ringing count slightly higher on all three, no visible ring at 1:1"
+    },
+    "nxt": {
+     "denoise": 0.5,
+     "detail": 0.15,
+     "background_noise_drop_pct": {
+      "RGB": 45,
+      "L": 44,
+      "Ha": 48
+     },
+     "G6": "pass"
+    },
+    "working_files": [
+     "r2/linear/RGB.xisf",
+     "r2/linear/L.xisf",
+     "r2/linear/Ha.xisf"
+    ]
+   },
+   "note": "SPCC with a G2V white reference on RGB, BlurXTerminator sharpening (stars left untouched on H-alpha) and NoiseXTerminator at 0.5 on RGB, L and H-alpha."
+  },
+  "9": {
+   "name": "Star separation and stretch",
+   "status": "done",
+   "at": "2026-12-29T10:19:57Z",
+   "decisions": {
+    "stretch": {
+     "rgb": "colour_preserving, target 0.12, knee 0.55, black_point_sigma 5 (candidates 0.10 and 0.15 not chosen)",
+     "l": "robust_median_stretch, target 0.12, bps 5, highlight knee 0.55 / midtones 0.8",
+     "ha": "linear offset -0.00043 (pedestal removed), then robust_median_stretch target 0.12, bps 5, knee 0.55 / 0.8"
+    },
+    "star_separation": "StarXTerminator linear on RGB, L, Ha; RGB stars kept",
+    "G7": "pass: RGB 0.06 % at 0 in red, none at 1",
+    "views": [
+     "RGB_str",
+     "L_str",
+     "Ha_str",
+     "RGB_stars"
+    ],
+    "working_files": [
+     "r2/linear/RGB_starless.xisf",
+     "r2/linear/RGB_stars.xisf",
+     "r2/linear/L_starless.xisf",
+     "r2/linear/Ha_starless.xisf"
+    ]
+   },
+   "note": "Stars removed with StarXTerminator on linear data; starless RGB, L and H-alpha stretched to a median of 0.12, the user's choice among three candidates."
+  },
+  "10": {
+   "name": "Finishing",
+   "status": "done",
+   "at": "2026-12-29T12:11:31Z",
+   "decisions": {
+    "ha_blend": "r = max(R, 0.15 R + 0.85 Ha)",
+    "luminance": "0.3 Y + 0.7 max(L, 0.4 L + 0.6 Ha), applied as a ratio",
+    "local_contrast": "SCNR 0.6; LHE radius 48 slope 2 amount 0.5, then radius 128 slope 1.6 amount 0.5, under a luminance mask 0.1-0.4; faded out where the brightest channel exceeds 0.5-0.8",
+    "look": "vivid, moderate",
+    "saturation": "manual curve on the brightest channel (black 0.065, MTF 0.35, ceiling 0.96); ratio exponent +0.25 in the nebula, reduced by 0.45 in highlights; the automatic vivid look clipped the core and was rejected",
+    "stars": "MTF 0.06 on the brightest channel, 70 % chroma, screen blend",
+    "gate_G13": "starless p5 0.067, brightest channel p99 0.526, mid saturation 0.279",
+    "gate_G8": "0 clipped blocks of 24130 at 0.98",
+    "star_colour_repair": "colour of bright stars taken from a Gaussian-smoothed star image (sigma 3 px, full weight above 0.03 linear), brightness unchanged; hides channel misregistration in bright cores, worst in the top right corner",
+    "known_limits": "small stars slightly elongated in the top right corner",
+    "final_crop": {
+     "left": 12,
+     "right": 12,
+     "top": 12,
+     "bottom": 12,
+     "size": "9508x6338"
+    }
+   },
+   "note": "H-alpha blended into red and luminance, local contrast on the filaments, a moderate vivid look set by hand to keep the core unclipped, fine stars with their core colour evened out."
+  },
+  "11": {
+   "name": "Export",
+   "status": "done",
+   "at": "2026-12-29T12:11:33Z",
+   "decisions": {
+    "export_name": "NGC2264_HaLRGB_vivid_2026-12-29",
+    "export": "sRGB: xisf 32-bit, tif 16-bit, jpg q95 full size, web jpg 2048 px q92",
+    "publish_language": "en",
+    "gate_G9": "pass: medians R 0.138, G 0.127, B 0.132"
+   },
+   "note": "Final image cropped by 12 px per side, plate solved again, converted to sRGB and exported as XISF, TIFF and two JPEG files."
+  },
+  "12": {
+   "name": "Publish and archive",
+   "status": "done",
+   "at": "2026-12-29T14:20:15Z",
+   "decisions": {
+    "nebulis_image": "proc_1798547661345_ozvds4 (jpeg, 8 nights marked processed); first version: proc_1798485906684_9b3u63",
+    "nebulis_project": "proj_1798553907295_25wkpo (4.2 GB, project with the final view only, finals of both versions); first version: proj_1798486727219_bgc3vj",
+    "local_export": "images only; astrobin.json and reddit_post.md of the first version kept",
+    "finishing_files": [
+     "r2/Neb_s10_vivid_starless.xisf",
+     "r2/Stars_s10.xisf"
+    ]
+   },
+   "note": "Second version published in Nebulis for all eight nights and its project archive uploaded. Processing complete."
+  }
+ },
+ "decisions": {
+  "mode": "step_by_step",
+  "look": "vivid, moderate",
+  "source": "nebulis",
+  "path": "HaLRGB",
+  "nights": [
+   "2023-02-21",
+   "2023-02-22",
+   "2023-02-26",
+   "2023-03-16",
+   "2023-03-20",
+   "2023-04-08",
+   "2023-04-09",
+   "2023-04-14"
+  ],
+  "filters": [
+   "Ha",
+   "L",
+   "R",
+   "G",
+   "B"
+  ],
+  "rejected_subs": [
+   "Light_NGC2264_300.0s_Bin1_Luminance_TL337112_20230221-212231_-15.0C_0002.fits",
+   "Light_NGC2264_300.0s_Bin1_Luminance_TL337111_20230221-211557_-15.0C_0001.fits",
+   "Light_NGC2264_300.0s_Bin1_Halpha_TL349269_20230408-212234_-15.0C_0016.fits"
+  ],
+  "readmitted_subs": [
+   "Light_NGC2264_600.0s_Bin1_Red_TL337121_20230221-225707_-15.0C_0001.fits",
+   "Light_NGC2264_600.0s_Bin1_Red_TL337122_20230221-231019_-15.0C_0002.fits"
+  ],
+  "calibration": "precalibrated by provider (Telescope.live): no darks, flats or bias; lights only in WBPP",
+  "precalibrated": true,
+  "plan_errors": 0,
+  "plan_warnings": 0,
+  "lights_folder": "/Users/someone/Astroagent/data/NGC2264/lights",
+  "downloaded_lights": 47,
+  "wbpp_output_dir": "/Users/someone/Astroagent/output/NGC2264/wbpp-20261228-45subs",
+  "wbpp": {
+   "weights": "PSFSignal",
+   "local_normalization": true,
+   "rejection": "Auto: percentile clipping (0.20 low, 0.10 high) on R, G, B; Winsorized sigma clipping (4.0 low, 3.0 high) on L, Ha300, Ha600",
+   "autocrop": false,
+   "reference": "auto"
+  },
+  "masters": {
+   "Ha_300": "masterLight_BIN-1_9576x6382_EXPOSURE-300.00s_FILTER-Ha_mono.xisf",
+   "Ha_600": "masterLight_BIN-1_9576x6382_EXPOSURE-600.00s_FILTER-Ha_mono.xisf",
+   "L": "masterLight_BIN-1_9576x6382_EXPOSURE-300.00s_FILTER-L_mono.xisf",
+   "R": "masterLight_BIN-1_9576x6382_EXPOSURE-600.00s_FILTER-R_mono.xisf",
+   "G": "masterLight_BIN-1_9576x6382_EXPOSURE-600.00s_FILTER-G_mono.xisf",
+   "B": "masterLight_BIN-1_9576x6382_EXPOSURE-600.00s_FILTER-B_mono.xisf"
+  },
+  "G2": "pass: six mono masters, 45 lights integrated, rejection, weighting and local normalization confirmed in the log",
+  "ha_combine": {
+   "method": "LinearFit Ha300 onto Ha600, then noise-weighted average",
+   "expression": "0.70*Ha600 + 0.30*Ha300"
+  },
+  "crop": {
+   "left": 34,
+   "right": 10,
+   "top": 10,
+   "bottom": 10,
+   "size": "9532x6362"
+  },
+  "bxt_correct_only": [
+   "Ha",
+   "L",
+   "R",
+   "G",
+   "B"
+  ],
+  "plate_solve": {
+   "solved": "L",
+   "copied_to": [
+    "Ha",
+    "R",
+    "G",
+    "B"
+   ],
+   "center_ra_deg": 99.90203,
+   "center_dec_deg": 9.89067,
+   "scale_arcsec_px": 2.022,
+   "G3_median_px": 0.118,
+   "G3_p90_px": 0.313,
+   "G3_method": "2130 Gaia stars, magnitude 11.5 to 13.5, centroids against the solution",
+   "G3": "pass"
+  },
+  "views": [
+   "RGB_str",
+   "L_str",
+   "Ha_str",
+   "RGB_stars"
+  ],
+  "working_files": [
+   "r2/linear/RGB_starless.xisf",
+   "r2/linear/RGB_stars.xisf",
+   "r2/linear/L_starless.xisf",
+   "r2/linear/Ha_starless.xisf"
+  ],
+  "filter_curves": {
+   "qe": "Sony IMX411/455/461/533/571",
+   "rgb": "Astrodon E-series R/G/B (Astrodon LRGB Gen 2 per provider; series assumed)",
+   "L": "flat passband 550 nm, 300 nm wide",
+   "Ha": "flat passband 656.3 nm, 3 nm wide (Astrodon 3 nm per provider)"
+  },
+  "gradient": {
+   "RGB": {
+    "method": "GradientCorrection (default parameters)",
+    "columns_sigma": [
+     2.13,
+     0.74
+    ],
+    "radial_pct_before": [
+     13.4,
+     8.3,
+     10.6
+    ],
+    "radial_pct_after": [
+     5.1,
+     3.4,
+     5.2
+    ]
+   },
+   "L": {
+    "method": "GradientCorrection (default parameters)",
+    "columns_sigma": [
+     2.89,
+     1.07
+    ],
+    "radial_pct": [
+     7.1,
+     1.9
+    ]
+   },
+   "Ha": {
+    "method": "SPFC + MGC scale 1024, auto scale factor 1.44, correlation 0.986",
+    "rejected": "MGC with scale factor 1 removed the diffuse halo (radial 121 to 63 %)",
+    "columns_sigma": [
+     1.74,
+     1.53
+    ],
+    "radial_pct": [
+     121,
+     99
+    ]
+   }
+  },
+  "G4": "accepted by the user: radial limit of 0.15 % not met because the nebula fills the field; uniformity better, medians within 1.3 %, MAD not higher",
+  "spcc": {
+   "view": "RGB",
+   "white_reference": "G2V Star",
+   "qe": "Sony IMX411/455/461/533/571",
+   "filters": "Astrodon E-series R/G/B (series assumed)",
+   "background_after": [
+    0.008383,
+    0.008368,
+    0.00837
+   ]
+  },
+  "bxt": {
+   "RGB": {
+    "sharpen_stellar": 0.5,
+    "sharpen_nonstellar": 0.5,
+    "fwhm_px": [
+     2.85,
+     2.17
+    ],
+    "ringing": [
+     21,
+     25
+    ]
+   },
+   "L": {
+    "sharpen_stellar": 0.5,
+    "sharpen_nonstellar": 0.5,
+    "fwhm_px": [
+     2.5,
+     2.17
+    ],
+    "ringing": [
+     31,
+     34
+    ]
+   },
+   "Ha": {
+    "sharpen_stellar": 0,
+    "sharpen_nonstellar": 0.5,
+    "fwhm_px": [
+     1.77,
+     1.74
+    ],
+    "ringing": [
+     5,
+     7
+    ]
+   },
+   "G5": "accepted by the user: ringing count slightly higher on all three, no visible ring at 1:1"
+  },
+  "nxt": {
+   "denoise": 0.5,
+   "detail": 0.15,
+   "background_noise_drop_pct": {
+    "RGB": 45,
+    "L": 44,
+    "Ha": 48
+   },
+   "G6": "pass"
+  },
+  "stretch": {
+   "rgb": "colour_preserving, target 0.12, knee 0.55, black_point_sigma 5 (candidates 0.10 and 0.15 not chosen)",
+   "l": "robust_median_stretch, target 0.12, bps 5, highlight knee 0.55 / midtones 0.8",
+   "ha": "linear offset -0.00043 (pedestal removed), then robust_median_stretch target 0.12, bps 5, knee 0.55 / 0.8"
+  },
+  "star_separation": "StarXTerminator linear on RGB, L, Ha; RGB stars kept",
+  "ha_blend": "r = max(R, 0.15 R + 0.85 Ha)",
+  "luminance": "0.3 Y + 0.7 max(L, 0.4 L + 0.6 Ha), applied as a ratio",
+  "local_contrast": "SCNR 0.6; LHE radius 48 slope 2 amount 0.5, then radius 128 slope 1.6 amount 0.5, under a luminance mask 0.1-0.4; faded out where the brightest channel exceeds 0.5-0.8",
+  "saturation": "manual curve on the brightest channel (black 0.065, MTF 0.35, ceiling 0.96); ratio exponent +0.25 in the nebula, reduced by 0.45 in highlights; the automatic vivid look clipped the core and was rejected",
+  "stars": "MTF 0.06 on the brightest channel, 70 % chroma, screen blend",
+  "export_name": "NGC2264_HaLRGB_vivid_2026-12-29",
+  "export": "sRGB: xisf 32-bit, tif 16-bit, jpg q95 full size, web jpg 2048 px q92",
+  "publish_language": "en",
+  "nebulis_image": "proc_1798547661345_ozvds4 (jpeg, 8 nights marked processed); first version: proc_1798485906684_9b3u63",
+  "nebulis_project": "proj_1798553907295_25wkpo (4.2 GB, project with the final view only, finals of both versions); first version: proj_1798486727219_bgc3vj",
+  "restart": "second processing, started from stage 0; the first one is NGC2264_HaLRGB_2026-12-28 (warm look), its files must be kept: use a new WBPP folder and a new export name",
+  "rejected_scope": "local only, not recorded in Nebulis",
+  "kept_above_threshold": "H-alpha 0008 and 0009 (2023-03-16), FWHM 3.12 and 3.02 px, kept by the user",
+  "wbpp_input": "/Users/someone/Astroagent/agentic/work/NGC2264/wbpp_input/lights",
+  "wbpp_input_lights": 45,
+  "core_defect": "Bright star cores are hollow (about 0.03-0.05 inside a 0.3-0.8 ring) in R, G, B and L; already present in a registered red sub and in the first stack, so not caused by the rejection. The H-alpha 600 s star checked is sound. To repair before BlurXTerminator.",
+  "core_repair": {
+   "method": "enclosed holes in saturated star cores filled at 0.91, their rim raised to at least 0.6, before BlurXTerminator",
+   "cores_filled": {
+    "R": 328,
+    "G": 897,
+    "B": 766,
+    "L": 979,
+    "Ha": 2
+   },
+   "side_effect": "original colour of the filled cores is lost"
+  },
+  "G7": "pass: RGB 0.06 % at 0 in red, none at 1",
+  "gate_G13": "starless p5 0.067, brightest channel p99 0.526, mid saturation 0.279",
+  "gate_G8": "0 clipped blocks of 24130 at 0.98",
+  "star_colour_repair": "colour of bright stars taken from a Gaussian-smoothed star image (sigma 3 px, full weight above 0.03 linear), brightness unchanged; hides channel misregistration in bright cores, worst in the top right corner",
+  "known_limits": "small stars slightly elongated in the top right corner",
+  "final_crop": {
+   "left": 12,
+   "right": 12,
+   "top": 12,
+   "bottom": 12,
+   "size": "9508x6338"
+  },
+  "gate_G9": "pass: medians R 0.138, G 0.127, B 0.132",
+  "local_export": "images only; astrobin.json and reddit_post.md of the first version kept",
+  "finishing_files": [
+   "r2/Neb_s10_vivid_starless.xisf",
+   "r2/Stars_s10.xisf"
+  ]
+ },
+ "capture": {
+  "target": "NGC2264",
+  "common_name": "Cone Nebula / Christmas Tree Cluster",
+  "type": "Emission Nebula",
+  "constellation": "Monoceros",
+  "telescope": "Telescope.live SPA-1: Takahashi FSQ-106ED (106 mm f/3.6)",
+  "focal_mm": 384,
+  "aperture_mm": 106,
+  "camera": "QHY600M",
+  "source": "nebulis",
+  "provider": "Telescope.live",
+  "nights": [
+   "2023-02-21",
+   "2023-02-22",
+   "2023-02-26",
+   "2023-03-16",
+   "2023-03-20",
+   "2023-04-08",
+   "2023-04-09",
+   "2023-04-14"
+  ],
+  "filters": [
+   {
+    "filter": "Ha",
+    "subs": 11,
+    "exposure_s": 600
+   },
+   {
+    "filter": "Ha",
+    "subs": 11,
+    "exposure_s": 300
+   },
+   {
+    "filter": "L",
+    "subs": 8,
+    "exposure_s": 300
+   },
+   {
+    "filter": "R",
+    "subs": 5,
+    "exposure_s": 600
+   },
+   {
+    "filter": "G",
+    "subs": 5,
+    "exposure_s": 600
+   },
+   {
+    "filter": "B",
+    "subs": 5,
+    "exposure_s": 600
+   }
+  ],
+  "pixel_um": 3.76,
+  "scale_arcsec_px": 2.02,
+  "sensor_temp_c": -15
+ },
+ "last_stage_done": 12
+}

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.8 (2026-12-29)
+
+- **Each picture published to Nebulis carries its own processing notes**, one step a line, in processing order: stacking (or *lights precalibrated by* the provider), masters, the mosaic join, gradient removal, colour calibration, deconvolution, noise reduction, stars, stretch, palette (that of the view published, when one session made several), finishing, export. They are built from the object's state, only what was applied (no rejected candidate, gate, measurement, file, folder, view name or coordinate), in the object's publishing language, and shown in the approval before anything is sent. Nebulis's AstroBin and Reddit guide writes its *Processing* part from them; until now Nebulis got the final view's own history, nearly empty when the view was built by PixelMath or a script (*Processed in PixInsight: Script x2 > ICCProfileTransformation*).
+- **`processing_notes`** shows the notes for an object and a view; **`nebulis_set_notes`** replaces the notes of a picture already published (approved in the panel), for one published with a short PixInsight history.
+- Needs a Nebulis connector with processing notes (nebulis-app/nebulis#211). With an older one, `nebulis_publish` sends what it sent before and says the connector should be updated; `nebulis_set_notes` is refused.
+- `make test` runs the module's tests and a Node test of the Nebulis tools against a fake connector.
+
 ## 1.0.7 (2026-12-27)
 
 - **The conversation no longer freezes on screen** after a long tool (a large project archive, copying the finals): the panel redraws its page after any tool that held PixInsight for more than 1.5 s, when a job ends and at the end of each of the agent's turns, as it already did when shown again. Resizing the window by hand is no longer needed.

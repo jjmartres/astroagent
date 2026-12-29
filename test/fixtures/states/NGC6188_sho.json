@@ -1,0 +1,692 @@
+{
+ "object": "NGC6188",
+ "created": "Z",
+ "stages": {
+  "0": {
+   "name": "Setup",
+   "status": "done",
+   "at": "2026-12-25T17:25:31Z",
+   "decisions": {
+    "source": "nebulis",
+    "mode": "step",
+    "look": "warm"
+   },
+   "note": "PI 1.9.6, BXT/NXT/SXT, Gaia DR4; Nebulis v2 (34 sessions, 2020-03-28 → 2022-05-26)"
+  },
+  "1": {
+   "name": "Target and nights",
+   "status": "done",
+   "at": "2026-12-25T17:26:25Z",
+   "decisions": {
+    "path": "narrowband",
+    "filters": [
+     "Ha",
+     "OIII",
+     "SII"
+    ],
+    "nights_excluded": [
+     "2020-04-14",
+     "2020-05-22",
+     "2020-05-23"
+    ],
+    "nights_rule": "all 34 Nebulis nights except the 3 short test exposures (60/180 s)"
+   },
+   "note": "31 nights kept, SHO narrowband, ~18.6 h"
+  },
+  "2": {
+   "name": "Sub review",
+   "status": "done",
+   "at": "2026-12-25T17:27:03Z",
+   "decisions": {
+    "rejected_subs": "Nebulis verdicts unchanged (33 bad excluded)",
+    "kept_subs": {
+     "Ha": 47,
+     "OIII": 37,
+     "SII": 34
+    }
+   }
+  },
+  "3": {
+   "name": "Calibration plan",
+   "status": "done",
+   "at": "2026-12-25T17:27:37Z",
+   "decisions": {
+    "calibration": "precalibrated (Telescope.live, PROC=True): no darks/flats/bias in WBPP",
+    "plan_errors": 0,
+    "plan_warnings": 0,
+    "plan_file": "/Users/someone/Astroagent/agentic/work/NGC6188/plan.json"
+   }
+  },
+  "4": {
+   "name": "Download",
+   "status": "done",
+   "at": "2026-12-25T17:29:38Z",
+   "decisions": {
+    "lights_folder": "/Users/someone/Astroagent/data/NGC6188/lights",
+    "downloaded": 118,
+    "failed": 0,
+    "calibration_downloaded": false
+   }
+  },
+  "5": {
+   "name": "Stack (WBPP + ImageIntegration per filter)",
+   "status": "done",
+   "at": "2026-12-25T17:56:53Z",
+   "decisions": {
+    "wbpp_output_dir": "/Users/someone/Astroagent/output/NGC6188/wbpp-20261225-1745",
+    "wbpp_settings": {
+     "input": "lights only (precalibrated)",
+     "weights": "PSFSignal",
+     "local_normalization": true,
+     "rejection": "ESD",
+     "reference": "auto",
+     "autocrop": false,
+     "drizzle": false,
+     "lightExposureTolerance": 310
+    },
+    "wbpp_first_run": "/Users/someone/Astroagent/output/NGC6188/wbpp (split by exposure, G2 failed, kept)",
+    "wbpp_note": "WBPP split groups by exposure and ignored lightExposureTolerance, rejection ESD (used WinsorizedSigma) and LN for integration; registration (118/118, ref SII 2021-03-23) kept, integration redone per filter by script",
+    "integration": {
+     "frames": "registered/*_r.xisf, all exposures (600/450/300 s)",
+     "local_normalization": "one reference per filter: master/LN_Reference_..._600.00s_FILTER-<f>_mono.xisf, scale 1024, xnml in master_all/ln",
+     "combination": "Average",
+     "weights": "PSFSNR (PSFSignal by II excluded 35/37 OIII under minWeight 0.005; WBPP weights not stored in files)",
+     "normalization": "LocalNormalization",
+     "rejection": "ESD (outliers 0.30, alpha 0.05, low relaxation 1.0), LocalRejectionNormalization"
+    },
+    "masters": {
+     "Ha": "/Users/someone/Astroagent/output/NGC6188/wbpp-20261225-1745/master_all/masterLight_Ha_all.xisf",
+     "OIII": "/Users/someone/Astroagent/output/NGC6188/wbpp-20261225-1745/master_all/masterLight_OIII_all.xisf",
+     "SII": "/Users/someone/Astroagent/output/NGC6188/wbpp-20261225-1745/master_all/masterLight_SII_all.xisf"
+    },
+    "views": [
+     "Ha",
+     "OIII",
+     "SII"
+    ]
+   },
+   "note": "G2 pass: 3 mono masters 3056x3056 (Ha 47, OIII 37, SII 34 subs)"
+  },
+  "6": {
+   "name": "Masters: crop, correct, solve",
+   "status": "done",
+   "at": "2026-12-25T18:07:44Z",
+   "decisions": {
+    "crop": {
+     "left": 10,
+     "right": 12,
+     "top": 10,
+     "bottom": 10,
+     "size": "3034x3036"
+    },
+    "bxt_correct_only": true,
+    "astrometry": {
+     "tool": "solve_image (ImageSolver engine)",
+     "catalog": "Gaia DR4",
+     "wcs": "DDM thin plate spline",
+     "control_points": 2036,
+     "center": "RA 16 39 59.101 Dec -48 29 57.73",
+     "scale_arcsec_px": 0.62,
+     "rotation_deg": 1.063,
+     "solved": "Ha",
+     "copied_to": [
+      "OIII",
+      "SII"
+     ],
+     "g3_median_deviation": "not reported by the tool"
+    },
+    "views": [
+     "Ha",
+     "OIII",
+     "SII"
+    ],
+    "checkpoints": [
+     "Ha_cp06",
+     "OIII_cp06",
+     "SII_cp06"
+    ],
+    "files": [
+     "/Users/someone/Astroagent/agentic/work/NGC6188/Ha_s06.xisf",
+     "/Users/someone/Astroagent/agentic/work/NGC6188/OIII_s06.xisf",
+     "/Users/someone/Astroagent/agentic/work/NGC6188/SII_s06.xisf"
+    ]
+   },
+   "note": "Masters cropped, BXT correct-only, solved on Gaia DR4 (2036 control points, 0.620\\\"/px), exported _s06"
+  },
+  "7": {
+   "name": "Gradient",
+   "status": "done",
+   "at": "2026-12-25T18:09:27Z",
+   "decisions": {
+    "gradient": {
+     "Ha": "none (GC did not improve 64px blocks 3.11->3.13, columns worse 1.41->1.59; would lift real dust lanes)",
+     "OIII": "GradientCorrection default params (blocks64 2.85->2.60, blocks256 2.56->2.16, cols 1.28->1.14, median +0.8%, MAD 9.5e-5->7.6e-5)",
+     "SII": "GradientCorrection default params (blocks64 2.30->1.75, blocks256 2.03->1.26, cols 1.04->0.95, median -0.1%, MAD 7.4e-5->5.8e-5)",
+     "radial_gate_note": "radial span not meaningful: field filled with nebulosity"
+    },
+    "files": [
+     "/Users/someone/Astroagent/agentic/work/NGC6188/Ha_s06.xisf",
+     "/Users/someone/Astroagent/agentic/work/NGC6188/OIII_s07.xisf",
+     "/Users/someone/Astroagent/agentic/work/NGC6188/SII_s07.xisf"
+    ]
+   }
+  },
+  "8": {
+   "name": "Linear processing",
+   "status": "done",
+   "at": "2026-12-25T18:14:33Z",
+   "decisions": {
+    "bxt": {
+     "Ha": {
+      "sharpen_stellar": 0.5,
+      "sharpen_nonstellar": 0.5
+     },
+     "SII": {
+      "sharpen_stellar": 0.5,
+      "sharpen_nonstellar": 0.5
+     },
+     "OIII": {
+      "sharpen_stellar": 0.5,
+      "sharpen_nonstellar": 0.3
+     },
+     "G5": "FWHM Ha 3.74->2.15, OIII 3.49->2.02, SII 3.14->1.97 px; ringing 1->1 each, amplitude lower"
+    },
+    "nxt": {
+     "Ha": {
+      "denoise": 0.5,
+      "detail": 0.15
+     },
+     "OIII": {
+      "denoise": 0.6,
+      "detail": 0.15
+     },
+     "SII": {
+      "denoise": 0.6,
+      "detail": 0.15
+     },
+     "G6": "MRS noise Ha -49%, OIII -60%, SII -60%; no worms in 1:1 crop",
+     "note": "faint vertical column banding in OIII revealed (present before NXT)"
+    },
+    "linear_files": [
+     "/Users/someone/Astroagent/agentic/work/NGC6188/linear/Ha.xisf",
+     "/Users/someone/Astroagent/agentic/work/NGC6188/linear/OIII.xisf",
+     "/Users/someone/Astroagent/agentic/work/NGC6188/linear/SII.xisf"
+    ]
+   }
+  },
+  "9": {
+   "name": "Stars out, stretch",
+   "status": "done",
+   "at": "2026-12-25T18:17:31Z",
+   "decisions": {
+    "sxt": "linear, overlap default, on Ha/OIII/SII; star views Ha_stars/OIII_stars/SII_stars kept (mono camera, no RGB master)",
+    "stretch": {
+     "chosen": "s3",
+     "tool": "robust_median_stretch",
+     "target_median": 0.25,
+     "black_point_sigma": 2.8,
+     "G7": "at1 0%, at0 <=0.075%, p99 Ha 0.44 OIII 0.47 SII 0.47, max 0.75"
+    },
+    "views": [
+     "Ha_s3",
+     "OIII_s3",
+     "SII_s3",
+     "SHO_s3"
+    ],
+    "linear_files": [
+     "/Users/someone/Astroagent/agentic/work/NGC6188/linear/Ha_starless.xisf",
+     "/Users/someone/Astroagent/agentic/work/NGC6188/linear/OIII_starless.xisf",
+     "/Users/someone/Astroagent/agentic/work/NGC6188/linear/SII_starless.xisf",
+     "/Users/someone/Astroagent/agentic/work/NGC6188/linear/Ha_stars.xisf",
+     "/Users/someone/Astroagent/agentic/work/NGC6188/linear/OIII_stars.xisf",
+     "/Users/someone/Astroagent/agentic/work/NGC6188/linear/SII_stars.xisf"
+    ],
+    "note": "magenta tint in left corners (Ha not gradient-corrected) to handle at stage 10"
+   }
+  },
+  "10": {
+   "name": "Composition and finishing",
+   "status": "done",
+   "at": "2026-12-25T18:27:34Z",
+   "decisions": {
+    "palette": {
+     "name": "SHO",
+     "R": "SII_s3",
+     "G": "Ha_s3",
+     "B": "OIII_s3"
+    },
+    "scnr": {
+     "amount": 0.6,
+     "protection": "AverageNeutral"
+    },
+    "local_contrast": {
+     "mask": "CIEL luminance, clip_low 0.10, Gaussian sigma 5 (median 0.19, max 0.56)",
+     "lhe": [
+      {
+       "radius": 16,
+       "amount": 0.35,
+       "slope_limit": 2
+      },
+      {
+       "radius": 48,
+       "amount": 0.5,
+       "slope_limit": 2
+      },
+      {
+       "radius": 128,
+       "amount": 0.5,
+       "slope_limit": 1.6
+      }
+     ],
+     "curve_L": [
+      [
+       0,
+       0
+      ],
+      [
+       0.25,
+       0.22
+      ],
+      [
+       0.75,
+       0.8
+      ],
+      [
+       1,
+       1
+      ]
+     ]
+    },
+    "look": {
+     "intent": "warm",
+     "warmth": false,
+     "strength": 0.6,
+     "note": "strength 1.0 and 0.8 clipped red on the SII rim (3 and 2 blocks)",
+     "black_point_curve_RGB": [
+      [
+       0,
+       0
+      ],
+      [
+       0.12,
+       0.095
+      ],
+      [
+       0.5,
+       0.49
+      ],
+      [
+       1,
+       1
+      ]
+     ],
+     "G13": "p5 0.084, brightest p99 0.879, 0 clipped blocks, mid sat 0.197->0.307"
+    },
+    "magenta_fix": "PixelMath m=max(0,min(R,B)-G); R-=0.8m; B-=0.8m",
+    "stars": {
+     "source": "SHO stars: R=0.795*SII_stars, G=Ha_stars, B=1.442*OIII_stars (balanced on p99.9)",
+     "stretch": "mtf(0.002,$T)",
+     "scnr": 1,
+     "blend": "screen ~((~$T)*(~Stars_a)) in place on SHO"
+    },
+    "G8": "0 clipped blocks after each change",
+    "views": [
+     "SHO (final)",
+     "SHO_starless"
+    ]
+   }
+  },
+  "11": {
+   "name": "Export",
+   "status": "done",
+   "at": "2026-12-25T18:29:08Z",
+   "decisions": {
+    "G9": "medians R 0.249 G 0.247 B 0.249",
+    "icc": "ICCProfileTransformation sRGB IEC61966-2.1, relative colorimetric, BPC, float",
+    "name": "NGC6188_SHO_2026-12-25",
+    "finals": [
+     "/Users/someone/Astroagent/output/NGC6188/final/NGC6188_SHO_2026-12-25.xisf",
+     "/Users/someone/Astroagent/output/NGC6188/final/NGC6188_SHO_2026-12-25.tif",
+     "/Users/someone/Astroagent/output/NGC6188/final/NGC6188_SHO_2026-12-25_web.jpg"
+    ],
+    "final_view": "SHO"
+   }
+  },
+  "12": {
+   "name": "Summary and publish",
+   "status": "done",
+   "at": "2026-12-25T18:36:20Z",
+   "decisions": {
+    "published": {
+     "image_id": "proc_1798223410829_hzx7fq",
+     "run_id": "run_9f519d52-ae0c-4dd3-be78-f6bf2a1117b1",
+     "title": "NGC 6188 · Rim Nebula · SHO",
+     "format": "jpeg",
+     "nights": 28,
+     "markProcessed": true,
+     "astrometry_copied_from": "Ha"
+    },
+    "archive": {
+     "file": "/Users/someone/Astroagent/output/NGC6188/NGC6188_SHO_2026-12-25_processing.zip",
+     "size_bytes": 3709742390,
+     "nebulis_id": "proj_1798223684308_8kekyv"
+    }
+   },
+   "note": "Published to Nebulis and project archive uploaded (3.45 GB)"
+  }
+ },
+ "decisions": {
+  "source": "nebulis",
+  "mode": "step",
+  "look": {
+   "intent": "warm",
+   "warmth": false,
+   "strength": 0.6,
+   "note": "strength 1.0 and 0.8 clipped red on the SII rim (3 and 2 blocks)",
+   "black_point_curve_RGB": [
+    [
+     0,
+     0
+    ],
+    [
+     0.12,
+     0.095
+    ],
+    [
+     0.5,
+     0.49
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "G13": "p5 0.084, brightest p99 0.879, 0 clipped blocks, mid sat 0.197->0.307"
+  },
+  "path": "narrowband",
+  "filters": [
+   "Ha",
+   "OIII",
+   "SII"
+  ],
+  "nights_excluded": [
+   "2020-04-14",
+   "2020-05-22",
+   "2020-05-23"
+  ],
+  "nights_rule": "all 34 Nebulis nights except the 3 short test exposures (60/180 s)",
+  "rejected_subs": "Nebulis verdicts unchanged (33 bad excluded)",
+  "kept_subs": {
+   "Ha": 47,
+   "OIII": 37,
+   "SII": 34
+  },
+  "calibration": "precalibrated (Telescope.live, PROC=True): no darks/flats/bias in WBPP",
+  "plan_errors": 0,
+  "plan_warnings": 0,
+  "plan_file": "/Users/someone/Astroagent/agentic/work/NGC6188/plan.json",
+  "lights_folder": "/Users/someone/Astroagent/data/NGC6188/lights",
+  "downloaded": 118,
+  "failed": 0,
+  "calibration_downloaded": false,
+  "wbpp_output_dir": "/Users/someone/Astroagent/output/NGC6188/wbpp-20261225-1745",
+  "wbpp_settings": {
+   "input": "lights only (precalibrated)",
+   "weights": "PSFSignal",
+   "local_normalization": true,
+   "rejection": "ESD",
+   "reference": "auto",
+   "autocrop": false,
+   "drizzle": false,
+   "lightExposureTolerance": 310
+  },
+  "wbpp_first_run": "/Users/someone/Astroagent/output/NGC6188/wbpp (split by exposure, G2 failed, kept)",
+  "wbpp_note": "WBPP split groups by exposure and ignored lightExposureTolerance, rejection ESD (used WinsorizedSigma) and LN for integration; registration (118/118, ref SII 2021-03-23) kept, integration redone per filter by script",
+  "integration": {
+   "frames": "registered/*_r.xisf, all exposures (600/450/300 s)",
+   "local_normalization": "one reference per filter: master/LN_Reference_..._600.00s_FILTER-<f>_mono.xisf, scale 1024, xnml in master_all/ln",
+   "combination": "Average",
+   "weights": "PSFSNR (PSFSignal by II excluded 35/37 OIII under minWeight 0.005; WBPP weights not stored in files)",
+   "normalization": "LocalNormalization",
+   "rejection": "ESD (outliers 0.30, alpha 0.05, low relaxation 1.0), LocalRejectionNormalization"
+  },
+  "masters": {
+   "Ha": "/Users/someone/Astroagent/output/NGC6188/wbpp-20261225-1745/master_all/masterLight_Ha_all.xisf",
+   "OIII": "/Users/someone/Astroagent/output/NGC6188/wbpp-20261225-1745/master_all/masterLight_OIII_all.xisf",
+   "SII": "/Users/someone/Astroagent/output/NGC6188/wbpp-20261225-1745/master_all/masterLight_SII_all.xisf"
+  },
+  "views": [
+   "SHO (final)",
+   "SHO_starless"
+  ],
+  "crop": {
+   "left": 10,
+   "right": 12,
+   "top": 10,
+   "bottom": 10,
+   "size": "3034x3036"
+  },
+  "bxt_correct_only": true,
+  "astrometry": {
+   "tool": "solve_image (ImageSolver engine)",
+   "catalog": "Gaia DR4",
+   "wcs": "DDM thin plate spline",
+   "control_points": 2036,
+   "center": "RA 16 39 59.101 Dec -48 29 57.73",
+   "scale_arcsec_px": 0.62,
+   "rotation_deg": 1.063,
+   "solved": "Ha",
+   "copied_to": [
+    "OIII",
+    "SII"
+   ],
+   "g3_median_deviation": "not reported by the tool"
+  },
+  "checkpoints": [
+   "Ha_cp06",
+   "OIII_cp06",
+   "SII_cp06"
+  ],
+  "files": [
+   "/Users/someone/Astroagent/agentic/work/NGC6188/Ha_s06.xisf",
+   "/Users/someone/Astroagent/agentic/work/NGC6188/OIII_s07.xisf",
+   "/Users/someone/Astroagent/agentic/work/NGC6188/SII_s07.xisf"
+  ],
+  "gradient": {
+   "Ha": "none (GC did not improve 64px blocks 3.11->3.13, columns worse 1.41->1.59; would lift real dust lanes)",
+   "OIII": "GradientCorrection default params (blocks64 2.85->2.60, blocks256 2.56->2.16, cols 1.28->1.14, median +0.8%, MAD 9.5e-5->7.6e-5)",
+   "SII": "GradientCorrection default params (blocks64 2.30->1.75, blocks256 2.03->1.26, cols 1.04->0.95, median -0.1%, MAD 7.4e-5->5.8e-5)",
+   "radial_gate_note": "radial span not meaningful: field filled with nebulosity"
+  },
+  "bxt": {
+   "Ha": {
+    "sharpen_stellar": 0.5,
+    "sharpen_nonstellar": 0.5
+   },
+   "SII": {
+    "sharpen_stellar": 0.5,
+    "sharpen_nonstellar": 0.5
+   },
+   "OIII": {
+    "sharpen_stellar": 0.5,
+    "sharpen_nonstellar": 0.3
+   },
+   "G5": "FWHM Ha 3.74->2.15, OIII 3.49->2.02, SII 3.14->1.97 px; ringing 1->1 each, amplitude lower"
+  },
+  "nxt": {
+   "Ha": {
+    "denoise": 0.5,
+    "detail": 0.15
+   },
+   "OIII": {
+    "denoise": 0.6,
+    "detail": 0.15
+   },
+   "SII": {
+    "denoise": 0.6,
+    "detail": 0.15
+   },
+   "G6": "MRS noise Ha -49%, OIII -60%, SII -60%; no worms in 1:1 crop",
+   "note": "faint vertical column banding in OIII revealed (present before NXT)"
+  },
+  "linear_files": [
+   "/Users/someone/Astroagent/agentic/work/NGC6188/linear/Ha_starless.xisf",
+   "/Users/someone/Astroagent/agentic/work/NGC6188/linear/OIII_starless.xisf",
+   "/Users/someone/Astroagent/agentic/work/NGC6188/linear/SII_starless.xisf",
+   "/Users/someone/Astroagent/agentic/work/NGC6188/linear/Ha_stars.xisf",
+   "/Users/someone/Astroagent/agentic/work/NGC6188/linear/OIII_stars.xisf",
+   "/Users/someone/Astroagent/agentic/work/NGC6188/linear/SII_stars.xisf"
+  ],
+  "sxt": "linear, overlap default, on Ha/OIII/SII; star views Ha_stars/OIII_stars/SII_stars kept (mono camera, no RGB master)",
+  "stretch": {
+   "chosen": "s3",
+   "tool": "robust_median_stretch",
+   "target_median": 0.25,
+   "black_point_sigma": 2.8,
+   "G7": "at1 0%, at0 <=0.075%, p99 Ha 0.44 OIII 0.47 SII 0.47, max 0.75"
+  },
+  "note": "magenta tint in left corners (Ha not gradient-corrected) to handle at stage 10",
+  "palette": {
+   "name": "SHO",
+   "R": "SII_s3",
+   "G": "Ha_s3",
+   "B": "OIII_s3"
+  },
+  "scnr": {
+   "amount": 0.6,
+   "protection": "AverageNeutral"
+  },
+  "local_contrast": {
+   "mask": "CIEL luminance, clip_low 0.10, Gaussian sigma 5 (median 0.19, max 0.56)",
+   "lhe": [
+    {
+     "radius": 16,
+     "amount": 0.35,
+     "slope_limit": 2
+    },
+    {
+     "radius": 48,
+     "amount": 0.5,
+     "slope_limit": 2
+    },
+    {
+     "radius": 128,
+     "amount": 0.5,
+     "slope_limit": 1.6
+    }
+   ],
+   "curve_L": [
+    [
+     0,
+     0
+    ],
+    [
+     0.25,
+     0.22
+    ],
+    [
+     0.75,
+     0.8
+    ],
+    [
+     1,
+     1
+    ]
+   ]
+  },
+  "magenta_fix": "PixelMath m=max(0,min(R,B)-G); R-=0.8m; B-=0.8m",
+  "stars": {
+   "source": "SHO stars: R=0.795*SII_stars, G=Ha_stars, B=1.442*OIII_stars (balanced on p99.9)",
+   "stretch": "mtf(0.002,$T)",
+   "scnr": 1,
+   "blend": "screen ~((~$T)*(~Stars_a)) in place on SHO"
+  },
+  "G8": "0 clipped blocks after each change",
+  "G9": "medians R 0.249 G 0.247 B 0.249",
+  "icc": "ICCProfileTransformation sRGB IEC61966-2.1, relative colorimetric, BPC, float",
+  "name": "NGC6188_SHO_2026-12-25",
+  "finals": [
+   "/Users/someone/Astroagent/output/NGC6188/final/NGC6188_SHO_2026-12-25.xisf",
+   "/Users/someone/Astroagent/output/NGC6188/final/NGC6188_SHO_2026-12-25.tif",
+   "/Users/someone/Astroagent/output/NGC6188/final/NGC6188_SHO_2026-12-25_web.jpg"
+  ],
+  "final_view": "SHO",
+  "published": {
+   "image_id": "proc_1798223410829_hzx7fq",
+   "run_id": "run_9f519d52-ae0c-4dd3-be78-f6bf2a1117b1",
+   "title": "NGC 6188 · Rim Nebula · SHO",
+   "format": "jpeg",
+   "nights": 28,
+   "markProcessed": true,
+   "astrometry_copied_from": "Ha"
+  },
+  "archive": {
+   "file": "/Users/someone/Astroagent/output/NGC6188/NGC6188_SHO_2026-12-25_processing.zip",
+   "size_bytes": 3709742390,
+   "nebulis_id": "proj_1798223684308_8kekyv"
+  }
+ },
+ "capture": {
+  "target": "NGC6188",
+  "common_name": "Rim Nebula",
+  "type": "Nebula",
+  "constellation": "Ara",
+  "source": "nebulis",
+  "provider": "Telescope.live",
+  "telescope": "PlaneWave CDK24 (Telescope.live CHI-1)",
+  "filters": [
+   {
+    "filter": "Ha",
+    "subs": 47,
+    "exposure_s": 600
+   },
+   {
+    "filter": "OIII",
+    "subs": 37,
+    "exposure_s": 600
+   },
+   {
+    "filter": "SII",
+    "subs": 34,
+    "exposure_s": 600
+   }
+  ],
+  "focal_mm": 3992,
+  "camera": "FLI ProLine PL9000",
+  "sensor_temp_c": -25,
+  "pixel_um": 12,
+  "scale_arcsec_px": 0.62,
+  "aperture_mm": 610,
+  "nights": [
+   "2020-03-28",
+   "2020-03-29",
+   "2021-03-12",
+   "2021-03-16",
+   "2021-03-23",
+   "2021-03-26",
+   "2021-04-10",
+   "2021-04-26",
+   "2021-04-29",
+   "2021-04-30",
+   "2021-05-02",
+   "2021-05-22",
+   "2021-05-30",
+   "2021-05-31",
+   "2021-07-24",
+   "2021-07-26",
+   "2021-07-27",
+   "2021-08-21",
+   "2021-08-26",
+   "2021-08-28",
+   "2021-08-29",
+   "2021-09-19",
+   "2021-09-20",
+   "2021-09-21",
+   "2021-09-22",
+   "2021-10-14",
+   "2021-10-15",
+   "2022-04-22"
+  ]
+ },
+ "last_stage_done": 12
+}
