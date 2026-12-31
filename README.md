@@ -20,11 +20,11 @@ The earlier Claude Code plugin is archived as [astroagent-classic](https://githu
 ## What the panel does
 
 - **Any agent that speaks the Agent Client Protocol**: Claude (through `claude-agent-acp`), Codex (`codex-acp`), Pi and fw (`pi-acp`), or one you add in `agents.json`. The agent runs on your computer with your own account; by default it is kept to Astroagent's tools, with no shell and no access to your files.
-- **A tool for every stage**: environment check, Nebulis reading and download, local folders, WBPP in the same PixInsight, plate solving with ImageSolver, PixelMath, channels, the colour-preserving stretch and the looks (natural, warm, vivid, or matched to a reference image), masks, the quality gates, mosaics (panels found, stacked per panel, reprojected, levelled and joined with GradientMergeMosaic), ICC conversion, export. Linear views are shown with PixInsight's auto-STF, as you would set it yourself. 67 tools, all running PixInsight processes or Astroagent's own measurements.
+- **A tool for every stage**: environment check, Nebulis reading and download, local folders, WBPP in the same PixInsight, plate solving with ImageSolver, PixelMath, channels, the colour-preserving stretch and the looks (natural, warm, vivid, or matched to a reference image), masks, the quality gates (one of them, `measure_colour`, judges the colour and the noise as a jury does), mosaics (panels found, stacked per panel, reprojected, levelled and joined with GradientMergeMosaic), ICC conversion, export. Linear views are shown with PixInsight's auto-STF, as you would set it yourself. 69 tools, all running PixInsight processes or Astroagent's own measurements.
 - **You stay in control**: choices come as cards in the panel (the recommended option first); what changes your Nebulis library waits for your *Approve*; when no tool fits, the agent writes a script, and with Astroagent's tools only the first one waits for you.
 - **Images in PixInsight**: the view being worked on comes to the front, candidates are shown side by side in one comparison image, previews appear in the conversation.
 - **Sessions that resume**: each object keeps its state (stages done, decisions, the capture); the PixInsight project is saved with its history, a description and a documentation page; *File → Load Project* or the panel's *Sessions* page takes you back where you were.
-- **Delivery**: the finals (XISF, TIFF, a full-size and a web JPEG), copied with `astrobin.json` and `reddit_post.md` to your own export folder if you set one, and a project archive (the PixInsight project, the finals, the documentation page, the conversation) ready to store in Nebulis. Each picture published to Nebulis carries its own processing notes, one step a line (stacking, gradient, deconvolution, stretch, palette, finishing...), built from what was applied and shown before you approve; Nebulis's AstroBin and Reddit texts take their *Processing* part from them. What Nebulis shows is in English, or in the conversation's language if you choose it (asked once per object), and names PixInsight, not Astroagent.
+- **Delivery**: the finals (XISF, TIFF, a full-size and a web JPEG), copied with `astrobin.json` and `reddit_post.md` to your own export folder if you set one, and a project archive (the PixInsight project, the finals, the documentation page, the conversation) ready to store in Nebulis. Each picture published to Nebulis carries its own processing notes, one step a line (stacking, gradient, deconvolution, stretch, palette, finishing...), built from what was applied and shown before you approve; Nebulis's AstroBin and Reddit texts take their *Processing* part from them. The notes, `astrobin.json` and `reddit_post.md` name each filter as sold and the lines it passes (*Askar ColourMagic D1, 6 nm (Ha + OIII)*), not the filter wheel's `H` or `SII`. What Nebulis shows is in English, or in the conversation's language if you choose it (asked once per object), and names PixInsight, not Astroagent.
 
 ## How a session runs
 
@@ -37,7 +37,7 @@ flowchart TD
     gate{{"Step by step: numbers, options, recommendation, preview, your choice<br/>Autonomous: stops at your checkpoints and on a failed gate"}}
 ```
 
-Thirteen quality gates check the data along the way (registration borders, astrometry, background flatness, ringing, clipping, star shapes, the look...). Every stage is recorded in the object's state, so another conversation, or another agent, resumes where the processing stands.
+Fourteen quality gates check the data along the way (registration borders, astrometry, background flatness, ringing, clipping, star shapes, the look, and before an image is shown as finished its colour and noise: a lifted background, a pale brown palette with one hue, noisy faint areas...). Every stage is recorded in the object's state, so another conversation, or another agent, resumes where the processing stands.
 
 ## Results
 
@@ -113,7 +113,7 @@ What the panel sends, connects to, runs and writes is listed in [`docs/CONNECTIO
 
 ## Status
 
-Version 1.0.8. Built and used on macOS (Apple silicon) with PixInsight 1.9.6. M20 (HOG) and NGC 6188 were processed end to end in the panel with Claude. The tools added last (environment, Nebulis, local folders, gates, PixelMath, masks, stretch, registration, subframes, `fetch_url`) have not all run in a full session yet; the self-test (`astroagent_selftest`) runs most of them on a synthetic image.
+Version 1.0.9. Built and used on macOS (Apple silicon) with PixInsight 1.9.6. M20 (HOG) and NGC 6188 were processed end to end in the panel with Claude. The tools added last (environment, Nebulis, local folders, gates, PixelMath, masks, stretch, registration, subframes, `fetch_url`) have not all run in a full session yet; the self-test (`astroagent_selftest`) runs most of them on a synthetic image.
 
 ## Credits
 

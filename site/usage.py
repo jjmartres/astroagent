@@ -73,6 +73,8 @@ SESSION = [
     ("tool", (f"{AA}arrange_workspace(compare: true, show: [\"SH2_112_HOO\", \"SH2_112_SHO\", \"SH2_112_Foraxx\"])", [
         "__aa_compare: HOO · SHO · Foraxx, side by side, labelled"])),
     ("ws", ("palettes", "compare")),
+    ("tool", (f"{AA}measure_colour(view_id: \"SH2_112_HOO\", narrowband: true)", [
+        "flags: none · background 0.07, neutral · faint snr 24 · hues: red 0.52, cyan 0.41"])),
     ("say", "{a6}"),
     ("card", [("{c4_h}", "{c4_q}", [("HOO", True), ("Foraxx", False), ("SHO", False)], 0)]),
     ("ans", "HOO"),

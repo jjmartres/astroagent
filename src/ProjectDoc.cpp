@@ -105,20 +105,66 @@ static std::string Label( std::string key )
    return key;
 }
 
+// One filter of the capture. name is what the files and the filter wheel call it (H, SII), which says nothing to a
+// reader when the filter is a multi-band one; product is the filter as sold (Askar ColourMagic D1, 6 nm) and passes
+// the lines or colours it lets through (Ha + OIII). Display() is what a publication shows.
 struct FilterLine
 {
-   std::string name;
+   std::string name, product, passes;
    double subs = 0, exposure = 0;
    double Hours() const { return subs * exposure / 3600; }
+   std::string Display() const
+   {
+      auto low = []( std::string s ) { for ( char& ch : s ) ch = char( std::tolower( (unsigned char)ch ) ); return s; };
+      if ( !product.empty() )
+         return passes.empty() || low( product ).find( low( passes ) ) != std::string::npos ? product : product + " (" + passes + ")";
+      if ( !passes.empty() && low( passes ) != low( name ) )
+         return name + " (" + passes + ")";
+      return name;
+   }
+   bool Described() const { return Display() != name; }
 };
 
-static std::vector<FilterLine> Filters( const mjson::Value& capture )
+static const mjson::Value* Decision( const mjson::Value& state, const std::string& key );
+
+// What a filter passes, from a decision written as text ("H = dual-band Ha/OIII, SII = dual-band SII/OIII
+// (confirmed by the user)"), for a capture recorded before product and passes were.
+static std::string PassesFromText( const std::string& text, const std::string& name )
 {
+   std::string esc;
+   for ( char ch : name )
+   {
+      if ( std::strchr( "\\^$.|?*+()[]{}", ch ) != nullptr )
+         esc += '\\';
+      esc += ch;
+   }
+   std::smatch m;
+   if ( !std::regex_search( text, m, std::regex( "(?:^|[,;]\\s*)" + esc + "\\s*=\\s*([^,;(]+)" ) ) )
+      return std::string();
+   std::string v = m[1].str();
+   while ( !v.empty() && std::isspace( (unsigned char)v.back() ) )
+      v.pop_back();
+   return std::regex_replace( v, std::regex( "\\s*/\\s*" ), " + " );   // Ha/OIII: Ha + OIII
+}
+
+static std::vector<FilterLine> Filters( const mjson::Value& state )
+{
+   const mjson::Value& capture = state["capture"];
+   const mjson::Value* said = Decision( state, "filters" );
    std::vector<FilterLine> out;
    for ( const mjson::Value& f : capture["filters"].a )
    {
       FilterLine l;
       l.name = f["filter"].IsString() ? f["filter"].s : f["name"].s;
+      l.product = f["product"].s;
+      if ( f["passes"].IsString() )
+         l.passes = f["passes"].s;
+      else
+         for ( const mjson::Value& p : f["passes"].a )
+            if ( p.IsString() && !p.s.empty() )
+               l.passes += (l.passes.empty() ? "" : " + ") + p.s;
+      if ( l.passes.empty() && said != nullptr && said->IsString() )
+         l.passes = PassesFromText( said->s, l.name );
       l.subs = f["subs"].n;
       l.exposure = f["exposure_s"].n;
       if ( !l.name.empty() )
@@ -293,7 +339,7 @@ static DescParts Describe( const mjson::Value& state )
    if ( !eq.rows.empty() )
       d.sections.push_back( eq );
 
-   std::vector<FilterLine> filters = Filters( c );
+   std::vector<FilterLine> filters = Filters( state );
    std::vector<std::string> nights = Nights( c );
    double total = 0, subs = 0;
    for ( const FilterLine& f : filters )
@@ -312,7 +358,7 @@ static DescParts Describe( const mjson::Value& state )
       for ( const FilterLine& f : filters )
       {
          // The hours in a column (the field is monospaced).
-         acq.rows.push_back( { f.name, Pad( Fmt( f.subs, 0 ) + " \xC3\x97 " + Fmt( f.exposure, 0 ) + " s", 14 ) +
+         acq.rows.push_back( { f.Display(), Pad( Fmt( f.subs, 0 ) + " \xC3\x97 " + Fmt( f.exposure, 0 ) + " s", 14 ) +
                                           Fmt( f.Hours(), 1 ) + " h" } );
       }
       d.sections.push_back( acq );
@@ -469,7 +515,7 @@ std::string ProjectDocHTML( const mjson::Value& state, const std::string& author
      << "Processed in PixInsight \xC2\xB7 AI-assisted, not AI-processed</div></header>\n<main>\n";
 
    // Cards: integration, filters, nights, stage reached.
-   std::vector<FilterLine> filters = Filters( c );
+   std::vector<FilterLine> filters = Filters( state );
    std::vector<std::string> nights = Nights( c );
    double total = 0, subs = 0;
    for ( const FilterLine& l : filters )
@@ -513,7 +559,7 @@ std::string ProjectDocHTML( const mjson::Value& state, const std::string& author
       h << "<h2>Integration per filter</h2>\n<table><tr><th>Filter</th><th class=\"num\">Subframes</th>"
            "<th class=\"num\">Exposure (s)</th><th class=\"num\">Total (h)</th></tr>";
       for ( const FilterLine& l : filters )
-         h << "<tr><td>" << Esc( l.name ) << "</td><td class=\"num\">" << Fmt( l.subs, 0 ) << "</td><td class=\"num\">"
+         h << "<tr><td>" << Esc( l.Display() ) << "</td><td class=\"num\">" << Fmt( l.subs, 0 ) << "</td><td class=\"num\">"
            << Fmt( l.exposure, 0 ) << "</td><td class=\"num\">" << Fmt( l.Hours(), 2 ) << "</td></tr>";
       h << "<tr><th>Total</th><td class=\"num\">" << Fmt( subs, 0 ) << "</td><td></td><td class=\"num\">"
         << Fmt( total, 2 ) << "</td></tr></table>\n";
@@ -781,7 +827,7 @@ static std::string Hm( double seconds )
 std::string AstrobinJSON( const mjson::Value& state, const LocalExportText& t, const std::string& pixinsightVersion )
 {
    const mjson::Value& c = state["capture"];
-   std::vector<FilterLine> filters = Filters( c );
+   std::vector<FilterLine> filters = Filters( state );
    std::vector<std::string> nights = Nights( c );
    std::string remote = c["provider"].s;
    std::string out = "{\n  \"title\": " + mjson::Quote( t.title ) + ",\n  \"description\": " + mjson::Quote( t.description ) +
@@ -808,7 +854,7 @@ std::string AstrobinJSON( const mjson::Value& state, const LocalExportText& t, c
    }
    out += "],\n  \"filters\": [";
    for ( size_t i = 0; i < filters.size(); ++i )
-      out += std::string( i ? "," : "" ) + "\n    {\"name\": " + mjson::Quote( filters[i].name ) + "}";
+      out += std::string( i ? "," : "" ) + "\n    {\"name\": " + mjson::Quote( filters[i].Display() ) + "}";
    out += std::string( filters.empty() ? "" : "\n  " ) + "],\n  \"software\": [\n    {\"name\": \"PixInsight\", \"version\": " +
           mjson::Quote( pixinsightVersion ) + "}";
    if ( c["source"].s == "nebulis" )
@@ -822,7 +868,7 @@ std::string AstrobinJSON( const mjson::Value& state, const LocalExportText& t, c
    for ( size_t i = 0; i < filters.size(); ++i )
    {
       const FilterLine& f = filters[i];
-      out += std::string( i ? "," : "" ) + "\n    {\"filter\": " + mjson::Quote( f.name ) + ", \"number\": " + Fmt( f.subs, 0 ) +
+      out += std::string( i ? "," : "" ) + "\n    {\"filter\": " + mjson::Quote( f.Display() ) + ", \"number\": " + Fmt( f.subs, 0 ) +
              ", \"duration\": " + Fmt( f.exposure, f.exposure == double( (long long)f.exposure ) ? 0 : 2 );
       if ( !Num( c["gain"] ).empty() )
          out += ", \"gain\": " + (c["gain"].IsNumber() ? Num( c["gain"] ) : mjson::Quote( c["gain"].s ));
@@ -858,7 +904,7 @@ static bool PublicDecision( const std::string& key, const mjson::Value& v )
 std::string RedditPost( const mjson::Value& state, const LocalExportText& t, const std::string& pixinsightVersion )
 {
    const mjson::Value& c = state["capture"];
-   std::vector<FilterLine> filters = Filters( c );
+   std::vector<FilterLine> filters = Filters( state );
    std::vector<std::string> nights = Nights( c );
    std::string m = "# Reddit post \xE2\x80\x94 r/astrophotography\n\n";
    if ( !t.imageFile.empty() )
@@ -896,7 +942,7 @@ std::string RedditPost( const mjson::Value& state, const LocalExportText& t, con
               " nights (" + nights.front() + " to " + nights.back() + ")");
       m += "\n";
       for ( const FilterLine& f : filters )
-         m += "    - " + f.name + ": " + Fmt( f.subs, 0 ) + " \xC3\x97 " + Fmt( f.exposure, 0 ) + " s" +
+         m += "    - " + f.Display() + ": " + Fmt( f.subs, 0 ) + " \xC3\x97 " + Fmt( f.exposure, 0 ) + " s" +
               (Num( c["gain"] ).empty() ? "" : ", gain " + Num( c["gain"] )) + " = " + Hm( f.subs * f.exposure ) + "\n";
    }
    std::string cal = Short( Decision( state, "calibration" ) );
@@ -1267,6 +1313,22 @@ std::vector<std::string> ProcessingNoteLines( const mjson::Value& state, const s
    const mjson::Value& c = state["capture"];
    std::vector<std::string> lines;
    auto add = [&lines]( const std::string& l ) { if ( !l.empty() ) lines.push_back( l ); };
+
+   // Filters: what each filter passes, when its name (the files', the filter wheel's) does not say it. A publication
+   // that lists the filters by those names ("Filters: H, SII") then says which filter took which subs.
+   {
+      std::string f;
+      bool described = false;
+      for ( const FilterLine& l : Filters( state ) )
+      {
+         f += (f.empty() ? "" : ", ") + l.name;
+         if ( l.Described() )
+            f += " = " + (l.product.empty() ? l.passes : l.Display());
+         described = described || l.Described();
+      }
+      if ( described )
+         add( "Filters: " + f );
+   }
 
    // Mosaic: panels named <x>_<row>_<col> or PANEL-<row>-<col> among the masters.
    int panels = 0, rows = 0, cols = 0;

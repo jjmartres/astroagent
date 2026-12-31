@@ -695,6 +695,61 @@ static void ProcessingNotesTests()
       else
          Check( false, "the filter's server started" );
    }
+
+   // SH2-112: a colour camera through two dual-band filters the files call H and SII. The state of 2026-12-31 says
+   // what they pass only in a stage-1 decision ("H = dual-band Ha/OIII, SII = dual-band SII/OIII"): the notes, the
+   // AstroBin fields and the Reddit post say it from there, not "Filters: H, SII".
+   {
+      mjson::Value st = Fixture( "SH2-112_dualband_hoo_sho" );
+      std::vector<std::string> l = ProcessingNoteLines( st, "SH2112_SHO" );
+      CheckNoteRules( l, "SH2-112 SHO" );
+      Check( !l.empty() && l[0] == "Filters: H = dual-band Ha + OIII, SII = dual-band SII + OIII",
+             "SH2-112: the notes open with what each filter passes: " + (l.empty() ? std::string() : l[0]) );
+      LocalExportText lt;
+      lt.title = "Sh2-112 in Cygnus";
+      mjson::Value ab;
+      std::string a = AstrobinJSON( st, lt, "1.9.6" ), post = RedditPost( st, lt, "1.9.6" );
+      Check( mjson::Parse( a, ab ) && ab["filters"].a.size() == 2 && ab["filters"].a[0]["name"].s == "H (dual-band Ha + OIII)" &&
+             ab["acquisition_details"].a[1]["filter"].s == "SII (dual-band SII + OIII)" && ab["acquisition_details"].a[0]["number"].n == 234,
+             "SH2-112: astrobin.json ties the subs to what each filter passes: " + a.substr( 0, 400 ) );
+      Check( Has( post, "H (dual-band Ha + OIII): 234 \xC3\x97 180 s" ) && Has( post, "SII (dual-band SII + OIII): 68 \xC3\x97 180 s" ),
+             "SH2-112: the Reddit post too: " + post.substr( 0, 600 ) );
+
+      // With the filters as sold, recorded in the capture: their names, and the lines they pass.
+      {
+         std::ifstream f( "test/fixtures/states/SH2-112_dualband_hoo_sho.json" );
+         std::stringstream ss;
+         ss << f.rdbuf();
+         std::string text = ss.str();
+         auto put = [&text]( const std::string& from, const std::string& to ) {
+            size_t at = text.find( from );
+            if ( at != std::string::npos )
+               text.replace( at, from.size(), to );
+         };
+         put( "\"filter\": \"H\",", "\"filter\": \"H\", \"product\": \"Askar ColourMagic D1, 6 nm\", \"passes\": [\"Ha\", \"OIII\"]," );
+         put( "\"filter\": \"SII\",", "\"filter\": \"SII\", \"product\": \"Askar ColourMagic D2 (SII + OIII), 6 nm\", \"passes\": \"SII + OIII\"," );
+         st = mjson::Value();
+         mjson::Parse( text, st );
+      }
+      l = ProcessingNoteLines( st, "SH2112_SHO" );
+      CheckNoteRules( l, "SH2-112 SHO with products" );
+      Check( !l.empty() && l[0] == "Filters: H = Askar ColourMagic D1, 6 nm (Ha + OIII), SII = Askar ColourMagic D2 (SII + OIII), 6 nm",
+             "SH2-112: the products named, the lines not repeated when the name has them: " + (l.empty() ? std::string() : l[0]) );
+      a = AstrobinJSON( st, lt, "1.9.6" );
+      post = RedditPost( st, lt, "1.9.6" );
+      mjson::Value ab2;
+      Check( mjson::Parse( a, ab2 ) && ab2["filters"].a[0]["name"].s == "Askar ColourMagic D1, 6 nm (Ha + OIII)" &&
+             ab2["acquisition_details"].a[1]["filter"].s == "Askar ColourMagic D2 (SII + OIII), 6 nm" &&
+             Has( post, "Askar ColourMagic D1, 6 nm (Ha + OIII): 234" ) && !Has( post, "    - H: " ) && !Has( post, "    - SII: " ),
+             "SH2-112: astrobin.json and the post name the Askar filters: " + post );
+
+      // A filter whose name says what it passes needs no line.
+      mjson::Value plain;
+      mjson::Parse( R"J({"capture":{"filters":[{"filter":"Ha","subs":10,"exposure_s":300},{"filter":"OIII","subs":10,"exposure_s":300,"passes":"OIII"}]},
+                        "stages":{"5":{"name":"Stack","status":"done","decisions":{"wbpp_settings":{"rejection":"ESD"}}}}})J", plain );
+      l = ProcessingNoteLines( plain, "HOO" );
+      Check( l.empty() || l[0].rfind( "Filters:", 0 ) != 0, "mono line filters: no Filters line" );
+   }
 }
 
 int main()

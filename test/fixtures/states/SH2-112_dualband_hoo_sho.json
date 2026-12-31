@@ -1,0 +1,610 @@
+{
+ "object": "SH2-112",
+ "created": "2026-12-30T16:20:23Z",
+ "last_stage_done": 12,
+ "capture": {
+  "target": "SH2-112",
+  "type": "Emission nebula",
+  "constellation": "Cygnus",
+  "focal_mm": 610,
+  "camera": "ZWO ASI585MC Air",
+  "pixel_um": 2.9,
+  "scale_arcsec_px": 0.98,
+  "sensor_temp_c": -8,
+  "gain": 200,
+  "source": "Nebulis",
+  "filters": [
+   {
+    "filter": "H",
+    "subs": 234,
+    "exposure_s": 180
+   },
+   {
+    "filter": "SII",
+    "subs": 68,
+    "exposure_s": 180
+   }
+  ],
+  "nights": [
+   "2026-09-23",
+   "2026-10-12",
+   "2026-10-14",
+   "2026-10-16",
+   "2026-11-07"
+  ]
+ },
+ "decisions": {
+  "mode": "step by step",
+  "look": "tone curve on RGB, saturation curve on the nebula only",
+  "source": "nebulis",
+  "nights": [
+   "2026-09-23",
+   "2026-10-12",
+   "2026-10-14",
+   "2026-10-16",
+   "2026-11-07"
+  ],
+  "filters": "H = dual-band Ha/OIII, SII = dual-band SII/OIII (confirmed by the user)",
+  "path": "narrowband, colour camera",
+  "rejected_subs": "13 H subs beyond the Nebulis grades: 2026-10-14 #1-3 (FWHM 7.0 px, soft), 2026-10-12 #46, 47, 67, 68, 69 (clouds), 2026-09-26 #2, 4, 6, 7, 8 (noise twice the median)",
+  "calibration": "25 darks 180 s gain 200 -8C; 100 flats per filter (H 0.5 s, SII 2.9 s); 25 bias for the flats; no error or warning; camera not moved between lights and flats (confirmed by the user). To check before stacking: the bias set is listed at 5 s exposure",
+  "wbpp_output_dir": "/Users/someone/Astroagent/output/SH2-112/wbpp",
+  "wbpp_settings": {
+   "rejection": "ESD",
+   "weights": "PSFSignal",
+   "local_normalization": true,
+   "autocrop": false,
+   "reference": "auto",
+   "drizzle": false,
+   "grouping_keywords": "none (one flat set per filter)"
+  },
+  "calibration_sets_used": [
+   "Darks_180s_Bin1_gain200_-8C",
+   "Flats_0.5s_Bin1_gain200_-7.8C (H)",
+   "Flats_2.9s_Bin1_gain200_-7.9C (SII)",
+   "Bias_5s_Bin1_gain200_-8.1C (5 s through the opaque filter, for the flats only)"
+  ],
+  "masters": {
+   "D1": "/Users/someone/Astroagent/output/SH2-112/wbpp/master/masterLight_BIN-1_3840x2160_EXPOSURE-180.00s_FILTER-H_RGB.xisf",
+   "D2": "/Users/someone/Astroagent/output/SH2-112/wbpp/master/masterLight_BIN-1_3840x2160_EXPOSURE-180.00s_FILTER-SII_RGB.xisf"
+  },
+  "integrated": {
+   "H": 234,
+   "SII": 68
+  },
+  "gate_G2": "passed",
+  "crop": {
+   "left": 40,
+   "top": 12,
+   "right": 12,
+   "bottom": 44,
+   "size": "3788x2104"
+  },
+  "views": {
+   "D1": "Ha + OIII master (from filter H)",
+   "D2": "SII + OIII master (from filter SII)"
+  },
+  "bxt_correct_only": true,
+  "hot_pixels_D2": "sharp spots present in D2 and absent from D1 replaced by the local ring median before the star correction, about 0.05 % of the pixels per channel",
+  "astrometry": {
+   "catalog": "Gaia DR4",
+   "scale_arcsec_px": 0.98,
+   "median_residual_px": 0.07,
+   "p90_residual_px": 0.182,
+   "control_points": 4955,
+   "solution_copied_to": "D2"
+  },
+  "files_s06": [
+   "/Users/someone/Astroagent/agentic/work/SH2-112/D1_s06.xisf",
+   "/Users/someone/Astroagent/agentic/work/SH2-112/D2_s06.xisf"
+  ],
+  "filters_detail": "Askar Colour Magic dual-band, 6 nm (confirmed by the user)",
+  "gradient": {
+   "D1": {
+    "process": "MultiscaleGradientCorrection, dual narrowband mode, after SPFC (656.3 and 500.7 nm, 6 nm, Sony IMX585)",
+    "gradient_scale": 1024,
+    "correlation_with_MARS": {
+     "Ha": 0.992,
+     "OIII": 0.96
+    }
+   },
+   "D2": {
+    "process": "GradientCorrection",
+    "simplification_scale": 1024,
+    "simplification_degree": 1
+   },
+   "gate_G4": "radial span above 0.15 % (D1 red 3.35 %, D2 red 0.52 %), accepted by the user: H-alpha nebulosity fills the field"
+  },
+  "files_s07": [
+   "/Users/someone/Astroagent/agentic/work/SH2-112/D1_s07.xisf",
+   "/Users/someone/Astroagent/agentic/work/SH2-112/D2_s07.xisf"
+  ],
+  "channels": {
+   "Ha": "D1[0]",
+   "SII": "D2[0]",
+   "OIII": "OIII_D1 = mean(D1[1], D1[2]) - 0.1213*(Ha - med(Ha)) (H-alpha leak removed); OIII_D2 = mean(D2[1], D2[2]) scaled by 0.8 to the level of OIII_D1; 0.747*OIII_D1 + 0.253*OIII_D2 (noise weights)",
+   "hot_pixels": "9 residual hot pixels repaired in Ha, 6 matching dark spots in OIII"
+  },
+  "deconvolution_proposed": {
+   "process": "BlurXTerminator",
+   "Ha": {
+    "stellar": 0.5,
+    "nonstellar": 0.5
+   },
+   "OIII": {
+    "stellar": 0.5,
+    "nonstellar": 0.4
+   },
+   "SII": {
+    "stellar": 0.5,
+    "nonstellar": 0.3
+   },
+   "checkpoints": [
+    "Ha_cp08",
+    "OIII_cp08",
+    "SII_cp08"
+   ]
+  },
+  "deconvolution": {
+   "process": "BlurXTerminator",
+   "Ha": {
+    "stellar": 0.5,
+    "nonstellar": 0.5,
+    "fwhm_px": [
+     3.03,
+     1.82
+    ]
+   },
+   "OIII": {
+    "stellar": 0.5,
+    "nonstellar": 0.4,
+    "fwhm_px": [
+     2.87,
+     1.75
+    ]
+   },
+   "SII": {
+    "stellar": 0.5,
+    "nonstellar": 0.3,
+    "fwhm_px": [
+     3.52,
+     1.97
+    ]
+   },
+   "gate_G5": "ringing count on Ha 1 to 5 near the brightest star, no dark ring on 500 to 700 stars per channel; accepted by the user"
+  },
+  "noise_reduction": {
+   "process": "NoiseXTerminator",
+   "denoise": {
+    "Ha": 0.5,
+    "OIII": 0.6,
+    "SII": 0.6
+   },
+   "detail": 0.15
+  },
+  "linear_files": [
+   "/Users/someone/Astroagent/agentic/work/SH2-112/linear/Ha.xisf",
+   "/Users/someone/Astroagent/agentic/work/SH2-112/linear/OIII.xisf",
+   "/Users/someone/Astroagent/agentic/work/SH2-112/linear/SII.xisf"
+  ],
+  "stars_removed": {
+   "process": "StarXTerminator",
+   "on": "linear Ha, OIII, SII",
+   "views": [
+    "Ha_sl",
+    "OIII_sl",
+    "SII_sl"
+   ],
+   "stars": "view Stars, from the Ha/OIII colour master after BlurXTerminator (0.5/0.5)"
+  },
+  "stretch": {
+   "process": "robust median stretch (MTF)",
+   "target_median": 0.12,
+   "black_point_sigma": 2.8,
+   "views": [
+    "Ha_s1",
+    "OIII_s1",
+    "SII_s1"
+   ],
+   "nebula_p99": {
+    "Ha": 0.756,
+    "OIII": 0.685,
+    "SII": 0.463
+   }
+  },
+  "palette_candidates": {
+   "P_HOO": "R = Ha, G = 0.4*Ha + 0.6*OIII, B = OIII",
+   "P_GOLD": "R = 0.7*Ha + 0.3*SII, G = 0.6*Ha + 0.4*OIII, B = OIII",
+   "P_SHOdyn": "dynamic SHO",
+   "P_SHO": "R = SII, G = Ha, B = OIII, SCNR 0.6"
+  },
+  "palette": "SHO blend: R = SII + Ha less OIII, highlights compressed above 0.5; G = 0.70*Ha + 0.15*OIII; B = 1.05*OIII + 0.15*Ha; weak OIII and SII signal attenuated",
+  "final_noise_reduction": "NoiseXTerminator on each stretched channel (Ha 0.75 fine / 0.40 coarse, OIII and SII 0.95 / 0.85), then on the colour image (intensity 0.60 / 0.25, colour 0.95 / 0.90), detail 0.15; background colour smoothed at 5 px outside the nebula",
+  "local_contrast": "LocalHistogramEqualization under a nebula mask: radius 64, amount 0.3, slope 1.8",
+  "stars_back": "stars of the Ha/OIII master, midtones stretch 0.0025, SCNR green average neutral 0.8, screen blend",
+  "final_view": "SH2112_SHO",
+  "starless_view": "SHO_v3_sl",
+  "gates": {
+   "G13": "background p5 0.057, brightest channel p99 0.78",
+   "G8": "no clipped block"
+  },
+  "publish_language": "en",
+  "final_name": "SH2-112_SHO_2026-12-31",
+  "icc": "sRGB IEC61966-2.1",
+  "gate_G9": "not measured per channel for the SHO version",
+  "finals": [
+   "xisf 32-bit",
+   "tif 16-bit",
+   "jpg quality 95",
+   "web jpg 2048 px"
+  ],
+  "local_export": "SHO version not copied to the export folder",
+  "nebulis_image_id": "proc_1798717931533_o69a0j",
+  "nebulis_image_title": "Sh2-112 in Cygnus, gold and blue SHO",
+  "nights_marked_processed": true,
+  "nebulis_project_id": "none for the SHO version: archive kept local, not uploaded",
+  "archive": "SH2-112_SHO_2026-12-31_processing.zip",
+  "earlier_version": "SH2-112_HOO_2026-12-30, copper HOO, Nebulis image proc_1798653233827_m798k7, project proj_1798654462521_veelst"
+ },
+ "stages": {
+  "0": {
+   "name": "Setup",
+   "status": "done",
+   "at": "2026-12-30T16:20:23Z",
+   "note": "Environment checked, nothing missing; step by step, warm look, data from Nebulis.",
+   "decisions": {
+    "mode": "step by step",
+    "look": "warm",
+    "source": "nebulis"
+   }
+  },
+  "1": {
+   "name": "Target and nights",
+   "status": "done",
+   "at": "2026-12-30T16:20:55Z",
+   "note": "All kept subs of both dual-band filters are used: 247 H and 68 SII of 180 s before the sub review.",
+   "decisions": {
+    "nights": "all kept subs (6 nights with kept subs)",
+    "filters": "H = dual-band Ha/OIII, SII = dual-band SII/OIII (from the notes of the earlier HOO version, to be confirmed by the user)",
+    "path": "narrowband, colour camera"
+   }
+  },
+  "2": {
+   "name": "Sub review",
+   "status": "done",
+   "at": "2026-12-30T16:22:15Z",
+   "note": "Frame Analysis grades plus 13 more subs excluded (3 soft, 5 clouded, 5 noisy); 234 H and 68 SII subs kept, 15.1 h.",
+   "decisions": {
+    "rejected_subs": "13 H subs beyond the Nebulis grades: 2026-10-14 #1-3 (FWHM 7.0 px, soft), 2026-10-12 #46, 47, 67, 68, 69 (clouds), 2026-09-26 #2, 4, 6, 7, 8 (noise twice the median)",
+    "nights": [
+     "2026-09-23",
+     "2026-10-12",
+     "2026-10-14",
+     "2026-10-16",
+     "2026-11-07"
+    ],
+    "filters": "H = dual-band Ha/OIII, SII = dual-band SII/OIII (confirmed by the user)"
+   }
+  },
+  "3": {
+   "name": "Calibration plan",
+   "status": "done",
+   "at": "2026-12-30T16:23:13Z",
+   "note": "Darks, flats per filter and bias matched for every group, without error or warning.",
+   "decisions": {
+    "calibration": "25 darks 180 s gain 200 -8C; 100 flats per filter (H 0.5 s, SII 2.9 s); 25 bias for the flats; no error or warning; camera not moved between lights and flats (confirmed by the user). To check before stacking: the bias set is listed at 5 s exposure"
+   }
+  },
+  "4": {
+   "name": "Download",
+   "status": "done",
+   "at": "2026-12-30T16:31:31Z",
+   "note": "302 lights and 4 calibration sets on disk, no failed file."
+  },
+  "5": {
+   "name": "Stacking",
+   "status": "done",
+   "at": "2026-12-30T17:02:50Z",
+   "note": "All 302 lights calibrated, registered and integrated into two colour masters (11.7 h Ha + OIII, 3.4 h SII + OIII) with ESD rejection, PSF Signal Weight and local normalization.",
+   "decisions": {
+    "wbpp_output_dir": "/Users/someone/Astroagent/output/SH2-112/wbpp",
+    "wbpp_settings": {
+     "rejection": "ESD",
+     "weights": "PSFSignal",
+     "local_normalization": true,
+     "autocrop": false,
+     "reference": "auto",
+     "drizzle": false,
+     "grouping_keywords": "none (one flat set per filter)"
+    },
+    "calibration_sets_used": [
+     "Darks_180s_Bin1_gain200_-8C",
+     "Flats_0.5s_Bin1_gain200_-7.8C (H)",
+     "Flats_2.9s_Bin1_gain200_-7.9C (SII)",
+     "Bias_5s_Bin1_gain200_-8.1C (5 s through the opaque filter, for the flats only)"
+    ],
+    "masters": {
+     "D1": "/Users/someone/Astroagent/output/SH2-112/wbpp/master/masterLight_BIN-1_3840x2160_EXPOSURE-180.00s_FILTER-H_RGB.xisf",
+     "D2": "/Users/someone/Astroagent/output/SH2-112/wbpp/master/masterLight_BIN-1_3840x2160_EXPOSURE-180.00s_FILTER-SII_RGB.xisf"
+    },
+    "integrated": {
+     "H": 234,
+     "SII": 68
+    },
+    "gate_G2": "passed"
+   },
+   "previews": [
+    "/Users/someone/Astroagent/agentic/scratch/previews/s05_H_master.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s05_SII_master.jpg"
+   ]
+  },
+  "6": {
+   "name": "Masters: crop, correct, solve",
+   "status": "done",
+   "at": "2026-12-30T17:06:41Z",
+   "note": "Noisy borders cropped, residual hot pixels of the SII master repaired, stars corrected with BlurXTerminator (correct only), plate solved with ImageSolver and Gaia DR4 (median residual 0.07 px).",
+   "decisions": {
+    "crop": {
+     "left": 40,
+     "top": 12,
+     "right": 12,
+     "bottom": 44,
+     "size": "3788x2104"
+    },
+    "views": {
+     "D1": "Ha + OIII master (from filter H)",
+     "D2": "SII + OIII master (from filter SII)"
+    },
+    "bxt_correct_only": true,
+    "hot_pixels_D2": "sharp spots present in D2 and absent from D1 replaced by the local ring median before the star correction, about 0.05 % of the pixels per channel",
+    "astrometry": {
+     "catalog": "Gaia DR4",
+     "scale_arcsec_px": 0.98,
+     "median_residual_px": 0.07,
+     "p90_residual_px": 0.182,
+     "control_points": 4955,
+     "solution_copied_to": "D2"
+    },
+    "files_s06": [
+     "/Users/someone/Astroagent/agentic/work/SH2-112/D1_s06.xisf",
+     "/Users/someone/Astroagent/agentic/work/SH2-112/D2_s06.xisf"
+    ]
+   },
+   "previews": [
+    "/Users/someone/Astroagent/agentic/scratch/previews/s06_D1_1to1_center.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s06_D2_fixed_1to1_center.jpg"
+   ]
+  },
+  "7": {
+   "name": "Gradient",
+   "status": "done",
+   "at": "2026-12-30T17:13:01Z",
+   "note": "Gradient removed with MultiscaleGradientCorrection against MARS on the Ha + OIII master, which keeps the extended H-alpha, and with a simple GradientCorrection on the SII + OIII master.",
+   "decisions": {
+    "filters_detail": "Askar Colour Magic dual-band, 6 nm (confirmed by the user)",
+    "gradient": {
+     "D1": {
+      "process": "MultiscaleGradientCorrection, dual narrowband mode, after SPFC (656.3 and 500.7 nm, 6 nm, Sony IMX585)",
+      "gradient_scale": 1024,
+      "correlation_with_MARS": {
+       "Ha": 0.992,
+       "OIII": 0.96
+      }
+     },
+     "D2": {
+      "process": "GradientCorrection",
+      "simplification_scale": 1024,
+      "simplification_degree": 1
+     },
+     "gate_G4": "radial span above 0.15 % (D1 red 3.35 %, D2 red 0.52 %), accepted by the user: H-alpha nebulosity fills the field"
+    },
+    "files_s07": [
+     "/Users/someone/Astroagent/agentic/work/SH2-112/D1_s07.xisf",
+     "/Users/someone/Astroagent/agentic/work/SH2-112/D2_s07.xisf"
+    ]
+   },
+   "previews": [
+    "/Users/someone/Astroagent/agentic/scratch/previews/s07_D1_compare.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s07_D1_mgc.jpg"
+   ]
+  },
+  "8": {
+   "name": "Linear processing",
+   "status": "done",
+   "at": "2026-12-30T17:27:40Z",
+   "note": "Ha, OIII and SII extracted with the H-alpha leak removed from OIII, residual hot pixels repaired, then deconvolved with BlurXTerminator and denoised with NoiseXTerminator.",
+   "decisions": {
+    "channels": {
+     "Ha": "D1[0]",
+     "SII": "D2[0]",
+     "OIII": "OIII_D1 = mean(D1[1], D1[2]) - 0.1213*(Ha - med(Ha)) (H-alpha leak removed); OIII_D2 = mean(D2[1], D2[2]) scaled by 0.8 to the level of OIII_D1; 0.747*OIII_D1 + 0.253*OIII_D2 (noise weights)",
+     "hot_pixels": "9 residual hot pixels repaired in Ha, 6 matching dark spots in OIII"
+    },
+    "deconvolution_proposed": {
+     "process": "BlurXTerminator",
+     "Ha": {
+      "stellar": 0.5,
+      "nonstellar": 0.5
+     },
+     "OIII": {
+      "stellar": 0.5,
+      "nonstellar": 0.4
+     },
+     "SII": {
+      "stellar": 0.5,
+      "nonstellar": 0.3
+     },
+     "checkpoints": [
+      "Ha_cp08",
+      "OIII_cp08",
+      "SII_cp08"
+     ]
+    },
+    "deconvolution": {
+     "process": "BlurXTerminator",
+     "Ha": {
+      "stellar": 0.5,
+      "nonstellar": 0.5,
+      "fwhm_px": [
+       3.03,
+       1.82
+      ]
+     },
+     "OIII": {
+      "stellar": 0.5,
+      "nonstellar": 0.4,
+      "fwhm_px": [
+       2.87,
+       1.75
+      ]
+     },
+     "SII": {
+      "stellar": 0.5,
+      "nonstellar": 0.3,
+      "fwhm_px": [
+       3.52,
+       1.97
+      ]
+     },
+     "gate_G5": "ringing count on Ha 1 to 5 near the brightest star, no dark ring on 500 to 700 stars per channel; accepted by the user"
+    },
+    "noise_reduction": {
+     "process": "NoiseXTerminator",
+     "denoise": {
+      "Ha": 0.5,
+      "OIII": 0.6,
+      "SII": 0.6
+     },
+     "detail": 0.15
+    },
+    "linear_files": [
+     "/Users/someone/Astroagent/agentic/work/SH2-112/linear/Ha.xisf",
+     "/Users/someone/Astroagent/agentic/work/SH2-112/linear/OIII.xisf",
+     "/Users/someone/Astroagent/agentic/work/SH2-112/linear/SII.xisf"
+    ]
+   },
+   "previews": [
+    "/Users/someone/Astroagent/agentic/scratch/previews/s08_Ha_before_bxt.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s08_Ha_after_bxt.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s08_SII_before_nxt.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s08_SII_after_nxt.jpg"
+   ]
+  },
+  "9": {
+   "name": "Stars out, stretch",
+   "status": "done",
+   "at": "2026-12-30T17:29:54Z",
+   "note": "Stars removed with StarXTerminator, then each channel stretched to the same background (median 0.12), the gentle candidate.",
+   "decisions": {
+    "stars_removed": {
+     "process": "StarXTerminator",
+     "on": "linear Ha, OIII, SII",
+     "views": [
+      "Ha_sl",
+      "OIII_sl",
+      "SII_sl"
+     ],
+     "stars": "view Stars, from the Ha/OIII colour master after BlurXTerminator (0.5/0.5)"
+    },
+    "stretch": {
+     "process": "robust median stretch (MTF)",
+     "target_median": 0.12,
+     "black_point_sigma": 2.8,
+     "views": [
+      "Ha_s1",
+      "OIII_s1",
+      "SII_s1"
+     ],
+     "nebula_p99": {
+      "Ha": 0.756,
+      "OIII": 0.685,
+      "SII": 0.463
+     }
+    }
+   },
+   "previews": [
+    "/Users/someone/Astroagent/agentic/scratch/previews/s09_compare.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s09_HOO_s1.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s09_SII_s1.jpg"
+   ]
+  },
+  "10": {
+   "name": "Composition and finishing",
+   "status": "done",
+   "at": "2026-12-31T11:51:50Z",
+   "note": "Second version: SHO palette (gold and blue) from the same stretched starless channels, with stronger noise reduction and a darker background. The copper HOO version is kept.",
+   "decisions": {
+    "palette_candidates": {
+     "P_HOO": "R = Ha, G = 0.4*Ha + 0.6*OIII, B = OIII",
+     "P_GOLD": "R = 0.7*Ha + 0.3*SII, G = 0.6*Ha + 0.4*OIII, B = OIII",
+     "P_SHOdyn": "dynamic SHO",
+     "P_SHO": "R = SII, G = Ha, B = OIII, SCNR 0.6"
+    },
+    "palette": "SHO blend: R = SII + Ha less OIII, highlights compressed above 0.5; G = 0.70*Ha + 0.15*OIII; B = 1.05*OIII + 0.15*Ha; weak OIII and SII signal attenuated",
+    "final_noise_reduction": "NoiseXTerminator on each stretched channel (Ha 0.75 fine / 0.40 coarse, OIII and SII 0.95 / 0.85), then on the colour image (intensity 0.60 / 0.25, colour 0.95 / 0.90), detail 0.15; background colour smoothed at 5 px outside the nebula",
+    "local_contrast": "LocalHistogramEqualization under a nebula mask: radius 64, amount 0.3, slope 1.8",
+    "look": "tone curve on RGB, saturation curve on the nebula only",
+    "stars_back": "stars of the Ha/OIII master, midtones stretch 0.0025, SCNR green average neutral 0.8, screen blend",
+    "final_view": "SH2112_SHO",
+    "starless_view": "SHO_v3_sl",
+    "gates": {
+     "G13": "background p5 0.057, brightest channel p99 0.78",
+     "G8": "no clipped block"
+    },
+    "publish_language": "en",
+    "earlier_version": "SH2-112_HOO_2026-12-30, copper HOO, Nebulis image proc_1798653233827_m798k7, project proj_1798654462521_veelst"
+   },
+   "previews": [
+    "/Users/someone/Astroagent/agentic/scratch/previews/s10_palettes.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s10_looks.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s10_F_b.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/sho_v3_full.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/sho_v3_rim_1to1.jpg"
+   ]
+  },
+  "11": {
+   "name": "Export",
+   "status": "done",
+   "at": "2026-12-31T11:52:03Z",
+   "note": "SHO version converted to sRGB and written as XISF, TIFF, full-size JPEG and web JPEG next to the HOO files.",
+   "decisions": {
+    "final_name": "SH2-112_SHO_2026-12-31",
+    "icc": "sRGB IEC61966-2.1",
+    "gate_G9": "not measured per channel for the SHO version",
+    "finals": [
+     "xisf 32-bit",
+     "tif 16-bit",
+     "jpg quality 95",
+     "web jpg 2048 px"
+    ],
+    "local_export": "SHO version not copied to the export folder"
+   },
+   "previews": [
+    "/Users/someone/Astroagent/agentic/scratch/previews/s11_final_1to1.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/s10_F_b.jpg",
+    "/Users/someone/Astroagent/agentic/scratch/previews/sho_final_srgb.jpg"
+   ]
+  },
+  "12": {
+   "name": "Publish and archive",
+   "status": "done",
+   "at": "2026-12-31T11:53:57Z",
+   "note": "SHO image published next to the HOO version; project archive (5.2 GB) made and kept on the local disk only, at the user's choice.",
+   "decisions": {
+    "nebulis_image_id": "proc_1798717931533_o69a0j",
+    "nebulis_image_title": "Sh2-112 in Cygnus, gold and blue SHO",
+    "nights_marked_processed": true,
+    "nebulis_project_id": "none for the SHO version: archive kept local, not uploaded",
+    "archive": "SH2-112_SHO_2026-12-31_processing.zip"
+   },
+   "previews": [
+    "/Users/someone/Astroagent/agentic/scratch/previews/s11_final.jpg"
+   ]
+  }
+ },
+ "updated": "2026-12-31T11:53:57Z",
+ "processing": {
+  "active_s": 2844,
+  "turns": 31
+ }
+}

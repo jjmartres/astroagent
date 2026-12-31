@@ -226,6 +226,10 @@ img.preview { display:block; max-width:100%; max-height:420px; margin:0 0 12px 1
       applied to it (never a folder, a site or a coordinate); the approval shows them before anything is sent. A
       picture published earlier with a short PixInsight history can get them with <i>nebulis_set_notes</i>. They need
       a Nebulis connector that sends notes: an older one sends the view's own history, and the agent says so.</li>
+    <li>Before an image is shown as finished, <i>measure_colour</i> (Gate G14) judges its colour and its noise as a
+      jury does: a lifted or tinted background, noisy faint areas and, for a narrowband palette, a pale brown with one
+      hue. The notes, astrobin.json and the Reddit post name each filter as sold and the lines it passes, asked at
+      stage 1, not the filter wheel's H or SII.</li>
     <li>The processing time (the time the agent and PixInsight worked, your reading and choices not counted) is kept
       with the object and shown in the project's description, its documentation page and the Nebulis report.</li>
     <li>When the panel opens, a card offers to resume the conversation of a recent project, or to start a new one.

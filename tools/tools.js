@@ -1620,6 +1620,14 @@ var AA = (function () {
     { type: "object", properties: { view_id: { type: "string", description: "A stretched colour view." } }, required: ["view_id"] },
     function (a) { viewWindow(a.view_id); return jsonText(measureLook(a.view_id)); });
 
+  def("measure_colour",
+    "Gate G14: the colour and the noise of a stretched colour view, as a jury sees them (measure the starless palette or finished image, then the final image). Per luminance band (background, faint, mid, lit): median R, G, B, its hue, saturation and brightness; how the subject's colours share out among seven hues; the noise of the faint areas (snr: faint level over noise). flags: background_lifted, background_cast, noisy_faint, and with narrowband true (a palette) brown_faint, brown_mid, one_hue, pale. An empty flags list passes.",
+    { type: "object", properties: {
+        view_id: { type: "string", description: "A stretched colour view." },
+        narrowband: { type: "boolean", description: "true for a narrowband palette (HOO, SHO...): its colours are checked too." } },
+      required: ["view_id"] },
+    function (a) { viewWindow(a.view_id); return jsonText(measureColour(a.view_id, { narrowband: a.narrowband === true })); });
+
   def("apply_look",
     "Give a stretched starless colour view a look, in place: a tone curve, R and B gains per luminance band that leave highlights alone, then a saturation curve with the background protected. look: an intent (natural, warm, vivid) or reference_id, a view whose look is matched. Clone first; Gate G13 after.",
     { type: "object", properties: {
@@ -1627,14 +1635,18 @@ var AA = (function () {
         look: { type: "string", description: "An intent: natural, warm (default) or vivid." },
         reference_id: { type: "string", description: "Instead of look: a view (a reference image) whose look is matched." },
         strength: { type: "number", description: "0 to 1, scales every change (default 1)." },
-        warmth: { type: "boolean", description: "false: no warmth from the intent (narrowband palettes keep their colours)." } },
+        warmth: { type: "boolean", description: "false: no warmth from the intent (narrowband palettes keep their colours; the default for a view named after a palette, such as HOO or SHO_v2)." } },
       required: ["view_id"] },
     function (a) {
       viewWindow(a.view_id);
       var look = given(a, "reference_id") ? measureLook(a.reference_id) : (a.look || "warm"), o = {};
       if (given(a, "strength")) o.strength = num(a.strength); if (a.warmth === false) o.warmth = false;
-      var r = applyLook(a.view_id, look, o);
-      return jsonText({ before: r.before, after: r.after, strength: r.strength });
+      // A narrowband palette keeps its own colours: a warm look on the HOO of SH2-112 turned it brown.
+      var palette = !given(a, "warmth") && !given(a, "reference_id") && /(^|_)(SHO|HOO|HSO|HOS|OSH|OHS)(_|$)/i.test(a.view_id);
+      if (palette) o.warmth = false;
+      var r = applyLook(a.view_id, look, o), out = { before: r.before, after: r.after, strength: r.strength };
+      if (palette) out.warmth = "none: " + a.view_id + " is a narrowband palette, whose colours stay the palette's (warmth: true to add it)";
+      return jsonText(out);
     });
 
   // ---------------------------------------------------------------- masks

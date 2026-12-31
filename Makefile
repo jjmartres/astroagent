@@ -63,6 +63,7 @@ build/mcp_jobs_test: test/mcp_jobs_test.cpp src/McpServer.cpp src/McpServer.h sr
 # tools.js's Nebulis tools against a fake connector (Node, no PixInsight).
 tools-test:
 	node test/tools_nebulis_test.js
+	node test/tools_colour_test.js
 
 # Every test that runs without PixInsight.
 test: jobs-test tools-test

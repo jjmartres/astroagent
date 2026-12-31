@@ -255,6 +255,11 @@ C++ stays for what PJSR cannot do well: the MCP/ACP plumbing, long jobs, images 
     view, gate or coordinate. McpServer::SetArgsFilter completes nebulis_publish and nebulis_set_notes before approval
     (PrepareNebulisNotes); processing_notes shows them; tools.js sends them when the connector has publishNotes and
     nebulis_set_notes uses NebulisAPI.setNotes (nebulis-app/nebulis#211). make test runs the C++ and Node tests.
+33. **Colour gate and filter names, 1.0.9** (done, 2026-12-31). measureColour (astro-helpers.js) and measure_colour:
+    per luminance band colour, hue shares of the subject, faint-area noise from neighbour differences in 32 px blocks,
+    flags for Gate G14 (thresholds from the SH2-112 HOO an AstroBin jury judged, and its SHO). FilterLine gains product
+    and passes (capture, or the stage-1 decision text), shown by the description, the doc page, astrobin.json,
+    reddit_post.md and a Filters line of the processing notes. test/tools_colour_test.js on synthetic images.
 7. **Help** (done). The footer's *Help* link shows a help page over the conversation (Close or Escape): the
    current agent, tools-only state, workspace and agents.json path, then how to talk to the agent, the stop
    button, Settings, setting up an agent and troubleshooting.
