@@ -69,18 +69,24 @@ Build each candidate with `pixelmath_new_image`, `color: "rgb"`, `size_from: "Ha
 
 | Palette | Red | Green | Blue |
 |---|---|---|---|
-| HOO | `Ha` | `OIII` | `OIII` |
-| HOO, warm green | `Ha` | `0.4*Ha + 0.6*OIII` | `OIII` |
+| HOO (default) | `Ha` | `OIII` | `OIII` |
+| HOO, warm green (on request only) | `Ha` | `0.4*Ha + 0.6*OIII` | `OIII` |
 | SHO (Hubble) | `SII` | `Ha` | `OIII` |
 | SHO, Foraxx-style dynamic | `exp((1-OIII)*ln(OIII+1e-6))*SII + (1-exp((1-OIII)*ln(OIII+1e-6)))*Ha` | `exp((1-OIII*Ha)*ln(OIII*Ha+1e-6))*Ha + (1-exp((1-OIII*Ha)*ln(OIII*Ha+1e-6)))*OIII` | `OIII` |
 | HOO with Ha+SII as red (quad-band on a colour camera) | `Ha_SII` (the `Ha+SII` channel, named `Ha_SII`) | `OIII` | `OIII` |
 
 The dynamic SHO follows the idea of the Foraxx palette (Paulo Tavares): the green mixes Ha and OIII according to where both are strong, which avoids the green cast of a plain SHO.
 
-Show the candidates side by side with the same preview size; the user picks one (or two to compare after finishing). Expressions used go into `PROCESSING.md`.
+**No Ha in the green of an HOO by default.** Where Ha dominates (most of an emission nebula) `0.4*Ha` in the green gives red plus half as much green: orange, and with a low saturation, brown. The HOO of SH2-112 built that way (2026-12-30) was called "pale brown" by an AstroBin jury: 95 % of the nebula had one orange hue. Plain HOO keeps Ha red and OIII cyan, the contrast an HOO is for.
+
+**OIII brought up to Ha before the palette.** The same background median (the stretch) does not give OIII the same signal: compare the subject's p90 of the stretched `OIII` and `Ha` (`get_image_stats`, or `measure_colour` on the palette). When OIII's is under 0.7 × Ha's, raise OIII above the background, the background left where it is: `pixelmath` on `OIII` with `med + (OIII - med)*k` (`med` the background median, `k` = (p90 Ha − med) / (p90 OIII − med), at most 2), then the second noise reduction on it (`stretch-and-finish.md` § 3 row 0), since it raises the noise as much as the signal.
+
+**Colour camera, dual-band: Ha as the luminance.** OIII through a colour camera's green and blue pixels is the noisy channel. After the palette, fuse a luminance from the clean channel on the stretched starless image: `pixelmath_new_image` `L` = `max(Ha, OIII)` (gray, from the stretched, denoised starless channels: Ha in the faint areas, OIII where it is the brighter), then ChannelCombination in HSV mode with `L` as V (`run_process` `name: "ChannelCombination"`; `describe_process` first for the names; never LRGBCombination, `broadband.md`). The colour noise of OIII is then carried by the hue only. Check: `measure_saturation` not lower, and `measure_colour` faint snr higher.
+
+Measure each candidate with `measure_colour` and `narrowband: true` (Gate G14) and give its flags next to its preview. Show the candidates side by side with the same preview size; the user picks one (or two to compare after finishing). Expressions used go into `PROCESSING.md`.
 
 ## 5. Colour notes
 
 - Plain SHO is green-dominated: the finishing stage removes most of it with SCNR (see `stretch-and-finish.md`).
-- HOO OIII often needs to be brought up to Ha: balance it in the stretch (same target median per channel) rather than by multiplying OIII in PixelMath.
+- HOO OIII often needs to be brought up to Ha: the same target median per channel balances the backgrounds, not the signal; raise OIII above its background as in § 4, never by multiplying the whole channel (that lifts its background too).
 - SPCC narrowband mode is not used for dual-band data on a colour camera: the channel balance comes from the stretch. With mono line masters the same holds; SPCC's narrowband mode is an option the user may ask for.
